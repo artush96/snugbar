@@ -15,7 +15,7 @@ flowchart LR
   M --> S
   S --> C[Clipboard tab]
 ```
-- **Panel:** search field on top, with the type filter and the gear at its right. Rows below: icon or thumbnail, text,
+- **Panel:** search field on top with the settings button at its right. Below, the type filter and the rows: icon or thumbnail, text,
   app and time. A preview beside the list. It opens in the upper middle of the screen in use, or under the icon when
   the icon was clicked.
 - **Menu:** Pause saving, Skip next copy, Trackpad pad on or off, Settings, Quit. It replaces today's menu window; the
@@ -64,9 +64,19 @@ flowchart LR
 | History file damaged | It is kept aside and a new one starts, as layouts do today |
 
 ## Look
-Uses `Theme` as it is: the panel is `pad`, rows are clear, the chosen row is `zoneRaised`, and lime marks one thing
-only, the pinned or active state. Text contrast at least 4.5 to 1. Rows are 44 pt high, the search text 22 pt, the
-radius 28. The panel fades in 0.12 s, or appears at once with Reduce Motion. All rows and keys work with VoiceOver.
+The owner asked on 2026-12-24 for a design closer to Spotlight, in Apple's Liquid Glass.
+- **Two pieces of glass, then the results.** A floating search capsule with a round settings button at its right, and
+  below them one glass panel with the type filter, the list and the preview.
+- **Real system glass:** `glassEffect` in one `GlassEffectContainer`, from macOS 26. On macOS 14 and 15 the same shapes
+  use the system's blurred material.
+- **Glass is only for the outer pieces.** Rows, filter and preview are plain fills on it, never glass on glass.
+- **Sizes:** capsule 64 pt high with 26 pt text, panel radius 32, rows 48 pt with radius 16, controls 44 pt capsules.
+- **Colour:** follows light or dark mode. Lime marks only Paste, the main action. Switches use the system accent.
+- **Contrast:** text at least 4.5 to 1 on bright and dark wallpapers. Reduce Transparency gives solid panels, and
+  Increase Contrast gives clear borders.
+- **Motion:** the panel grows out of the capsule in about 0.2 s. With Reduce Motion it appears at once.
+- **Settings:** a floating sidebar and rounded groups. The trackpad pad keeps its own dark look.
+- New sizes and colours go into `Theme`. All rows and keys work with VoiceOver.
 
 ## Three things others don't have
 1. **Clips on the trackpad.** Hold Right ⌘ and the last copies are the buttons. Lift on one to paste it. Only ZonePad

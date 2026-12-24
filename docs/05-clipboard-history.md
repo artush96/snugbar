@@ -55,7 +55,8 @@ Each step ends with something the owner can try. The next one starts after that 
 2. Screenshots: does watching the Desktop show a folder permission, and how long does the floating thumbnail delay the
    file? About 5 s is expected.
 3. Clipboard set to "ask" for ZonePad: which text appears, and does the watcher stay quiet after "never"?
-4. A panel that takes typing over a full screen app without activating ZonePad.
+4. A glass panel that takes typing over a full screen app without activating ZonePad, readable on bright and dark
+   wallpapers, with the fallback for macOS 14 and 15.
 5. Full text search in the SQLite of macOS 14, the oldest version we support.
 
 **Done when:** each answer is written here with its evidence, and changes the plan if it must.
@@ -158,7 +159,7 @@ Intel and macOS 14 where a machine is available.
 | Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
 
 ## Decisions for the owner
-1. Panel: list, list with preview (recommended), or cards.
+1. Panel, in the glass style the owner asked for: with preview (recommended), or compact without it.
 2. Return pastes at once (recommended), or only copies.
 3. Space for pictures and files: 2 GB by default (recommended), or no limit.
 4. The order of the steps, and whether step 8 belongs in the first release.
