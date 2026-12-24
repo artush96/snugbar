@@ -207,6 +207,7 @@ struct AppTests {
         let sliding = PadModel(store: store)
         sliding.layoutID = first
         sliding.slidingEdge = .right
+        sliding.slideCancel = .offered
         try save(OverlayContent(model: sliding), to: folder.appending(path: "slider.png"))
         let controls = PadModel(store: store)
         controls.levels = [.volume: 0.45, .brightness: 0.8]
@@ -235,6 +236,13 @@ struct AppTests {
         upright.media = everywhere.media
         try save(OverlayContent(model: upright), to: folder.appending(path: "skip-side.png"))
         try save(OverlayContent(model: everywhere), to: folder.appending(path: "edges.png"))
+        for (name, state) in [
+            ("offered", PadModel.SlideCancel.offered), ("holding", .holding), ("done", .done),
+        ] {
+            everywhere.slideCancel = state
+            try save(OverlayContent(model: everywhere), to: folder.appending(path: "cancel-\(name).png"))
+        }
+        everywhere.slideCancel = nil
         for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
             try save(
                 LayoutsTab(

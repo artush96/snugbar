@@ -12,6 +12,7 @@ struct PadView: View {
     var slidingEdge: PadEdge?
     var levels: [EdgeSlider: Double] = [:]
     var media: MediaTime?
+    var slideCancel: PadModel.SlideCancel?
 
     var body: some View {
         if layout.style == .controls {
@@ -22,15 +23,26 @@ struct PadView: View {
                     slider(on: edge)
                 }
             } trackpad: {
-                RoundedRectangle(
-                    cornerRadius: style == .overlay ? Theme.Radius.zone : Theme.Radius.control / 2
-                )
-                .fill(Theme.Palette.trackpadArea)
-                .accessibilityElement()
-                .accessibilityLabel(Strings.trackpadArea)
+                if let slideCancel, style == .overlay {
+                    CancelSlideView(state: slideCancel)
+                } else {
+                    RoundedRectangle(
+                        cornerRadius: style == .overlay ? Theme.Radius.zone : Theme.Radius.control / 2
+                    )
+                    .fill(Theme.Palette.trackpadArea)
+                    .accessibilityElement()
+                    .accessibilityLabel(Strings.trackpadArea)
+                }
             }
         } else {
-            buttons(on: nil)
+            // No button can run during a slide, so they step back.
+            buttons(on: nil).opacity(slideCancel == nil ? 1 : 0.15).overlay {
+                if let slideCancel, style == .overlay {
+                    CancelSlideView(state: slideCancel)
+                        .padding(.horizontal, Theme.Size.cancelInset.width)
+                        .padding(.vertical, Theme.Size.cancelInset.height)
+                }
+            }
         }
     }
 

@@ -22,6 +22,13 @@ final class PadController {
     private enum Mode { case off, alwaysOn, hold }
     private enum Pause { case sleep, otherUser, lockScreen }
 
+    /// A slide that changes a level at once, and how to take that back.
+    private struct LevelSlide {
+        let slider: EdgeSlider
+        let restore: (@MainActor () -> Void)?
+        var steps = 0
+    }
+
     /// A slide through media. Reading where it starts takes a moment, and a quick slide may end before that.
     private struct Scrub {
         let start: Task<MediaTime?, Never>
@@ -47,6 +54,8 @@ final class PadController {
     private var restCheck: Timer?
     private var lastFrame: TimeInterval = 0
     private var scrub: Scrub?
+    private var levelSlide: LevelSlide?
+    private var cancelNote: Task<Void, Never>?
     /// Taps on the skip buttons run one after another, so quick ones add up.
     private var skips: Task<Void, Never>?
     private var waitingSkips = 0
@@ -235,6 +244,9 @@ final class PadController {
     /// Ends whatever a finger is doing and frees the pointer.
     private func letGo() {
         endScrub(jumps: true)
+        levelSlide = nil
+        cancelNote?.cancel()
+        model.slideCancel = nil
         machine.release()
         pointer.setTracking(false)
         restCheck?.invalidate()
@@ -308,9 +320,18 @@ final class PadController {
         case .slid(let edge, let steps):
             model.highlighted = nil
             model.slidingEdge = edge
+            model.slideCancel = .offered
             // First, so that showing the pad doesn't read the media a second time.
             slide(model.slider(on: edge), steps: steps)
             showPad()
+        case .leftSlider:
+            tick(.alignment)
+            model.slideCancel = .holding
+        case .returnedToSlider:
+            tick(.alignment)
+            model.slideCancel = .offered
+        case .cancelledSlide:
+            cancelSlide()
         case .skipped(let edge, let forward):
             let seconds = Double(model.layout.controls.skip(on: edge))
             // Before showing the pad, for the same reason.
@@ -325,6 +346,8 @@ final class PadController {
     private func settle() {
         // A second finger gives the trackpad back, so it also cancels the jump.
         endScrub(jumps: machine.state != .yielded)
+        levelSlide = nil
+        if model.slideCancel != .done { model.slideCancel = nil }
         model.slidingEdge = nil
         if mode == .alwaysOn, model.isPadVisible {
             hidePadSoon()
@@ -398,9 +421,43 @@ final class PadController {
             moveScrub(by: steps)
             return
         }
-        guard let key = slider.key(up: steps > 0) else { return }
+        if levelSlide == nil {
+            levelSlide = LevelSlide(slider: slider, restore: SystemLevels.restorer(slider))
+        }
+        levelSlide?.steps += steps
         tick(.alignment)
+        press(slider, steps: steps)
+    }
+
+    private func press(_ slider: EdgeSlider, steps: Int) {
+        guard steps != 0, let key = slider.key(up: steps > 0) else { return }
         run(Array(repeating: .media(key), count: abs(steps)), title: key.title)
+        readLevelsSoon()
+    }
+
+    /// Puts everything back as it was before the slide, and says so in the middle of the pad.
+    private func cancelSlide() {
+        endScrub(jumps: false)
+        if let levelSlide {
+            if let restore = levelSlide.restore {
+                restore()
+                readLevelsSoon()
+            } else {
+                press(levelSlide.slider, steps: -levelSlide.steps)
+            }
+        }
+        tick(.levelChange)
+        model.slideCancel = .done
+        cancelNote?.cancel()
+        cancelNote = Task { [weak self] in
+            try? await Task.sleep(for: Self.showTime)
+            guard !Task.isCancelled, let self, self.model.slideCancel == .done else { return }
+            self.model.slideCancel = nil
+        }
+        settle()
+    }
+
+    private func readLevelsSoon() {
         // macOS changes the level a moment after the key.
         Task {
             try? await Task.sleep(for: .milliseconds(80))

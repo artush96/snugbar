@@ -145,6 +145,19 @@ struct PadMachineTests {
         return pad
     }
 
+    @Test func aSlideOnAGridCancelsInTheMiddleToo() {
+        var pad = PadMachine(surface: .grid(PadShape(grid: .large)))
+        pad.edges = [.left: .volume]
+        pad.press()
+        _ = pad.touches([Touch(id: 1, phase: .began, x: 0.02, y: 0.4)], at: 0)
+        #expect(
+            pad.touches([Touch(id: 1, phase: .touching, x: 0.02, y: 0.5)], at: 0.1) == .slid(.left, steps: 1))
+        #expect(pad.touches([Touch(id: 1, phase: .touching, x: 0.5, y: 0.5)], at: 0.2) == .leftSlider(.left))
+        #expect(
+            pad.touches([Touch(id: 1, phase: .touching, x: 0.5, y: 0.5)], at: 0.9) == .cancelledSlide(.left))
+        #expect(pad.touches([], at: 1) == nil)
+    }
+
     @Test func slidingAlongAnEdgeCountsStepsAndFiresNoZone() {
         var pad = edgeMachine()
         #expect(pad.touches([touch(1, .began, x: 0.02, y: 0.3)]) == .entered(zone: 8))

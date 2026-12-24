@@ -132,7 +132,7 @@ public struct ControlPadShape: Equatable, Sendable {
         }
     }
 
-    private func thickness(of edge: PadEdge) -> Double {
+    func thickness(of edge: PadEdge) -> Double {
         switch edges[edge] {
         case nil: 0
         case .slider: Self.thickness(of: edge, .slider)

@@ -82,7 +82,8 @@ struct OverlayContent: View {
             ZStack {
                 PadView(
                     layout: model.layout, layouts: model.layouts, highlighted: model.highlighted,
-                    slidingEdge: model.slidingEdge, levels: model.levels, media: model.media
+                    slidingEdge: model.slidingEdge, levels: model.levels, media: model.media,
+                    slideCancel: model.slideCancel
                 )
                 .padding(Theme.Space.medium)
                 .id(model.layout.id)

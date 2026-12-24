@@ -68,6 +68,10 @@ enum Strings {
     static let buttonCount = "How many"
     static func buttonTitle(_ number: Int) -> String { "Button \(number)" }
     static let offNote = "This place works as part of your normal trackpad."
+    static let cancelOffered = "Move here and hold to cancel"
+    static let cancelHolding = "Keep holding to cancel"
+    static let cancelDone = "Cancelled"
+    static let cancelNote = "Slid by mistake? Before you lift, move to the middle and hold to cancel."
     static let skipButtons = "Skip buttons at the ends"
     static func seconds(_ count: Int) -> String { "\(count) sec" }
     static func skipTitle(_ seconds: Int, forward: Bool) -> String {
@@ -75,7 +79,7 @@ enum Strings {
     }
     static let skipNote = "Tap an end to go back or forward. You can still slide from there."
     static let mediaNote =
-        "Slide to see the new time, then lift to jump there. A full slide moves up to 10 minutes. A second finger cancels."
+        "Slide to see the new time, then lift to jump there. A full slide moves up to 10 minutes."
     static let trackpadArea = "Trackpad"
     static let controlsHint =
         "Click a place to change it. Drag a button onto another to swap them. The middle is always your normal trackpad."
@@ -192,7 +196,7 @@ enum Strings {
     static let loopNote = "After the last layout, go back to the first"
     static let edgesTitle = "Slide along an edge"
     static let edgesNote =
-        "Hold the key, start at the very edge of the trackpad and slide up or down. A tap still presses the button."
+        "Hold the key, start at the very edge of the trackpad and slide up or down. A tap still presses the button. To cancel a slide, move to the middle and hold."
     static let leftEdge = "Left edge"
     static let rightEdge = "Right edge"
     static let volume = "Volume"

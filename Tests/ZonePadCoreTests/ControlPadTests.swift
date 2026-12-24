@@ -319,4 +319,53 @@ struct ControlPadTests {
         changed[.bottom].skip = 10
         #expect(try JSONDecoder().decode(ControlPad.self, from: JSONEncoder().encode(changed)) == changed)
     }
+
+    /// A finger at a place along an edge and this far in from it, both as shares.
+    private func finger(_ edge: PadEdge, _ place: Double, depth: Double) -> [Touch] {
+        let across = edge == .top || edge == .right ? 1 - depth : depth
+        return [edge.isHorizontal ? touch(x: place, y: across) : touch(x: across, y: place)]
+    }
+
+    /// A pad with sliders everywhere and a finger that has just slid one step up.
+    private func sliding(_ edge: PadEdge) -> PadMachine {
+        var pad = PadMachine(surface: full(.slider).surface)
+        pad.press()
+        let start = finger(edge, 0.4, depth: 0.03)[0]
+        _ = pad.touches([touch(1, .began, x: start.x, y: start.y)], at: 0)
+        #expect(pad.touches(finger(edge, 0.48, depth: 0.03), at: 0.1) == .slid(edge, steps: 1))
+        return pad
+    }
+
+    @Test(arguments: PadEdge.allCases)
+    func holdingInTheMiddleCancelsASlide(edge: PadEdge) {
+        var pad = sliding(edge)
+        #expect(pad.touches(finger(edge, 0.6, depth: 0.5), at: 1) == .leftSlider(edge))
+        #expect(pad.touches(finger(edge, 0.7, depth: 0.5), at: 1.5) == nil)
+        #expect(pad.isTracking)
+        #expect(pad.touches(finger(edge, 0.7, depth: 0.5), at: 1.61) == .cancelledSlide(edge))
+        #expect(!pad.isTracking)
+        #expect(pad.touches(finger(edge, 0.7, depth: 0.03), at: 1.7) == nil)
+        #expect(pad.touches([], at: 1.8) == nil)
+        #expect(pad.state == .armed)
+    }
+
+    @Test func comingBackInTimeGoesOnFromThere() {
+        var pad = sliding(.left)
+        _ = pad.touches(finger(.left, 0.6, depth: 0.5), at: 1)
+        #expect(pad.touches(finger(.left, 0.8, depth: 0.03), at: 1.3) == .returnedToSlider(.left))
+        #expect(pad.touches(finger(.left, 0.8, depth: 0.03), at: 3) == nil)
+        #expect(pad.touches(finger(.left, 0.86, depth: 0.03), at: 3.1) == .slid(.left, steps: 1))
+    }
+
+    @Test func aCrookedSlideKeepsSliding() {
+        var pad = sliding(.left)
+        #expect(pad.touches(finger(.left, 0.59, depth: 0.14), at: 1) == .slid(.left, steps: 2))
+    }
+
+    @Test func liftingInTheMiddleBeforeTheHoldKeepsTheChange() {
+        var pad = sliding(.bottom)
+        _ = pad.touches(finger(.bottom, 0.5, depth: 0.6), at: 1)
+        #expect(pad.touches([], at: 1.3) == nil)
+        #expect(pad.state == .armed)
+    }
 }

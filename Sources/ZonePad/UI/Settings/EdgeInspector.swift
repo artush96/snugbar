@@ -36,6 +36,7 @@ struct EdgeInspector: View {
                     }
                 }
                 if part.slider == .media { note(Strings.mediaNote) }
+                note(Strings.cancelNote)
             }
             if part.slider == .media {
                 InspectorSection(title: Strings.skipButtons) {

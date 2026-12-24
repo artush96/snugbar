@@ -13,6 +13,8 @@ final class PadModel {
         case action(ActionFailure, zone: String)
     }
 
+    enum SlideCancel { case offered, holding, done }
+
     let store: ConfigStore
     var layoutID: UUID?
     /// 1 when the last change went forward, -1 when it went back.
@@ -22,6 +24,8 @@ final class PadModel {
     var highlighted: Int?
     /// The edge a finger is sliding along.
     var slidingEdge: PadEdge?
+    /// Whether the middle offers to cancel the slide.
+    var slideCancel: SlideCancel?
     /// How loud and bright the Mac is, for the sliders of a control pad.
     var levels: [EdgeSlider: Double] = [:]
     /// Where the media is, or where it will jump to while a finger slides. Nil when nothing plays.

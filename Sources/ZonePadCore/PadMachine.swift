@@ -14,7 +14,8 @@ public struct PadMachine: Sendable {
         /// One finger is on a slider of a control pad and hasn't moved far yet.
         case gripping(Landing, edge: PadEdge)
         /// One finger is sliding along an edge. `place` is where on it the last step was counted.
-        case sliding(touch: Int, edge: PadEdge, step: Double, place: Double)
+        /// `away` is when it moved to the middle, where holding cancels the slide.
+        case sliding(touch: Int, edge: PadEdge, step: Double, place: Double, away: Double?)
         /// Two fingers are down and may turn into a swipe.
         case swiping(touches: Set<Int>, startX: Double, startY: Double)
         /// Nothing more happens until all fingers are lifted.
@@ -37,6 +38,11 @@ public struct PadMachine: Sendable {
         case swiped(SwipeDirection)
         /// Positive steps go up or right.
         case slid(PadEdge, steps: Int)
+        /// The sliding finger moved to the middle. Holding it there cancels.
+        case leftSlider(PadEdge)
+        /// It came back in time, and the slide goes on.
+        case returnedToSlider(PadEdge)
+        case cancelledSlide(PadEdge)
         /// A tap on the button at one end of a media slider.
         case skipped(PadEdge, forward: Bool)
     }
@@ -57,6 +63,14 @@ public struct PadMachine: Sendable {
     static let buttonSlack = 0.04
     /// A finger that rests this long, in seconds, without sliding is not using the control pad.
     static let restLimit = 0.8
+
+    /// How far past its slider a finger must move to cancel, as a share of the width: about 10 mm, so that a crooked
+    /// slide doesn't count.
+    static let awayDistance = 0.07
+    /// It counts as back when it is this much closer, so it can't flicker between the two.
+    static let awaySlack = 0.02
+    /// How long it must hold there, in seconds.
+    public static let cancelHold = 0.6
 
     /// Two fingers change the layout. Off while a control pad is always on, so scrolling stays normal.
     public var allowsSwipes = true
@@ -154,8 +168,9 @@ public struct PadMachine: Sendable {
             return press(landing, on: zone, contacts: contacts)
         case .gripping(let landing, let edge):
             return grip(landing, on: edge, contacts: contacts)
-        case .sliding(let id, let edge, let step, let place):
-            return slide(id, along: edge, step: step, from: place, contacts: contacts)
+        case .sliding(let id, let edge, let step, let place, let away):
+            return slide(
+                id, along: edge, step: step, from: place, away: away, contacts: contacts, time: time)
         case .swiping(let ids, let startX, let startY):
             return swipe(ids, startX: startX, startY: startY, down: down)
         }
@@ -262,13 +277,14 @@ public struct PadMachine: Sendable {
     private mutating func beginSlide(_ finger: Touch, along edge: PadEdge, up: Bool) -> Event {
         state = .sliding(
             touch: finger.id, edge: edge, step: slider(on: edge).step,
-            place: Self.place(of: finger.x, finger.y, on: edge))
+            place: Self.place(of: finger.x, finger.y, on: edge), away: nil)
         return .slid(edge, steps: up ? 1 : -1)
     }
 
     /// Lifting ends a slide without running the zone underneath.
     private mutating func slide(
-        _ id: Int, along edge: PadEdge, step: Double, from place: Double, contacts: [Touch]
+        _ id: Int, along edge: PadEdge, step: Double, from place: Double, away: Double?, contacts: [Touch],
+        time: Double
     ) -> Event? {
         guard let finger = contacts.first else {
             state = .armed
@@ -278,10 +294,41 @@ public struct PadMachine: Sendable {
             state = .yielded
             return nil
         }
-        let steps = Int((Self.place(of: finger.x, finger.y, on: edge) - place) / step)
+        let now = Self.place(of: finger.x, finger.y, on: edge)
+        if isAway(finger, from: edge, slack: away == nil ? 0 : Self.awaySlack) {
+            guard let away else {
+                state = .sliding(touch: id, edge: edge, step: step, place: now, away: time)
+                return .leftSlider(edge)
+            }
+            guard time - away >= Self.cancelHold else { return nil }
+            state = .yielded
+            return .cancelledSlide(edge)
+        }
+        if away != nil {
+            // Counts from here, so coming back at another place changes nothing by itself.
+            state = .sliding(touch: id, edge: edge, step: step, place: now, away: nil)
+            return .returnedToSlider(edge)
+        }
+        let steps = Int((now - place) / step)
         guard steps != 0 else { return nil }
-        state = .sliding(touch: id, edge: edge, step: step, place: place + Double(steps) * step)
+        state = .sliding(
+            touch: id, edge: edge, step: step, place: place + Double(steps) * step, away: nil)
         return .slid(edge, steps: steps)
+    }
+
+    private func isAway(_ finger: Touch, from edge: PadEdge, slack: Double) -> Bool {
+        let depth =
+            switch edge {
+            case .left: finger.x
+            case .right: 1 - finger.x
+            case .bottom: finger.y * Self.heightToWidth
+            case .top: (1 - finger.y) * Self.heightToWidth
+            }
+        var slider = Self.edgeWidth
+        if case .controls(let shape) = surface {
+            slider = shape.thickness(of: edge) * (edge.isHorizontal ? Self.heightToWidth : 1)
+        }
+        return depth > slider + Self.awayDistance - slack
     }
 
     private static func place(of x: Double, _ y: Double, on edge: PadEdge) -> Double {

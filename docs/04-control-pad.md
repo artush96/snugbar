@@ -22,15 +22,24 @@
 | Button | moves over 6 mm, or rests over 0.8 s | It steers the pointer; nothing runs |
 | Skip button on a media slider | lifts | It skips |
 | Slider | moves over 6 mm along it | It slides: 20 steps along the whole edge, 200 for media time |
+| Slider, while sliding | moves about 10 mm past it and holds 0.6 s | The slide is cancelled |
 | Slider | moves over 6 mm across it, or rests over 0.8 s | It steers the pointer |
 | Any | a second finger lands | Normal trackpad when always on, layout swipe while the key is held |
 | Any, within 0.5 s of typing | anything | Normal trackpad |
+
+## Cancelling a slide
+- Works on every slider, also on the edges of a grid. The middle of the pad shows how while a finger slides, a ring
+  that closes while it holds, and then that it is cancelled.
+- Volume, mute, screen brightness and keyboard light go back to exactly what they were. When a Mac can't set a level
+  directly, ZonePad presses the opposite keys instead, which can be off by a step at the lowest or highest level.
+- Nothing changes while the finger is in the middle. Going back to the edge in time continues the slide. Lifting before
+  the 0.6 s keeps the change.
 
 ## Media time
 - Works with any app that shows up in macOS's Now Playing, such as Music, Spotify and most browser videos.
 - A full slide moves 10 minutes, or through the whole thing when it is shorter.
 - The slider shows the new time. The jump happens when the finger lifts, so a video doesn't load every place on the
-  way. A second finger cancels it.
+  way. Cancelling a slide, or a second finger, leaves the media where it was.
 - Optional buttons at both ends go back or forward 5 or 10 seconds, off by default. At a side, forward is on top. Quick
   taps add up. Sliding from a button still slides. They belong to control pads, not to the edge sliders of a grid.
 - Reads the position and length only, when the pad with this slider appears or a slide or skip starts. Never the
@@ -77,6 +86,8 @@
 - [ ] Each place works as a slider, as buttons and off
 - [ ] Media time jumps in a browser video and in a music app
 - [ ] Skip buttons go back and forward, and three quick taps add up
+- [ ] Moving to the middle and holding cancels volume, both lights and media time
+- [ ] A quick, crooked slide doesn't stop by accident
 - [ ] Keyboard light changes in a dark room
 - [ ] Buttons and both sliders work without the key, and while holding it
 - [ ] Starting in the middle and moving over a button or slider does nothing special
