@@ -269,6 +269,10 @@ struct AppTests {
             try save(OverlayContent(model: everywhere), to: folder.appending(path: "cancel-\(name).png"))
         }
         everywhere.slideCancel = nil
+        // One wide button.
+        everywhere.store.edit {
+            $0.update($0.layouts[0].id) { $0.controls[.top] = EdgePart(.buttons, buttons: 1) }
+        }
         for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
             try save(
                 LayoutsTab(

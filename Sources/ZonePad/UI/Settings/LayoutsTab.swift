@@ -346,18 +346,18 @@ private struct ZoneBoard: View {
         let zone = layout.zones[index]
         // Buttons at a side can be too low for a title.
         return ViewThatFits(in: .vertical) {
-            VStack(alignment: .leading) {
+            VStack(spacing: Theme.Space.small) {
                 ZoneIcon(zone: zone, size: 24)
-                Spacer(minLength: Theme.Space.small)
                 Text(zone.title(in: layouts)).font(Theme.Typeface.label)
                     .lineLimit(layout.style == .grid ? 2 : 1)
+                    .multilineTextAlignment(.center)
             }
-            ZoneIcon(zone: zone, size: 24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZoneIcon(zone: zone, size: 24)
         }
         .help(zone.title(in: layouts))
         .foregroundStyle(zone.action == nil ? Theme.Palette.onWindowMuted : Theme.Palette.ink)
         .padding(Theme.Space.medium)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             index == selected ? Theme.Palette.accent : Theme.Palette.quiet,
             in: RoundedRectangle(cornerRadius: Theme.Radius.zone)
