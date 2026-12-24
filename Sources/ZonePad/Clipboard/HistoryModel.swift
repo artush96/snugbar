@@ -8,7 +8,9 @@ import ZonePadCore
 final class HistoryModel {
     enum Command: Equatable {
         case close, openSettings, turnOn, resume, allowAccess
-        case use(Clip, pastes: Bool)
+        case use([Clip], pastes: Bool, plain: Bool)
+        /// Opens a link, or shows files in Finder.
+        case open(Clip)
     }
 
     private static let page = 100
@@ -16,8 +18,16 @@ final class HistoryModel {
     var query = "" {
         didSet { if query != oldValue { search() } }
     }
+    var filter = HistoryFilter.all {
+        didSet { if filter != oldValue { search() } }
+    }
     private(set) var clips: [Clip] = []
     private(set) var selection: Clip.ID?
+    /// Copies chosen together, in the order they were chosen.
+    private(set) var marked: [Clip.ID] = []
+    /// The copy that is getting a name, typed in the search field's place.
+    private(set) var naming: Clip.ID?
+    var name = ""
     private(set) var hasLoaded = false
     /// Changes each time the window opens, to put the cursor back in the search field.
     private(set) var openCount = 0
@@ -28,11 +38,15 @@ final class HistoryModel {
     /// macOS is set to ask before, or forbid, reading the clipboard.
     var isDenied = false
     var isScreenshotFolderDenied = false
+    /// The shortcut from the settings belongs to another app.
+    var isShortcutTaken = false
     /// False when the last copy could not be written to disk.
     var isSaving = true
     var canPaste = true
     /// Whether Return pastes or only copies.
     var returnPastes = true
+    /// Whether formatting is left out. ⇧Return does the other one.
+    var pastesPlain = false
     /// The copy that could not be used because its files are gone.
     var missing: Clip.ID?
 
@@ -40,32 +54,41 @@ final class HistoryModel {
     @ObservationIgnored private let store: ClipStore
     @ObservationIgnored private var wanted = HistoryModel.page
     @ObservationIgnored private var searching: Task<Void, Never>?
+    /// Changes to saved copies, one after another.
+    @ObservationIgnored private var changing: Task<Void, Never>?
+    /// What was deleted since the window opened, the last one at the end.
+    private var deletions: [[Clip.ID]] = []
 
     init(store: ClipStore) {
         self.store = store
     }
 
     func reset() {
+        naming = nil
         query = ""
+        filter = .all
         wanted = Self.page
         selection = nil
+        marked = []
         missing = nil
         openCount += 1
     }
 
     func load() async {
-        let query = query
+        let (query, filter) = (query, filter)
         let found: [Clip]
         do {
-            found = try await store.clips(matching: query, count: wanted)
+            found = try await store.clips(matching: query, filter: filter, count: wanted)
         } catch {
             isSaving = false
             found = []
         }
-        guard !Task.isCancelled, query == self.query else { return }
+        guard !Task.isCancelled, query == self.query, filter == self.filter else { return }
         clips = found
         hasLoaded = true
-        if !found.contains(where: { $0.id == selection }) { selection = found.first?.id }
+        let known = Set(found.map(\.id))
+        marked.removeAll { !known.contains($0) }
+        if selection.map(known.contains) != true { selection = found.first?.id }
     }
 
     /// Loads more when the list is nearly at its end.
@@ -75,27 +98,175 @@ final class HistoryModel {
         search(keepsPlace: true)
     }
 
+    // MARK: Choosing
+
+    var selected: Clip? { clips.first { $0.id == selection } }
+
+    /// What an action is about: the copies chosen together, or else the selected one.
+    var targets: [Clip] {
+        guard !marked.isEmpty else { return selected.map { [$0] } ?? [] }
+        return marked.compactMap { id in clips.first { $0.id == id } }
+    }
+
     func move(by step: Int) {
+        marked = []
         guard let index = clips.firstIndex(where: { $0.id == selection }) else { return }
         selection = clips[min(max(index + step, 0), clips.count - 1)].id
     }
 
-    /// - Parameter pastes: nil does what the settings say.
-    func use(_ clip: Clip? = nil, pastes: Bool? = nil) {
-        guard let clip = clip ?? clips.first(where: { $0.id == selection }) else { return }
-        selection = clip.id
-        onCommand?(.use(clip, pastes: pastes ?? returnPastes))
+    /// Adds the next row to the chosen ones. Going back takes the last one out again.
+    func extend(by step: Int) {
+        guard let index = clips.firstIndex(where: { $0.id == selection }),
+            clips.indices.contains(index + step)
+        else { return }
+        let (here, next) = (clips[index].id, clips[index + step].id)
+        if marked.isEmpty { marked = [here] }
+        if marked.contains(next) {
+            marked.removeAll { $0 == here }
+        } else {
+            marked.append(next)
+        }
+        selection = next
     }
 
-    /// The first Escape clears the search, the next one closes.
+    /// Adds or removes one row.
+    func toggle(_ clip: Clip) {
+        selection = clip.id
+        if marked.contains(clip.id) {
+            marked.removeAll { $0 == clip.id }
+        } else {
+            marked.append(clip.id)
+        }
+    }
+
+    /// Adds every row from the selected one to this one.
+    func extend(to clip: Clip) {
+        guard let start = clips.firstIndex(where: { $0.id == selection }),
+            let end = clips.firstIndex(where: { $0.id == clip.id })
+        else { return }
+        for index in stride(from: start, through: end, by: start <= end ? 1 : -1)
+        where !marked.contains(clips[index].id) {
+            marked.append(clips[index].id)
+        }
+        selection = clip.id
+    }
+
+    /// Before a menu opens on a row.
+    func point(at clip: Clip) {
+        if !marked.contains(clip.id) { marked = [] }
+        selection = clip.id
+    }
+
+    // MARK: Actions
+
+    /// Nil does what the settings say.
+    func use(_ clip: Clip? = nil, pastes: Bool? = nil, plain: Bool? = nil) {
+        if let clip {
+            marked = []
+            selection = clip.id
+        }
+        let targets = targets
+        guard !targets.isEmpty else { return }
+        onCommand?(.use(targets, pastes: pastes ?? returnPastes, plain: plain ?? pastesPlain))
+    }
+
+    /// - Parameter number: 1 for the first row.
+    func use(row number: Int) {
+        if clips.indices.contains(number - 1) { use(clips[number - 1]) }
+    }
+
+    func open() {
+        if targets.count == 1, let clip = targets.first, clip.canOpen { onCommand?(.open(clip)) }
+    }
+
+    /// Pins all, or unpins when all are pinned.
+    func togglePin() {
+        let targets = targets
+        guard !targets.isEmpty else { return }
+        let isPinned = !targets.allSatisfy(\.isPinned)
+        change { try await $0.setPinned(targets.map(\.id), isPinned) }
+    }
+
+    func delete() {
+        let ids = targets.map(\.id)
+        guard let first = clips.firstIndex(where: { ids.contains($0.id) }) else { return }
+        // The next row that stays, or the one before.
+        let next =
+            clips[first...].first { !ids.contains($0.id) } ?? clips[..<first].last { !ids.contains($0.id) }
+        clips.removeAll { ids.contains($0.id) }
+        marked = []
+        selection = next?.id
+        deletions.append(ids)
+        change { try await $0.setDeleted(ids, true) }
+    }
+
+    var canUndo: Bool { !deletions.isEmpty }
+
+    func undo() {
+        guard let ids = deletions.popLast() else { return }
+        change(selecting: ids.first) { try await $0.setDeleted(ids, false) }
+    }
+
+    /// Really deletes what can no longer be brought back. Waits for changes that are still being saved.
+    func finishChanges() async {
+        if canUndo {
+            deletions = []
+            change { try await $0.purge() }
+        }
+        await changing?.value
+    }
+
+    /// The first Escape stops naming, the next ones let go of chosen rows, clear the search and close.
     func cancel() {
-        if query.isEmpty { onCommand?(.close) } else { query = "" }
+        if naming != nil {
+            naming = nil
+        } else if !marked.isEmpty {
+            marked = []
+        } else if !query.isEmpty {
+            query = ""
+        } else {
+            onCommand?(.close)
+        }
+    }
+
+    // MARK: Naming
+
+    /// Only pinned copies have names: the others come and go.
+    func startNaming() {
+        guard targets.count == 1, let clip = targets.first, clip.isPinned else { return }
+        marked = []
+        selection = clip.id
+        name = clip.name
+        naming = clip.id
+    }
+
+    func saveName() {
+        guard let id = naming else { return }
+        let name = ClipRules.title(of: name)
+        naming = nil
+        change { try await $0.setName(id, name) }
+    }
+
+    // MARK: Inside
+
+    /// - Parameter id: the row to select once the change is saved.
+    private func change(
+        selecting id: Clip.ID? = nil, _ work: @escaping @Sendable (ClipStore) async throws -> Void
+    ) {
+        let previous = changing
+        changing = Task {
+            await previous?.value
+            do { try await work(store) } catch { isSaving = false }
+            if let id { selection = id }
+            await load()
+        }
     }
 
     private func search(keepsPlace: Bool = false) {
         if !keepsPlace {
             wanted = Self.page
             selection = nil
+            marked = []
         }
         searching?.cancel()
         searching = Task { await load() }

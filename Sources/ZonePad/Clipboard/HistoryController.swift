@@ -8,6 +8,8 @@ final class HistoryController {
     private static let ageCheck = 3600.0
     /// Gives the app in front a moment to get the keyboard back before ⌘V.
     private static let pasteDelay = Duration.milliseconds(80)
+    /// Time for the app in front to take one paste before the clipboard changes for the next.
+    private static let nextPaste = Duration.milliseconds(300)
     private nonisolated static let largestScreenshot = 200_000_000
 
     let model: HistoryModel
@@ -25,13 +27,16 @@ final class HistoryController {
     private let watcher: ClipboardWatcher
     private let screenshots: ScreenshotWatcher
     private let taps = DoubleTapMonitor()
-    private lazy var panel = HistoryPanel(model: model)
+    private let hotKey = HotKey()
+    private lazy var panel = makePanel()
     /// Copies are saved one after another, in the order they were made.
     private var saving: Task<Void, Never>?
     private var ageTimer: Timer?
 
     /// True while the settings window records a shortcut.
-    var isSuspended = false
+    var isSuspended = false {
+        didSet { if isSuspended != oldValue { followShortcut() } }
+    }
 
     init(
         settings: ConfigStore, store: ClipStore = ClipStore(), runner: any ActionRunning,
@@ -52,10 +57,11 @@ final class HistoryController {
             guard let self, !self.isSuspended else { return }
             self.toggle()
         }
+        hotKey.onPress = { [weak self] in self?.toggle() }
         model.onCommand = { [weak self] in self?.handle($0) }
         // Left over when ZonePad was forced to quit.
         if settings.settings.clipboard.clearsOnQuit, store.hasFile {
-            enqueue { [store] in try await store.clear() }
+            enqueue { [store] in try await store.clear(keepsPins: true) }
         }
         followSettings()
     }
@@ -68,6 +74,7 @@ final class HistoryController {
 
     func stop() {
         taps.stop()
+        hotKey.stop()
         watcher.stop()
         screenshots.stop()
         ageTimer?.invalidate()
@@ -78,7 +85,8 @@ final class HistoryController {
     func finish() async {
         stop()
         await saving?.value
-        if settings.settings.clipboard.clearsOnQuit, store.hasFile { _ = await clear() }
+        await model.finishChanges()
+        if settings.settings.clipboard.clearsOnQuit, store.hasFile { _ = await clear(.unpinned) }
     }
 
     /// Looks at the screenshot folder again after macOS refused it.
@@ -123,10 +131,28 @@ final class HistoryController {
         return (try? await store.usedSpace()) ?? 0
     }
 
-    func clear() async -> Bool {
+    enum ClearRange: CaseIterable {
+        case lastHour, lastDay, unpinned, everything
+
+        fileprivate var start: Date? {
+            switch self {
+            case .lastHour: .now - 3600
+            case .lastDay: .now - 86_400
+            case .unpinned, .everything: nil
+            }
+        }
+    }
+
+    func clearedCount(_ range: ClearRange) async -> Int {
+        guard store.hasFile else { return 0 }
+        await saving?.value
+        return (try? await store.clearedCount(since: range.start, keepsPins: range != .everything)) ?? 0
+    }
+
+    func clear(_ range: ClearRange) async -> Bool {
         await saving?.value
         do {
-            try await store.clear()
+            try await store.clear(since: range.start, keepsPins: range != .everything)
             return true
         } catch {
             return false
@@ -144,6 +170,8 @@ final class HistoryController {
         taps.key = clipboard.key
         watcher.settings = clipboard
         model.returnPastes = clipboard.returnPastes
+        model.pastesPlain = clipboard.pastesPlain
+        followShortcut()
         clipboard.savesCopies ? watcher.start() : watcher.stop()
         clipboard.savesScreenshots ? screenshots.start() : screenshots.stop()
         model.isOn = clipboard.isOn
@@ -159,6 +187,11 @@ final class HistoryController {
         timer.tolerance = Self.ageCheck / 10
         RunLoop.main.add(timer, forMode: .common)
         ageTimer = timer
+    }
+
+    private func followShortcut() {
+        // While a shortcut is being recorded, this one must reach the recorder.
+        model.isShortcutTaken = !hotKey.set(isSuspended ? nil : settings.settings.clipboard.shortcut)
     }
 
     private func trim() {
@@ -230,28 +263,68 @@ final class HistoryController {
             allowAccess?()
         case .resume: setPaused(false)
         case .turnOn: settings.edit { $0.settings.clipboard.isOn = true }
-        case .use(let clip, let pastes): Task { await use(clip, pastes: pastes) }
+        case .use(let clips, let pastes, let plain):
+            Task { await use(clips, pastes: pastes, plain: plain) }
+        case .open(let clip): Task { await open(clip) }
         }
     }
 
-    private func use(_ clip: Clip, pastes: Bool) async {
-        let contents = try? await store.contents(of: clip.id)
-        guard let contents, contents != .gone else {
-            NSSound.beep()
-            model.missing = clip.id
-            await model.load()
-            return
+    private func makePanel() -> HistoryPanel {
+        let panel = HistoryPanel(model: model)
+        panel.onClose = { [model] in Task { await model.finishChanges() } }
+        return panel
+    }
+
+    /// Nil when a file is gone. Says so in the window.
+    private func contents(of clip: Clip) async -> SavedClip? {
+        if let contents = try? await store.contents(of: clip.id), contents != .gone { return contents }
+        NSSound.beep()
+        await model.load()
+        model.missing = clip.id
+        return nil
+    }
+
+    private func use(_ clips: [Clip], pastes: Bool, plain: Bool) async {
+        var contents: [SavedClip] = []
+        for clip in clips {
+            guard let found = await self.contents(of: clip) else { return }
+            contents.append(plain ? found.plain : found)
         }
-        pasteboard.write(contents)
-        watcher.skipCurrent()
+        contents = SavedClip.joined(contents)
+        let pastes = pastes && model.canPaste
+        // One paste takes only one kind of thing, so different kinds follow one another.
+        let rounds = pastes ? contents.map { [$0] } : [contents]
+        for (index, round) in rounds.enumerated() {
+            pasteboard.write(round)
+            watcher.skipCurrent()
+            let change = pasteboard.changeCount
+            if index == 0 {
+                panel.close()
+                enqueue { [store] in try await store.moveToTop(clips.map(\.id)) }
+            }
+            guard pastes else { return }
+            try? await Task.sleep(for: Self.pasteDelay)
+            do {
+                try await runner.run(.shortcut(ShortcutPreset.paste.shortcut))
+            } catch {
+                return NSSound.beep()
+            }
+            guard index < rounds.count - 1 else { return }
+            try? await Task.sleep(for: Self.nextPaste)
+            // Something new was copied in the meantime. It must not be lost.
+            guard pasteboard.changeCount == change else { return }
+        }
+    }
+
+    private func open(_ clip: Clip) async {
+        guard let contents = await contents(of: clip) else { return }
+        switch contents {
+        case .files(let files): NSWorkspace.shared.activateFileViewerSelecting(files)
+        case .text:
+            guard let link = ClipRules.link(in: clip.title) else { return NSSound.beep() }
+            NSWorkspace.shared.open(link)
+        case .image, .gone: return
+        }
         panel.close()
-        enqueue { [store] in try await store.moveToTop(clip.id) }
-        guard pastes, model.canPaste else { return }
-        try? await Task.sleep(for: Self.pasteDelay)
-        do {
-            try await runner.run(.shortcut(ShortcutPreset.paste.shortcut))
-        } catch {
-            NSSound.beep()
-        }
     }
 }

@@ -116,23 +116,6 @@ final class StatusItem: NSObject {
     }
 }
 
-/// A menu item that runs a closure.
-private final class ActionItem: NSMenuItem {
-    private let run: () -> Void
-
-    init(_ title: String, key: String = "", isOn: Bool = false, _ run: @escaping () -> Void) {
-        self.run = run
-        super.init(title: title, action: #selector(runAction), keyEquivalent: key)
-        target = self
-        state = isOn ? .on : .off
-    }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("Not used") }
-
-    @objc private func runAction() { run() }
-}
-
 extension PadModel.Problem {
     /// Everything but a single action that failed.
     var stopsThePad: Bool {

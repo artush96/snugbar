@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 and 4 too. Step 5 is built and waits for the
+**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 5 too. Step 6 is built and waits for the
 hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
@@ -51,8 +51,21 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - Turning a kind off stops new copies of it. What is already saved stays.
 - Excluded apps are recognised by the app in front when the copy is noticed. Screenshots don't belong to an app, so
   this list doesn't affect them.
-- Not in this step: a recorded shortcut for opening, and clearing only the last hour or day (step 6). Plain paste is in
-  step 6 and words in images in step 7, each with its setting.
+- Words in images get their setting in step 7.
+
+## Notes on step 6
+- **Pins** keep their place in the list and have their own filter, one press of Tab away. This replaces the folded
+  section. They never count for a limit, and "All except pinned" and "Clear when quitting" leave them.
+- **A name** belongs to a pin. It is typed in the search field's place, so no dialog opens. Unpinning removes it.
+- **Delete** hides the copy, and ⌘Z brings it back until the window closes. Then it is really deleted, also after a crash.
+- **Several copies** are pasted in the order they were chosen. Neighbouring texts are joined line by line, without
+  formatting, and neighbouring files go as one group. Different kinds are pasted one after another, 0.4 s apart. If
+  something new is copied meanwhile, the rest is not pasted.
+- **Open** works for web and email addresses. For files it only shows them in Finder and never opens them.
+- **Colours** are `#A1B2C3`, `#fab`, `rgb()` and `rgba()`. `#123` stays text, because it is usually a number.
+- **The recorded shortcut** uses macOS's own service, so it works without the Accessibility permission. It needs ⌘, ⌥
+  or ⌃, so it can't block typing.
+- In 100,000 copies the slowest search takes about 55 ms and saving about 1 ms, in a debug build.
 
 ## Scope
 | Group | Features |
@@ -151,7 +164,7 @@ Passwords is not saved.
 **Done when:** each setting has a test or a hands-on check, and lowering the limit says how many items it removes first.
 
 ### Step 6: Everyday actions
-1. Pins with names, folded section. Clear the last hour or day. A recorded shortcut for opening.
+1. Pins with names and their own filter. Clear the last hour or day. A recorded shortcut for opening.
 2. Type filter, ⌘1 to ⌘9, plain paste, copy only, delete with undo, ⌘K menu.
 3. Links, email addresses and colours recognised, with Open link and a colour sample.
 4. Select several and paste them in order.

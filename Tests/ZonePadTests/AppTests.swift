@@ -270,7 +270,7 @@ struct AppTests {
             to: folder.appending(path: "import.png"))
         for (name, tab, height) in [
             ("layouts", SettingsPlace.Tab.layouts, 940.0), ("general", .general, 1400),
-            ("clipboard", .clipboard, 1560),
+            ("clipboard", .clipboard, 1900),
         ] {
             let view = SettingsView(
                 store: store, startLayout: model.layout.id, setSuspended: { _ in }, history: history,

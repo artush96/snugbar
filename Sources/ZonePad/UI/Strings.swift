@@ -247,17 +247,59 @@ enum Strings {
     }
     /// Found by the search, so "video" lists the videos.
     static func kindWords(forFileNamed name: String) -> String {
-        let type = UTType(filenameExtension: (name as NSString).pathExtension)
-        if type?.conforms(to: .audiovisualContent) == true {
-            return type?.conforms(to: .audio) == true ? "file audio" : "file video"
+        switch ClipFiles.kind(ofFileNamed: name) {
+        case .video: "file video"
+        case .image: "file image"
+        default:
+            UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .audio) == true
+                ? "file audio" : "file"
         }
-        return type?.conforms(to: .image) == true ? "file image" : "file"
     }
     static let historyOff = "New copies are not saved"
     static func historyKeys(returnPastes: Bool) -> String {
         returnPastes ? "Return pastes   ⌘Return copies" : "Return copies   ⌘Return pastes"
     }
     static let historyKeysCopyOnly = "Pasting needs your permission"
+    static func title(of filter: HistoryFilter) -> String {
+        switch filter {
+        case .all: "All"
+        case .pinned: historyPinned
+        case .text: "Text"
+        case .links: "Links"
+        case .images: "Images"
+        case .videos: "Videos"
+        case .files: "Files"
+        }
+    }
+    static let historyPinned = "Pinned"
+    static let historyNoPins = "Choose a copy and press ⌘P to keep it here."
+    static let historyNothingInFilter = "Other kinds of copies may match."
+    static let historyShowAll = "Show all"
+    static let historyActions = "Actions ⌘K"
+    static func historyPaste(_ count: Int) -> String { count == 1 ? "Paste" : "Paste \(count) in order" }
+    static func historyCopy(_ count: Int) -> String { count == 1 ? "Copy" : "Copy \(count)" }
+    static let historyPlain = "Without formatting"
+    static let historyWithFormatting = "With formatting"
+    static let historyOpenLink = "Open link"
+    static let historyWriteEmail = "Write email"
+    static let historyShowInFinder = "Show in Finder"
+    static let historyPin = "Pin"
+    static let historyUnpin = "Unpin"
+    static let historyName = "Name…"
+    static let historyNamePrompt = "Name for this copy"
+    static let historyNameKeys = "Return saves   Esc cancels"
+    static func historyDelete(_ count: Int) -> String { count == 1 ? "Delete" : "Delete \(count)" }
+    static let historyDeleted = "Deleted"
+    static let historyUndo = "Undo ⌘Z"
+    static let historyUndoDelete = "Undo delete"
+    static func historyMarked(_ count: Int) -> String { "\(count) chosen" }
+    static let historyShortcut = "Or with a shortcut"
+    static let historyShortcutUnsafe = "Use ⌘, ⌥ or ⌃ together with another key"
+    static let historyShortcutTaken = "This shortcut can't be used. Another app may have it"
+    static let historyPasting = "Text is pasted"
+    static let historyPastingFormatted = "As it was copied"
+    static let historyPastingPlain = "Without formatting"
+    static let historyPastingNote = "⇧Return does the other one"
     static let historyPause = "Pause saving copies"
     static let historyResume = "Resume saving copies"
     static let resume = "Resume"
@@ -309,11 +351,19 @@ enum Strings {
     static let historyExcluded = "Never save from these apps"
     static let historyExcludedNote = "Common password apps are always left out"
     static let historyClearsOnQuit = "Clear when quitting"
-    static let historyClearsOnQuitNote = "Also when you shut down or restart the Mac"
+    static let historyClearsOnQuitNote = "Also when you shut down or restart the Mac. Pinned copies stay"
     static let historyLimit = "How many to keep"
     static let historyUnlimited = "Unlimited"
     static let historyClear = "Clear history"
-    static let historyClearQuestion = "Delete all saved copies?"
+    static let historyNothingToClear = "There is nothing to delete"
+    static func title(of range: HistoryController.ClearRange) -> String {
+        switch range {
+        case .lastHour: "Last hour"
+        case .lastDay: "Last 24 hours"
+        case .unpinned: "All except pinned"
+        case .everything: "Everything"
+        }
+    }
     static let historyClearNote = "They can't be brought back."
     static let commandTwice = "Command twice"
     static let optionTwice = "Option twice"

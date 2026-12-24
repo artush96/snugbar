@@ -2,15 +2,20 @@ import AppKit
 
 extension NSPasteboard {
     /// Replaces what is on the clipboard.
-    func write(_ clip: SavedClip) {
+    func write(_ clips: [SavedClip]) {
         clearContents()
+        writeObjects(clips.flatMap(Self.items))
+    }
+
+    private static func items(_ clip: SavedClip) -> [any NSPasteboardWriting] {
         switch clip {
         case .text(let parts):
-            for (type, data) in parts { setData(data, forType: PasteboardType(type)) }
-        case .image(let picture):
-            writeObjects([Self.item(picture)])
-        case .files(let urls): writeObjects(urls.map { $0 as NSURL })
-        case .gone: break
+            let item = NSPasteboardItem()
+            for (type, data) in parts { item.setData(data, forType: PasteboardType(type)) }
+            return [item]
+        case .image(let picture): return [item(picture)]
+        case .files(let urls): return urls.map { $0 as NSURL }
+        case .gone: return []
         }
     }
 

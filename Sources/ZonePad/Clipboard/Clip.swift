@@ -15,11 +15,18 @@ struct Clip: Identifiable, Sendable, Equatable {
 
     let id: Int
     let kind: Kind
+    let type: ClipType
     let title: String
+    /// Given by the user to a pinned copy.
+    let name: String
+    let isPinned: Bool
     /// Bytes ZonePad stores for a picture without a file. 0 for everything else.
     let size: Int
     /// The stored picture, or the first file where it is on the Mac.
     let source: URL?
+
+    var label: String { name.isEmpty ? title : name }
+    var canOpen: Bool { kind == .files || type == .link || type == .email }
 }
 
 /// What to put back on the clipboard.
@@ -29,6 +36,31 @@ enum SavedClip: Sendable, Equatable {
     case files([URL])
     /// A file was moved or deleted.
     case gone
+
+    private static let plainType = "public.utf8-plain-text"
+
+    /// Without formatting. Pictures and files stay as they are.
+    var plain: SavedClip {
+        guard case .text(let parts) = self, let text = parts[Self.plainType] else { return self }
+        return .text([Self.plainType: text])
+    }
+
+    /// Joins neighbours of the same kind, so that fewer pastes are needed: text line by line, and files as one group.
+    static func joined(_ clips: [SavedClip]) -> [SavedClip] {
+        clips.reduce(into: []) { joined, clip in
+            switch (joined.last, clip) {
+            case (.text(let first), .text(let second)):
+                guard let start = first[plainType], let end = second[plainType] else { break }
+                joined[joined.count - 1] = .text([plainType: start + Data("\n".utf8) + end])
+                return
+            case (.files(let first), .files(let second)):
+                joined[joined.count - 1] = .files(first + second)
+                return
+            default: break
+            }
+            joined.append(clip)
+        }
+    }
 }
 
 /// How much to keep. 0 means unlimited everywhere, as in `ClipboardSettings`.

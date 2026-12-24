@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import ZonePadCore
 
 /// The small picture at the start of a row: the image, a frame of the video, or an icon.
 struct ClipPicture: View {
@@ -23,9 +24,11 @@ struct ClipPicture: View {
 
     /// Nil for files without a picture of their own.
     private var kind: Kind? {
-        if clip.kind == .image { return .image }
-        if type?.conforms(to: .image) == true { return .image }
-        return type?.conforms(to: .movie) == true ? .video : nil
+        switch clip.type {
+        case .image: .image
+        case .video: .video
+        default: nil
+        }
     }
 
     private var type: UTType? { clip.source.flatMap { UTType(filenameExtension: $0.pathExtension) } }
@@ -47,12 +50,28 @@ struct ClipPicture: View {
                 }
         } else {
             switch clip.kind {
-            case .text: Image(systemName: "text.alignleft").font(Theme.Typeface.smallIcon)
+            case .text: symbol
             case .image: Image(systemName: "photo").font(Theme.Typeface.smallIcon)
             case .files:
                 // By name only: this never opens the file.
                 Image(nsImage: NSWorkspace.shared.icon(for: type ?? .data)).resizable().scaledToFit()
             }
+        }
+    }
+}
+
+extension ClipPicture {
+    @ViewBuilder fileprivate var symbol: some View {
+        if clip.type == .color, let color = ClipRules.color(in: clip.title) {
+            Circle()
+                .fill(Color(red: color.red, green: color.green, blue: color.blue, opacity: color.alpha))
+                .overlay(Circle().strokeBorder(.primary.opacity(0.3)))
+                .frame(width: Theme.Size.smallIcon, height: Theme.Size.smallIcon)
+        } else {
+            Image(
+                systemName: clip.type == .link ? "link" : clip.type == .email ? "envelope" : "text.alignleft"
+            )
+            .font(Theme.Typeface.smallIcon)
         }
     }
 }

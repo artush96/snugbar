@@ -74,4 +74,11 @@ struct ClipFiles: Sendable {
         CGImageDestinationAddImageFromSource(target, source, 0, nil)
         return CGImageDestinationFinalize(target) ? result as Data : nil
     }
+
+    /// By name only: this never opens the file.
+    static func kind(ofFileNamed name: String) -> ClipType {
+        guard let type = UTType(filenameExtension: (name as NSString).pathExtension) else { return .file }
+        if type.conforms(to: .image) { return .image }
+        return type.conforms(to: .audiovisualContent) && !type.conforms(to: .audio) ? .video : .file
+    }
 }

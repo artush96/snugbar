@@ -43,7 +43,7 @@ struct SettingsView: View {
             }
             switch place.tab {
             case .layouts: LayoutsTab(store: store, startLayout: startLayout, setSuspended: setSuspended)
-            case .clipboard: ClipboardTab(store: store, history: history)
+            case .clipboard: ClipboardTab(store: store, history: history, setSuspended: setSuspended)
             case .general: GeneralTab(store: store)
             }
         }

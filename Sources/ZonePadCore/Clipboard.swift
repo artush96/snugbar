@@ -34,6 +34,10 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var clearsOnQuit = false
     /// Whether Return pastes or only copies. ⌘Return does the other.
     public var returnPastes = true
+    /// Whether formatting is left out. ⇧Return does the other.
+    public var pastesPlain = false
+    /// A second way to open the history.
+    public var shortcut: Shortcut?
 
     public var savesCopies: Bool { isOn && !isPaused }
     public var savesScreenshots: Bool { savesCopies && copiesScreenshots }
@@ -53,6 +57,9 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         excludedApps = (try? values.decode([LinkedApp].self, forKey: .excludedApps)) ?? excludedApps
         clearsOnQuit = (try? values.decode(Bool.self, forKey: .clearsOnQuit)) ?? clearsOnQuit
         returnPastes = (try? values.decode(Bool.self, forKey: .returnPastes)) ?? returnPastes
+        pastesPlain = (try? values.decode(Bool.self, forKey: .pastesPlain)) ?? pastesPlain
+        let recorded = try? values.decode(Shortcut.self, forKey: .shortcut)
+        shortcut = recorded?.isSafeEverywhere == true ? recorded : nil
         func number(_ key: CodingKeys, or usual: Int) -> Int {
             let saved = (try? values.decode(Int.self, forKey: key)) ?? usual
             return (0...Self.largestLimit).contains(saved) ? saved : usual

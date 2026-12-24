@@ -34,7 +34,7 @@ struct ClipStoreTests {
         }
         #expect(try await titles(store) == ["one", "three", "two"])
         let last = try #require(try await store.clips(matching: "two", count: 1).first)
-        try await store.moveToTop(last.id)
+        try await store.moveToTop([last.id])
         #expect(try await titles(store) == ["two", "one", "three"])
     }
 
@@ -63,7 +63,7 @@ struct ClipStoreTests {
             "UPDATE item SET copied_at = ? WHERE title != 'new'", [.real(twoDaysAgo)])
         let used = try #require(
             try await store.clips(matching: "used", count: 9).first { $0.title == "used" })
-        try await store.moveToTop(used.id)
+        try await store.moveToTop([used.id])
         let limits = ClipLimits(count: 0, age: 86_400)
         #expect(try await store.removedCount(by: limits) == 1)
         #expect(try await store.count() == 3)
@@ -437,7 +437,7 @@ struct HistoryTests {
         model.onCommand = { commands.append($0) }
         model.move(by: 1)
         model.use(pastes: false)
-        #expect(commands == [.use(model.clips[1], pastes: false)])
+        #expect(commands == [.use([model.clips[1]], pastes: false, plain: false)])
     }
 
     @Test func aLongHistoryLoadsInPieces() async throws {
@@ -483,12 +483,12 @@ struct HistoryTests {
     @Test func everyKindGoesBackOnTheClipboard() throws {
         let pasteboard = NSPasteboard.withUniqueName()
         let image = try picture(8, 6)
-        pasteboard.write(.image(image))
+        pasteboard.write([.image(image)])
         #expect(pasteboard.data(forType: .png) == image)
         let tiff = try #require(pasteboard.data(forType: .tiff))
         #expect(try #require(ClipFiles.size(of: tiff)) == (8, 6))
         let file = URL(filePath: "/tmp/b c.mov")
-        pasteboard.write(.files([file]))
+        pasteboard.write([.files([file])])
         #expect(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] == [file])
         #expect(pasteboard.data(forType: .png) == nil)
     }
@@ -647,7 +647,7 @@ struct HistoryTests {
         model.onCommand = { commands.append($0) }
         model.returnPastes = false
         model.use()
-        #expect(commands == [.use(model.clips[0], pastes: false)])
+        #expect(commands == [.use([model.clips[0]], pastes: false, plain: false)])
     }
 
     @Test func theMenuShowsWhatIsPossibleNow() throws {

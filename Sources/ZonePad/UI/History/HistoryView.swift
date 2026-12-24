@@ -23,15 +23,19 @@ struct HistoryView: View {
             width: Theme.Size.historyWindow.width, height: Theme.Size.historyWindow.height, alignment: .top
         )
         .onChange(of: model.openCount, initial: true) { isSearching = true }
+        .onChange(of: model.naming) { isSearching = true }
         .onChange(of: model.selection) { announce() }
     }
 
     private var searchField: some View {
         HStack(spacing: Theme.Space.medium) {
-            Image(systemName: "magnifyingglass").accessibilityHidden(true)
-            TextField(Strings.historyTitle, text: $model.query)
-                .textFieldStyle(.plain)
-                .focused($isSearching)
+            Image(systemName: model.naming == nil ? "magnifyingglass" : "pencil").accessibilityHidden(true)
+            TextField(
+                model.naming == nil ? Strings.historyTitle : Strings.historyNamePrompt,
+                text: model.naming == nil ? $model.query : $model.name
+            )
+            .textFieldStyle(.plain)
+            .focused($isSearching)
         }
         .font(Theme.Typeface.search)
         .padding(.horizontal, Theme.Space.large)
@@ -63,6 +67,23 @@ struct HistoryView: View {
         } else if model.clips.isEmpty {
             if !model.hasLoaded {
                 Color.clear.frame(height: Theme.Size.historyRow)
+            } else if model.filter != .all {
+                VStack(spacing: 0) {
+                    filters
+                    message(
+                        Strings.historyNothingFound,
+                        model.filter == .pinned && model.query.isEmpty
+                            ? Strings.historyNoPins : Strings.historyNothingInFilter
+                    ) {
+                        FilledButton(title: Strings.historyShowAll, kind: .accent) { model.filter = .all }
+                    }
+                    if model.canUndo { footer }
+                }
+            } else if model.canUndo, model.query.isEmpty {
+                VStack(spacing: 0) {
+                    message(Strings.historyEmptyTitle, Strings.historyEmpty(model.key))
+                    footer
+                }
             } else if model.query.isEmpty, model.isPaused {
                 message(Strings.historyPaused, Strings.historyPausedNote) {
                     FilledButton(title: Strings.historyResume, kind: .accent) { model.onCommand?(.resume) }
@@ -76,18 +97,43 @@ struct HistoryView: View {
             }
         } else {
             VStack(spacing: 0) {
+                filters
                 list
                 footer
             }
         }
     }
 
+    private var filters: some View {
+        HStack(spacing: 0) {
+            ForEach(HistoryFilter.allCases, id: \.self) { filter in
+                let isOn = filter == model.filter
+                Button {
+                    model.filter = filter
+                } label: {
+                    Text(Strings.title(of: filter))
+                        .font(Theme.Typeface.label)
+                        .padding(.horizontal, Theme.Space.medium)
+                        .frame(height: Theme.Size.historyFilter)
+                        .background(isOn ? Theme.Palette.glassSelection : .clear, in: Capsule())
+                        .frame(height: Theme.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Space.medium)
+        .padding(.top, Theme.Space.small)
+    }
+
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(model.clips) { clip in
-                        row(clip).onAppear { model.showed(clip) }
+                    ForEach(Array(model.clips.enumerated()), id: \.element.id) { index, clip in
+                        row(clip, number: index + 1).onAppear { model.showed(clip) }
                     }
                 }
                 .padding(Theme.Space.small)
@@ -104,20 +150,35 @@ struct HistoryView: View {
         }
     }
 
-    private func row(_ clip: Clip) -> some View {
-        let isSelected = clip.id == model.selection
+    private func row(_ clip: Clip, number: Int) -> some View {
+        let place = model.marked.firstIndex(of: clip.id)
+        let isSelected = model.marked.isEmpty ? clip.id == model.selection : place != nil
         return Button {
-            model.use(clip)
+            click(clip)
         } label: {
             HStack(spacing: Theme.Space.medium) {
                 ClipPicture(clip: clip)
-                Text(clip.title).font(Theme.Typeface.body).lineLimit(1).truncationMode(.tail)
+                if !clip.name.isEmpty {
+                    Text(clip.name).font(Theme.Typeface.label).lineLimit(1).layoutPriority(1)
+                }
+                Text(clip.title)
+                    .font(Theme.Typeface.body)
+                    .foregroundStyle(clip.name.isEmpty ? Color.primary : Theme.Palette.glassMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Spacer(minLength: 0)
                 if clip.size > 0 {
                     Text(clip.size.formatted(.byteCount(style: .file)))
                         .font(Theme.Typeface.note.monospacedDigit())
                         .foregroundStyle(Theme.Palette.glassMuted)
                 }
+                if clip.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(Theme.Typeface.note)
+                        .foregroundStyle(Theme.Palette.glassMuted)
+                        .accessibilityLabel(Strings.historyPinned)
+                }
+                hint(place: place, number: number)
             }
             .padding(.horizontal, Theme.Space.medium)
             .frame(height: Theme.Size.historyRow)
@@ -128,20 +189,63 @@ struct HistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(RowAnchor(clip: clip, model: model).accessibilityHidden(true))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// The row's key, or its place among the rows chosen together.
+    @ViewBuilder private func hint(place: Int?, number: Int) -> some View {
+        Group {
+            if let place {
+                Text((place + 1).formatted())
+                    .foregroundStyle(Theme.Palette.ink)
+                    .padding(.horizontal, Theme.Space.small)
+                    .background(Theme.Palette.accent, in: Capsule())
+            } else if number <= 9 {
+                Text("⌘\(number)").foregroundStyle(Theme.Palette.glassMuted)
+            }
+        }
+        .font(Theme.Typeface.note.monospacedDigit())
+        .frame(width: Theme.Size.historyHint, alignment: .trailing)
+    }
+
+    private func click(_ clip: Clip) {
+        let keys = NSEvent.modifierFlags
+        if keys.contains(.command) {
+            model.toggle(clip)
+        } else if keys.contains(.shift) {
+            model.extend(to: clip)
+        } else {
+            model.use(clip)
+        }
     }
 
     private var footer: some View {
         HStack(spacing: Theme.Space.large) {
             Text(note).lineLimit(1)
-            if model.isPaused { footerButton(Strings.resume, .resume) }
+            if model.naming == nil {
+                if model.canUndo {
+                    footerButton(Strings.historyUndo) { model.undo() }
+                } else if model.isPaused {
+                    footerButton(Strings.resume) { model.onCommand?(.resume) }
+                }
+            }
             Spacer(minLength: 0)
             Text(
-                model.canPaste
-                    ? Strings.historyKeys(returnPastes: model.returnPastes) : Strings.historyKeysCopyOnly
+                model.naming != nil
+                    ? Strings.historyNameKeys
+                    : model.canPaste
+                        ? Strings.historyKeys(returnPastes: model.returnPastes) : Strings.historyKeysCopyOnly
             )
             .lineLimit(1)
-            if !model.canPaste { footerButton(Strings.allowAccess, .allowAccess) }
+            if model.naming == nil {
+                if !model.canPaste {
+                    footerButton(Strings.allowAccess) { model.onCommand?(.allowAccess) }
+                }
+                footerButton(Strings.historyActions) {
+                    if let window = NSApp.keyWindow { HistoryMenu.show(for: model, in: window) }
+                }
+            }
         }
         .font(Theme.Typeface.note)
         .foregroundStyle(Theme.Palette.glassMuted)
@@ -149,10 +253,8 @@ struct HistoryView: View {
         .padding(.horizontal, Theme.Space.large)
     }
 
-    private func footerButton(_ title: String, _ command: HistoryModel.Command) -> some View {
-        Button {
-            model.onCommand?(command)
-        } label: {
+    private func footerButton(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Text(title)
                 .font(Theme.Typeface.label)
                 .foregroundStyle(.primary)
@@ -165,7 +267,9 @@ struct HistoryView: View {
 
     private var note: String {
         if model.missing != nil, model.missing == model.selection { return Strings.historyGone }
+        if model.marked.count > 1 { return Strings.historyMarked(model.marked.count) }
         if !model.isSaving { return Strings.historyNotSaved }
+        if model.canUndo { return Strings.historyDeleted }
         if !model.isOn { return Strings.historyOff }
         if model.isPaused { return Strings.historyPaused }
         if model.isDenied { return Strings.historyDeniedTitle }
@@ -189,7 +293,7 @@ struct HistoryView: View {
 
     /// The cursor stays in the search field, so VoiceOver has to be told which row is chosen.
     private func announce() {
-        guard let clip = model.clips.first(where: { $0.id == model.selection }) else { return }
-        AccessibilityNotification.Announcement(clip.title).post()
+        guard let clip = model.selected else { return }
+        AccessibilityNotification.Announcement(clip.label).post()
     }
 }

@@ -78,8 +78,10 @@ enum Theme {
         static let historyBar: CGFloat = 64
         static let historyRow: CGFloat = 48
         static let historyPicture = CGSize(width: 44, height: 32)
-        /// Ten rows.
-        static let historyList: CGFloat = 496
+        static let historyFilter: CGFloat = 30
+        static let historyHint: CGFloat = 28
+        /// Nine rows, one for each of ⌘1 to ⌘9.
+        static let historyList: CGFloat = 448
         /// With room for the shadow on every side.
         static let historyWindow = CGSize(width: 760, height: 700)
         /// Where the search field starts, as a share of the screen's height.

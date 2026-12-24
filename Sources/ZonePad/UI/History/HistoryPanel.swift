@@ -10,6 +10,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
 
     private let model: HistoryModel
     private var closedAt = -Double.infinity
+    var onClose: (() -> Void)?
     private lazy var window = makeWindow()
 
     init(model: HistoryModel) {
@@ -41,6 +42,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         guard window.isVisible else { return }
         closedAt = ProcessInfo.processInfo.systemUptime
         window.orderOut(nil)
+        onClose?()
     }
 
     func windowDidResignKey(_ notification: Notification) { close() }
@@ -80,7 +82,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         return window
     }
 
-    /// Handles the keys that move through the list. All others go to the search field.
+    /// Handles the keys for the list. All others go to the search field.
     final class KeyWindow: NSPanel {
         var model: HistoryModel?
 
@@ -95,15 +97,65 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
 
         private func handle(_ event: NSEvent) -> Bool {
             guard let model else { return false }
-            let isCommand = event.modifierFlags.contains(.command)
+            let flags = event.modifierFlags
+            let isShift = flags.contains(.shift)
+            if model.naming != nil { return handleNaming(event, model) }
             switch Int(event.keyCode) {
-            case kVK_DownArrow: model.move(by: 1)
-            case kVK_UpArrow: model.move(by: -1)
+            case kVK_DownArrow: isShift ? model.extend(by: 1) : model.move(by: 1)
+            case kVK_UpArrow: isShift ? model.extend(by: -1) : model.move(by: -1)
             case kVK_PageDown: model.move(by: 8)
             case kVK_PageUp: model.move(by: -8)
+            case kVK_Tab: model.filter = model.filter.moved(by: isShift ? -1 : 1)
             case kVK_Return, kVK_ANSI_KeypadEnter:
-                if !event.isARepeat { model.use(pastes: model.returnPastes != isCommand) }
+                if !event.isARepeat {
+                    model.use(
+                        pastes: model.returnPastes != flags.contains(.command),
+                        plain: model.pastesPlain != isShift)
+                }
             case kVK_Escape: model.cancel()
+            default:
+                guard flags.intersection([.command, .shift, .option, .control]) == .command else {
+                    return false
+                }
+                return handleCommand(event, model)
+            }
+            return true
+        }
+
+        private func handleNaming(_ event: NSEvent, _ model: HistoryModel) -> Bool {
+            switch Int(event.keyCode) {
+            case kVK_Return, kVK_ANSI_KeypadEnter: model.saveName()
+            case kVK_Escape: model.cancel()
+            case kVK_DownArrow, kVK_UpArrow, kVK_PageDown, kVK_PageUp, kVK_Tab: break
+            default: return false
+            }
+            return true
+        }
+
+        private static let numbers = [
+            kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
+            kVK_ANSI_9,
+        ]
+
+        private func handleCommand(_ event: NSEvent, _ model: HistoryModel) -> Bool {
+            if let row = Self.numbers.firstIndex(of: Int(event.keyCode)) {
+                if !event.isARepeat { model.use(row: row + 1) }
+                return true
+            }
+            if Int(event.keyCode) == kVK_Delete {
+                if !event.isARepeat { model.delete() }
+                return true
+            }
+            // The letter on the key, also while another script such as Armenian is chosen.
+            switch KeyNames.name(of: event.keyCode) {
+            case "K": HistoryMenu.show(for: model, in: self)
+            case "O": model.open()
+            case "P": if !event.isARepeat { model.togglePin() }
+            case "N": model.startNaming()
+            case "Z":
+                guard model.canUndo else { return false }
+                model.undo()
+            case ",": model.onCommand?(.openSettings)
             default: return false
             }
             return true

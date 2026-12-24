@@ -4,14 +4,17 @@ import ZonePadCore
 struct ClipboardTab: View {
     /// A choice that deletes saved copies, waiting for a yes.
     private enum Question: Equatable {
-        case clear
+        case clear(HistoryController.ClearRange, removes: Int)
         case change(ClipboardSettings, removes: Int)
     }
 
     let store: ConfigStore
     let history: HistoryController
+    let setSuspended: @MainActor (Bool) -> Void
     @State private var question: Question?
     @State private var clearFailed = false
+    @State private var foundNothing = false
+    @State private var isShortcutUnsafe = false
     @State private var isChoosingApp = false
     @State private var otherLimit = ""
     @State private var usedSpace = 0
@@ -26,10 +29,16 @@ struct ClipboardTab: View {
                 choices(Strings.historyKeyTitle, HistoryKey.allCases, \.key, note: Strings.historyKeyNote) {
                     Text($0 == .off ? Strings.off : "\($0.mark) \($0.mark)").accessibilityLabel($0.title)
                 }
+                shortcut
                 choices(
                     Strings.historyReturn, [true, false], \.returnPastes, note: Strings.historyReturnNote
                 ) {
                     Text($0 ? Strings.historyReturnPastes : Strings.historyReturnCopies)
+                }
+                choices(
+                    Strings.historyPasting, [false, true], \.pastesPlain, note: Strings.historyPastingNote
+                ) {
+                    Text($0 ? Strings.historyPastingPlain : Strings.historyPastingFormatted)
                 }
                 limits
                 excludedApps
@@ -53,6 +62,27 @@ struct ClipboardTab: View {
             Button(Strings.cancel, role: .cancel) {}
         } message: { _ in
             Text(Strings.historyClearNote)
+        }
+    }
+
+    private var shortcut: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            Text(Strings.historyShortcut).font(Theme.Typeface.heading)
+            HStack(spacing: Theme.Space.small) {
+                ShortcutRecorder(shortcut: settings.shortcut, setSuspended: setSuspended) { recorded in
+                    isShortcutUnsafe = !recorded.isSafeEverywhere
+                    if !isShortcutUnsafe { edit { $0.shortcut = recorded } }
+                }
+                .frame(width: Theme.Size.sidebar)
+                if settings.shortcut != nil {
+                    FilledButton(title: Strings.remove, kind: .plain) { edit { $0.shortcut = nil } }
+                }
+            }
+            if isShortcutUnsafe {
+                Notice(text: Strings.historyShortcutUnsafe)
+            } else if history.model.isShortcutTaken {
+                Notice(text: Strings.historyShortcutTaken)
+            }
         }
     }
 
@@ -121,7 +151,15 @@ struct ClipboardTab: View {
     private var clearing: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             toggle(Strings.historyClearsOnQuit, Strings.historyClearsOnQuitNote, \.clearsOnQuit)
-            FilledButton(title: Strings.historyClear, kind: .plain) { question = .clear }
+            Text(Strings.historyClear).font(Theme.Typeface.heading)
+            HStack(spacing: Theme.Space.small) {
+                ForEach(HistoryController.ClearRange.allCases, id: \.self) { range in
+                    FilledButton(title: Strings.title(of: range), kind: .plain, fillsWidth: true) {
+                        ask(range)
+                    }
+                }
+            }
+            if foundNothing { note(Strings.historyNothingToClear) }
             if clearFailed { Notice(text: Strings.historyClearFailed) }
         }
     }
@@ -141,8 +179,18 @@ struct ClipboardTab: View {
     // MARK: Changing
 
     private var questionTitle: String {
-        if case .change(_, let count) = question { return Strings.historyRemove(count) }
-        return Strings.historyClearQuestion
+        switch question {
+        case .change(_, let count), .clear(_, let count): Strings.historyRemove(count)
+        case nil: ""
+        }
+    }
+
+    private func ask(_ range: HistoryController.ClearRange) {
+        Task {
+            let count = await history.clearedCount(range)
+            foundNothing = count == 0
+            if count > 0 { question = .clear(range, removes: count) }
+        }
     }
 
     /// Asks first when the change would delete copies.
@@ -169,9 +217,9 @@ struct ClipboardTab: View {
 
     private func answer(_ question: Question) {
         switch question {
-        case .clear:
+        case .clear(let range, _):
             Task {
-                clearFailed = await !history.clear()
+                clearFailed = await !history.clear(range)
                 usedSpace = await history.usedSpace()
             }
         case .change(let next, _): applyLimits(of: next)
