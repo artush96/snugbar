@@ -53,7 +53,7 @@ final class HistoryController {
         watcher = ClipboardWatcher(pasteboard: pasteboard)
         model = HistoryModel(store: store)
         reader = WordReader(store: store)
-        watcher.onCopy = { [weak self] in self?.save($0) }
+        watcher.onCopy = { [weak self] in self?.save($0, from: $1) }
         watcher.onAccessChanged = { [weak self] in self?.model.isDenied = !$0 }
         screenshots.onShot = { [weak self] shot in Task { await self?.add(shot) } }
         screenshots.onAccessChanged = { [weak self] in self?.model.isScreenshotFolderDenied = !$0 }
@@ -180,6 +180,7 @@ final class HistoryController {
         watcher.settings = clipboard
         model.returnPastes = clipboard.returnPastes
         model.pastesPlain = clipboard.pastesPlain
+        model.showsPreview = clipboard.showsPreview
         followShortcut()
         clipboard.savesCopies ? watcher.start() : watcher.stop()
         clipboard.savesScreenshots ? screenshots.start() : screenshots.stop()
@@ -217,9 +218,9 @@ final class HistoryController {
         enqueue { [store] in try await store.trim(to: limits) }
     }
 
-    private func save(_ clip: NewClip) {
+    private func save(_ clip: NewClip, from origin: ClipSource) {
         let limits = ClipLimits(settings.settings.clipboard)
-        enqueue { [store] in try await store.add(clip, limits: limits) }
+        enqueue { [store] in try await store.add(clip, from: origin, limits: limits) }
         Task {
             await saving?.value
             reader.wake()
@@ -234,7 +235,7 @@ final class HistoryController {
             watcher.skipsNext = false
             return
         }
-        save(.files([shot.file]))
+        save(.files([shot.file]), from: .screenshot)
         guard shot.taken > watcher.lastChange, let picture = await Self.picture(shot.file) else { return }
         // Something may have been copied while the file was read. The newest copy stays.
         watcher.check()

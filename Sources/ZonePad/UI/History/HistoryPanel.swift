@@ -12,9 +12,16 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     private var closedAt = -Double.infinity
     var onClose: (() -> Void)?
     private lazy var window = makeWindow()
+    private lazy var preview = PreviewPanel(model: model)
 
     init(model: HistoryModel) {
         self.model = model
+        super.init()
+        model.onPoint = { [weak self] clip, isInside in
+            guard let self, window.isVisible else { return }
+            isInside ? preview.point(at: clip) : preview.leave(clip)
+        }
+        model.onChange = { [weak self] in self?.preview.close() }
     }
 
     var isVisible: Bool { window.isVisible }
@@ -27,6 +34,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? .main else {
             return
         }
+        // The window may open under a resting pointer, which isn't a wish to read that row.
+        preview.close()
         window.setFrameOrigin(Self.origin(for: window.frame.size, area: screen.visibleFrame, icon: icon))
         let isAnimated = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         window.alphaValue = isAnimated ? 0 : 1
@@ -41,6 +50,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     func close() {
         guard window.isVisible else { return }
         closedAt = ProcessInfo.processInfo.systemUptime
+        preview.close()
         window.orderOut(nil)
         onClose?()
     }
@@ -67,6 +77,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             contentRect: NSRect(origin: .zero, size: Theme.Size.historyWindow),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         window.model = model
+        window.onInput = { [weak self] in self?.preview.close() }
         window.contentView = NSHostingView(rootView: HistoryView(model: model))
         window.setContentSize(Theme.Size.historyWindow)
         window.title = Strings.historyTitle
@@ -85,10 +96,16 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     /// Handles the keys for the list. All others go to the search field.
     final class KeyWindow: NSPanel {
         var model: HistoryModel?
+        /// A key, a click or scrolling in this window.
+        var onInput: (() -> Void)?
 
         override var canBecomeKey: Bool { true }
 
         override func sendEvent(_ event: NSEvent) {
+            switch event.type {
+            case .keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel: onInput?()
+            default: break
+            }
             // A half-typed character, such as in Japanese, uses the same keys.
             let isComposing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
             if event.type == .keyDown, !isComposing, handle(event) { return }

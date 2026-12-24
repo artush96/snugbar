@@ -6,7 +6,7 @@ import ZonePadCore
 actor ClipStore {
     enum Failure: Error { case unavailable }
 
-    private static let version = 5
+    private static let version = 6
     /// Links in one copy.
     static let mostFiles = 1000
     /// Pictures in one copy that are read for words.
@@ -35,17 +35,19 @@ actor ClipStore {
         let identity: Data
         var size = 0
         var folder = ""
+        var origin = ClipSource.unknown
     }
 
     /// Saves a copy as the newest one. The same thing again moves up instead of appearing twice.
     /// Files are saved as links: only their place, never their content.
-    func add(_ clip: NewClip, limits: ClipLimits) throws {
+    func add(_ clip: NewClip, from origin: ClipSource = .unknown, limits: ClipLimits) throws {
         switch clip {
         case .text(let text, let parts):
-            let entry = Entry(
+            var entry = Entry(
                 kind: .text, type: ClipRules.type(of: text), title: ClipRules.title(of: text),
                 search: ClipRules.searchText(of: text),
                 identity: Data(text.utf8))
+            entry.origin = origin
             try insert(entry, limits: limits) { (database, id) throws(Database.Failure) in
                 // The newest formats win when the same text is copied again.
                 try database.run("DELETE FROM part WHERE item_id = ?", [.int(id)])
@@ -61,6 +63,7 @@ actor ClipStore {
             var entry = Entry(
                 kind: .image, type: .image, title: title, search: ClipRules.searchText(of: title),
                 identity: picture)
+            entry.origin = origin
             if try moveUp(entry) { return }
             let compact = ClipFiles.compact(picture)
             guard limits.space == 0 || compact.count <= limits.space else { return }
@@ -73,19 +76,20 @@ actor ClipStore {
                 files.remove([entry.folder])
                 throw error
             }
-        case .files(let urls): try add(urls, limits: limits)
+        case .files(let urls): try add(urls, from: origin, limits: limits)
         }
     }
 
-    private func add(_ urls: [URL], limits: ClipLimits) throws {
+    private func add(_ urls: [URL], from origin: ClipSource, limits: ClipLimits) throws {
         guard let first = urls.first else { return }
         let paths = urls.map { $0.path(percentEncoded: false) }
         let words = urls.map(\.lastPathComponent) + [Strings.kindWords(forFileNamed: first.lastPathComponent)]
-        let entry = Entry(
+        var entry = Entry(
             kind: .files, type: ClipFiles.kind(ofFileNamed: first.lastPathComponent),
             title: Strings.filesTitle(first.lastPathComponent, others: urls.count - 1),
             search: ClipRules.searchText(of: words.joined(separator: " ")),
             identity: Data(paths.joined(separator: "\n").utf8))
+        entry.origin = origin
         try insert(entry, limits: limits) { (database, id) throws(Database.Failure) in
             try database.run("DELETE FROM link WHERE item_id = ?", [.int(id)])
             for (position, path) in paths.enumerated() {
@@ -107,9 +111,14 @@ actor ClipStore {
         try use { (database) throws(Database.Failure) in
             let moved = try database.query(
                 """
-                UPDATE item SET position = (SELECT MAX(position) + 1 FROM item), copied_at = ?, deleted = 0
-                WHERE hash = ? RETURNING id
-                """, [.real(Date.now.timeIntervalSince1970), .text(Self.hash(entry))]
+                UPDATE item SET position = (SELECT MAX(position) + 1 FROM item), copied_at = ?1, made_at = ?1,
+                    app = ?2, app_name = ?3, deleted = 0
+                WHERE hash = ?4 RETURNING id
+                """,
+                [
+                    .real(Date.now.timeIntervalSince1970), .text(entry.origin.id), .text(entry.origin.name),
+                    .text(Self.hash(entry)),
+                ]
             ) { $0.int(0) }
             return !moved.isEmpty
         }
@@ -123,16 +132,20 @@ actor ClipStore {
             try database.transaction { () throws(Database.Failure) in
                 let row = try database.query(
                     """
-                    INSERT INTO item (title, search, hash, position, copied_at, kind, size, folder, type)
-                    VALUES (?, ?, ?, (SELECT IFNULL(MAX(position), 0) + 1 FROM item), ?, ?, ?, ?, ?)
+                    INSERT INTO item (title, search, hash, position, copied_at, made_at, kind, size, folder, type,
+                        app, app_name)
+                    VALUES (?1, ?2, ?3, (SELECT IFNULL(MAX(position), 0) + 1 FROM item), ?4, ?4, ?5, ?6, ?7, ?8,
+                        ?9, ?10)
                     ON CONFLICT (hash) DO UPDATE SET position = excluded.position, copied_at = excluded.copied_at,
+                        made_at = excluded.made_at, app = excluded.app, app_name = excluded.app_name,
                         deleted = 0, words_read = 0
                     RETURNING id
                     """,
                     [
                         .text(entry.title), .text(entry.search), .text(Self.hash(entry)),
                         .real(Date.now.timeIntervalSince1970), .text(entry.kind.rawValue), .int(entry.size),
-                        .text(entry.folder), .text(entry.type.rawValue),
+                        .text(entry.folder), .text(entry.type.rawValue), .text(entry.origin.id),
+                        .text(entry.origin.name),
                     ]
                 ) { $0.int(0) }
                 guard let id = row.first else { return [String]() }
@@ -168,7 +181,8 @@ actor ClipStore {
                 """
                 SELECT id, title, kind, size, folder,
                     IFNULL((SELECT path FROM link WHERE item_id = item.id AND position = 0), ''),
-                    type, name, pinned, item.position, words != '', \(excerpt)
+                    type, name, pinned, item.position, words != '', \(excerpt),
+                    app, app_name, iif(made_at > 0, made_at, copied_at), made_at > 0
                 FROM item WHERE \(rules.joined(separator: " AND "))
                 ORDER BY \(pinsFirst ? "pinned DESC, pin_order, " : "")item.position DESC LIMIT ?\(words.count + 1)
                 """,
@@ -189,7 +203,9 @@ actor ClipStore {
             id: row.int(0), kind: kind, type: ClipType(rawValue: row.text(6)) ?? .text, title: row.text(1),
             name: row.text(7), isPinned: row.int(8) != 0, recency: row.int(9), size: row.int(3),
             source: source,
-            hasWords: row.int(10) != 0, excerpt: ClipRules.title(of: row.text(11)))
+            hasWords: row.int(10) != 0, excerpt: ClipRules.title(of: row.text(11)),
+            origin: ClipSource(id: row.text(12), name: row.text(13)),
+            madeAt: Date(timeIntervalSince1970: row.real(14)), isTimeExact: row.int(15) != 0)
     }
 
     /// Everything that was copied, ready for the clipboard. Nil when the copy is no longer saved.
@@ -212,12 +228,36 @@ actor ClipStore {
             let picture = try? Data(contentsOf: ClipFiles.picture(in: files.folder(item.folder)))
             return picture.map(SavedClip.image) ?? .gone
         case .files:
-            let urls = try use { (database) throws(Database.Failure) in
-                try database.query("SELECT path FROM link WHERE item_id = ? ORDER BY position", [.int(id)]) {
-                    URL(filePath: $0.text(0))
-                }
-            }
+            let urls = try links(of: id)
             return !urls.isEmpty && urls.allSatisfy(ClipFiles.exists) ? .files(urls) : .gone
+        }
+    }
+
+    /// Everything a copy holds, for reading. Nil when it is no longer saved.
+    func details(of id: Int) throws -> ClipDetails? {
+        let item = try use { (database) throws(Database.Failure) in
+            try database.query(
+                """
+                SELECT kind, folder, (SELECT data FROM part WHERE item_id = item.id AND type = ?2)
+                FROM item WHERE id = ?1
+                """, [.int(id), .text(SavedClip.plainType)]
+            ) { (kind: Clip.Kind(rawValue: $0.text(0)), folder: $0.text(1), text: $0.data(2)) }
+        }.first
+        guard let item, let kind = item.kind else { return nil }
+        switch kind {
+        case .text:
+            let text = String(decoding: item.text, as: UTF8.self)
+            return .text(shown: ClipRules.breakingLongLines(in: text), count: text.count)
+        case .image: return .picture(ClipFiles.picture(in: files.folder(item.folder)))
+        case .files: return .files(try links(of: id))
+        }
+    }
+
+    private func links(of id: Int) throws -> [URL] {
+        try use { (database) throws(Database.Failure) in
+            try database.query("SELECT path FROM link WHERE item_id = ? ORDER BY position", [.int(id)]) {
+                URL(filePath: $0.text(0))
+            }
         }
     }
 
@@ -240,12 +280,9 @@ actor ClipStore {
         guard next.folder.isEmpty else {
             return (next.id, [ClipFiles.picture(in: files.folder(next.folder))])
         }
-        let paths = try use { (database) throws(Database.Failure) in
-            try database.query("SELECT path FROM link WHERE item_id = ? ORDER BY position", [.int(next.id)]) {
-                URL(filePath: $0.text(0))
-            }
+        let pictures = try links(of: next.id).filter {
+            ClipFiles.kind(ofFileNamed: $0.lastPathComponent) == .image
         }
-        let pictures = paths.filter { ClipFiles.kind(ofFileNamed: $0.lastPathComponent) == .image }
         return (next.id, Array(pictures.prefix(Self.mostRead)))
     }
 
@@ -532,6 +569,13 @@ actor ClipStore {
                     WHERE pinned = 1
                     """)
                 try database.run("CREATE INDEX item_order ON item (pinned DESC, pin_order, position DESC)")
+            }
+            if version < 6 {
+                for column in ["app", "app_name"] {
+                    try database.run("ALTER TABLE item ADD COLUMN \(column) TEXT NOT NULL DEFAULT ''")
+                }
+                // `copied_at` also moves when a copy is used, so it can't say when it was made.
+                try database.run("ALTER TABLE item ADD COLUMN made_at REAL NOT NULL DEFAULT 0")
             }
             if version < Self.version { try database.run("PRAGMA user_version = \(Self.version)") }
         }

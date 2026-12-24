@@ -13,7 +13,7 @@ final class ClipboardWatcher {
     /// Before it is made smaller.
     private static let largestPicture = 500_000_000
 
-    var onCopy: ((NewClip) -> Void)?
+    var onCopy: ((NewClip, ClipSource) -> Void)?
     /// Called when macOS starts or stops letting ZonePad read the clipboard.
     var onAccessChanged: ((Bool) -> Void)?
     /// Leaves out the next copy, whatever it is.
@@ -67,15 +67,15 @@ final class ClipboardWatcher {
             skipsNext = false
             return
         }
-        guard hasAccess, let clip = read() else { return }
+        let app = NSWorkspace.shared.frontmostApplication
+        guard hasAccess, let clip = read(from: app?.bundleIdentifier) else { return }
         // Another copy arrived while reading: this one may be half of each.
         guard pasteboard.changeCount == change else { return }
-        onCopy?(clip)
+        onCopy?(clip, .inFront(app))
     }
 
-    private func read() -> NewClip? {
+    private func read(from app: String?) -> NewClip? {
         let types = pasteboard.types ?? []
-        let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         guard ClipRules.maySave(types: types.map(\.rawValue), fromApp: app, excluding: settings.excludedApps)
         else { return nil }
         // Copied files also carry their names as text and an icon as a picture, so they come first.

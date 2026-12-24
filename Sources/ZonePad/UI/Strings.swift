@@ -278,7 +278,7 @@ enum Strings {
     static let historyTitle = "Clipboard history"
     static let historyIntroTitle = "Keep what you copy?"
     static let historyIntro =
-        "ZonePad can remember what you copy, so you can find and paste it later. Files are remembered as links to where they are. New screenshots are added and ready to paste, so macOS may ask about your Desktop. The history stays on this Mac and is not encrypted. Copies marked as secret, such as from password apps, are never saved."
+        "ZonePad can remember what you copy, with the app and the time, so you can find and paste it later. Files are remembered as links to where they are. New screenshots are added and ready to paste, so macOS may ask about your Desktop. The history stays on this Mac and is not encrypted. Copies marked as secret, such as from password apps, are never saved."
     static let historyTurnOn = "Turn on"
     static let historyEmptyTitle = "Nothing copied yet"
     static func historyEmpty(_ key: HistoryKey) -> String {
@@ -365,6 +365,20 @@ enum Strings {
     static let historyPastingFormatted = "As it was copied"
     static let historyPastingPlain = "Without formatting"
     static let historyPastingNote = "⇧Return does the other one"
+    static let historyPreview = "Preview at the pointer"
+    static let historyPreviewNote = "Rest the pointer on a copy to see all of it, its app and its time"
+    static let previewScreenshot = "Screenshot"
+    static func previewTime(_ date: Date, isExact: Bool) -> String {
+        let formatter = DateFormatter()
+        formatter.doesRelativeDateFormatting = true
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        let time = formatter.string(from: date)
+        return isExact ? time : "Last used: \(time)"
+    }
+    static func previewLength(_ count: Int) -> String {
+        count == 1 ? "1 character" : "\(count.formatted()) characters"
+    }
     static let historyPause = "Pause saving copies"
     static let historyResume = "Resume saving copies"
     static let resume = "Resume"

@@ -81,7 +81,9 @@ struct PinAndDeleteTests {
         // Pins from the version before keep the order they had.
         let old = try Database(file: file)
         try old.run("DROP INDEX item_order")
-        try old.run("ALTER TABLE item DROP COLUMN pin_order")
+        for column in ["pin_order", "app", "app_name", "made_at"] {
+            try old.run("ALTER TABLE item DROP COLUMN \(column)")
+        }
         try old.run("PRAGMA user_version = 4")
         let next = ClipStore(file: file)
         #expect(try await titles(next) == ["c", "b", "a", "d"])
@@ -181,7 +183,7 @@ struct PinAndDeleteTests {
         for index in ["item_stored", "item_unread", "item_order"] { try old.run("DROP INDEX \(index)") }
         for column in [
             "type", "name", "name_search", "pinned", "deleted", "words", "words_search", "words_read",
-            "pin_order",
+            "pin_order", "app", "app_name", "made_at",
         ] {
             try old.run("ALTER TABLE item DROP COLUMN \(column)")
         }

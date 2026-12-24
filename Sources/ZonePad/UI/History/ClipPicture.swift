@@ -102,8 +102,15 @@ final class Thumbnails {
     /// Away from the main thread: a server that doesn't answer must not stop the list.
     private nonisolated static func opensQuickly(_ file: URL) async -> Bool { ClipFiles.opensQuickly(file) }
 
+    /// For the preview. Not kept.
+    nonisolated static func large(_ file: URL, isVideo: Bool) async -> CGImage? {
+        guard ClipFiles.opensQuickly(file) else { return nil }
+        let pixels = 2 * Theme.Size.previewLargest.width
+        return isVideo ? await frame(of: file, pixels: pixels) : await small(file, pixels: pixels)
+    }
+
     /// Reads the picture at the size it is shown, never whole.
-    private nonisolated static func small(_ file: URL) async -> CGImage? {
+    private nonisolated static func small(_ file: URL, pixels: CGFloat = pixels) async -> CGImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -113,11 +120,10 @@ final class Thumbnails {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    private nonisolated static func frame(of file: URL) async -> CGImage? {
+    private nonisolated static func frame(of file: URL, pixels: CGFloat = pixels) async -> CGImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
         generator.appliesPreferredTrackTransform = true
-        let side = pixels
-        generator.maximumSize = CGSize(width: side, height: side)
+        generator.maximumSize = CGSize(width: pixels, height: pixels)
         return try? await generator.image(at: .zero).image
     }
 }

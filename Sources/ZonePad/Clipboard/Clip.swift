@@ -30,6 +30,12 @@ struct Clip: Identifiable, Sendable, Equatable {
     let hasWords: Bool
     /// The words around what was searched for, when it was found in the picture.
     let excerpt: String
+    /// The app it was copied in.
+    let origin: ClipSource
+    /// When it was last copied.
+    let madeAt: Date
+    /// False for copies from before ZonePad kept that time: then it may also be when they were last pasted.
+    let isTimeExact: Bool
 
     var label: String { name.isEmpty ? title : name }
     var canOpen: Bool { kind != .text || type == .link || type == .email }
@@ -43,7 +49,7 @@ enum SavedClip: Sendable, Equatable {
     /// A file was moved or deleted.
     case gone
 
-    private static let plainType = "public.utf8-plain-text"
+    static let plainType = "public.utf8-plain-text"
 
     /// Without formatting. Pictures and files stay as they are.
     var plain: SavedClip {

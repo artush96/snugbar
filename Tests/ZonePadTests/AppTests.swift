@@ -253,7 +253,8 @@ struct AppTests {
                 source: copy.0 == .file
                     ? URL(filePath: "/tmp/Invoice.pdf")
                     : copy.0 == .image
-                        ? folder.appending(path: "overlay.png") : nil, hasWords: false, excerpt: "")
+                        ? folder.appending(path: "overlay.png") : nil, hasWords: false, excerpt: "",
+                origin: .unknown, madeAt: .now, isTimeExact: true)
         }
         try save(OverlayContent(model: clips), to: folder.appending(path: "clips.png"))
         clips.copies = nil

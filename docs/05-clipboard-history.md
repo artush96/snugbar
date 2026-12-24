@@ -18,7 +18,7 @@ hands-on check. The owner chose glass, compact, without a preview.
 | Desktop permission | The app asks by opening the folder once. Needs the owner to see macOS's question |
 
 ## Limits
-The app a copy came from is only checked against the password apps, not saved.
+The app a copy came from is the one in front when the copy is noticed. macOS doesn't say who really wrote it.
 Text over 10 MB is skipped. Words after the first 20,000 characters of a copy are not searched.
 
 ## Notes on step 2
@@ -90,6 +90,26 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
   that explains it.
 - The pad shows the copies on screen, so others can read them, for example in a shared screen. The settings say so.
 
+## Preview at the pointer, asked for on 2026-12-24
+- The pointer rests 0.45 s on a row: a small window opens beside it with the whole text, the app, the time and the length.
+  Pictures and videos are shown larger, several files as a list of places.
+- It opens to the right and below, so moving straight down still reaches the next rows. To scroll, move into it.
+- Any key, click, scrolling in the list or a new search closes it. When the history opens under a resting pointer, nothing
+  shows until the pointer moves.
+- The keyboard stays in the search field. VoiceOver hears the app and time with the row.
+- Opaque on purpose: glass over the glass list is hard to read.
+- Only visible lines are laid out. 9 MB without a single line break opens in 0.3 s in a debug build. Such lines get extra
+  breaks in the preview only; pasting is unchanged.
+- **App and time** are saved from now on (file version 6). For older copies the app is unknown, and the time is shown as
+  "Last used". Copying the same thing in another app changes both; pasting changes neither.
+- Turn it off under Open and paste.
+
+- [ ] Rest on a short, a long and a picture row; scroll the long one with two fingers
+- [ ] Go from row to row, and straight down past an open preview
+- [ ] Typing still searches while a preview is open
+- [ ] The app is right for Safari, Notes and a screenshot
+- [ ] At the right and lower edge of the screen, and on a second screen
+
 ## Changes the owner asked for after step 8
 - **Pins on top:** a new pin goes below the others. ⌥↑ and ⌥↓ or dragging change the order. Using a pin doesn't move it.
   The clipboard always holds what was used last, and a fresh window starts at the last copy, so ⌘⌘ Return is unchanged.
@@ -122,6 +142,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 | Return | Pastes, only copies | Pastes |
 | Paste as plain text | Always, only with ⇧ | Only with ⇧ |
 | Find words in images | On, off | On |
+| Preview at the pointer | On, off | On |
 | Excluded apps | A list | Passwords, Keychain Access and common password managers |
 | Clear when quitting | On, off | Off |
 

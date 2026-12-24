@@ -1,6 +1,6 @@
 # Tools: one app instead of sixteen
 
-Status: **waiting for the owner's approval. Nothing is built.** Research: `teardown-and-competitors.md`.
+Status: **approved on 2026-12-24. Nothing is built yet:** the clipboard audit and the first release come first. Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
 ## The idea
@@ -104,13 +104,14 @@ return to the starting values. This test blocks "done".
   which our ad hoc downloads don't have. Asking for the password per action is also safer.
 
 ## Signing: needed before most tools
-Downloads are now signed ad hoc. macOS ties a permission to the signature, and an ad hoc signature changes with every
+**Decided: Developer ID and notarization.** Why: today's downloads are signed ad hoc. macOS ties a permission to the signature, and an ad hoc signature changes with every
 version. Users would have to grant access again after **every update**. This is annoying with one permission and
 unacceptable with six. Apple Developer Program membership ($99 a year) fixes it and also removes the warning at first
 launch. The dev build is not affected: it uses the owner's own certificate.
 
 ## Licences: what may be reused
-ZonePad is GPL-3.0.
+ZonePad is GPL-3.0. The owner decided to write everything from scratch, so this table is only kept for reference. The one
+exception would be the Transmission engine as a separate program.
 
 | May be used, with its notice | May not be used |
 |---|---|
@@ -127,7 +128,7 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 | Rule today | Change | For |
 |---|---|---|
 | The event tap is on only during a hold and similar | The Mouse tool gets its own tap, on only while a mouse is connected | 5 |
-| Never store key codes | Stays. Show keys holds them in memory while they are on screen | 6 |
+| Never store key codes | One exception: the file of Show keys, only while the user records | 6 |
 | No third-party dependencies | One exception: the Transmission engine as a separate program | 15 |
 | No script action | Stays, also in folder rules | 12 |
 | New | Only `SafeDelete` removes user files, always to the Trash first | 7, 8, 12 |
@@ -140,11 +141,13 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 5. Move the pad and the clipboard behind the same switches, without changing how they work.
 6. Hands-on check with one very small tool: Keep awake.
 
-## Decisions for the owner
-1. Is the order right, and are 14, 15 and 16 wanted at all? Recommended: 1 to 13 yes, a short trial for 14, then decide
-   about 15 and 16.
-2. Pay for Apple Developer Program before tool 5? Recommended: yes.
-3. Reuse GPL code from other projects? Recommended: only if the app stays open source.
-4. Keep the name ZonePad? Must be settled before the first release, because the bundle ID can't change later without losing
-   permissions and settings.
-5. Clipboard steps 9 and 10 (audit, release) first? Recommended: yes, release what works, then add tools.
+## Decisions of the owner, 2026-12-24
+1. The order stays. Tools 1 to 13, then the trial for 14, then a decision about 15 and 16.
+2. The owner is a member of the Apple Developer Program. Downloads will be signed with a Developer ID and notarized. Still
+   missing on the owner's Mac: the "Developer ID Application" certificate.
+3. Everything is written from scratch. Other projects are read for ideas and known problems, their code isn't copied. So the
+   owner keeps every licence choice.
+4. Show keys is wanted, also with recording to a file (`06-show-keys.md`).
+5. The app gets a new name before the first release. Candidates were checked, the owner chooses.
+6. The clipboard audit and the first release come before the tools.
+7. GitHub only, open source, no App Store.

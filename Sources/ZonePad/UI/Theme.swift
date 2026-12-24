@@ -127,6 +127,12 @@ enum Theme {
         static let caretGap: CGFloat = 3
         /// Nine rows, one for each of ⌘1 to ⌘9.
         static let historyList: CGFloat = 448
+        static let previewLargest = CGSize(width: 480, height: 420)
+        static let previewSmallest = CGSize(width: 300, height: 84)
+        static let previewFooter: CGFloat = 36
+        static let previewInset = NSSize(width: 14, height: 12)
+        /// Between the pointer and the preview.
+        static let previewGap: CGFloat = 14
         /// With room for the shadow on every side.
         static let historyWindow = CGSize(width: 760, height: 700)
         /// Where the search field starts, as a share of the screen's height.
@@ -146,5 +152,6 @@ enum Theme {
         static let zoneIcon = Font.system(size: 26)
         static let smallIcon = Font.system(size: 16)
         static let search = Font.system(size: 24)
+        @MainActor static let previewText = NSFont.systemFont(ofSize: 13)
     }
 }

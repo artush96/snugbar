@@ -51,10 +51,16 @@ final class HistoryModel {
     var returnPastes = true
     /// Whether formatting is left out. ⇧Return does the other one.
     var pastesPlain = false
+    /// Whether resting the pointer on a row shows the whole copy.
+    var showsPreview = true
     /// The copy that could not be used because its files are gone.
     var missing: Clip.ID?
 
     @ObservationIgnored var onCommand: ((Command) -> Void)?
+    /// The pointer moved on a row, or left it.
+    @ObservationIgnored var onPoint: ((Clip, _ isInside: Bool) -> Void)?
+    /// The rows changed without the pointer.
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let store: ClipStore
     @ObservationIgnored private var wanted = HistoryModel.page
     @ObservationIgnored private var searching: Task<Void, Never>?
@@ -88,6 +94,7 @@ final class HistoryModel {
             found = []
         }
         guard !Task.isCancelled, query == self.query, filter == self.filter else { return }
+        if clips.map(\.id) != found.map(\.id) { onChange?() }
         clips = found
         hasLoaded = true
         let known = Set(found.map(\.id))
@@ -104,6 +111,9 @@ final class HistoryModel {
         wanted += Self.page
         search(keepsPlace: true)
     }
+
+    /// Nil when the copy is gone.
+    func details(of clip: Clip) async -> ClipDetails? { try? await store.details(of: clip.id) }
 
     // MARK: Choosing
 

@@ -20,8 +20,8 @@
 | 2i | Settings window with seven pages, search, dark mode and glass (`02-layouts-and-settings.md`) | Built, waiting for the hands-on check |
 | 2h | Later: ready-made layout templates, zones taller than one row | Not started |
 | 6 | Clipboard history (`05-clipboard-history.md`, research in `clipboard/`) | Steps 1 to 8 of 10 built (text, menu bar icon, images and files, screenshots, settings, everyday actions, words in images, clips on the trackpad). Step 8 is waiting for the hands-on check |
-| 7 | Tools: sixteen utilities, each with its own switch (`tools/00-tools-plan.md`) | Researched and planned. Waiting for the owner's approval |
-| 3 | Developer ID signing, notarization, updates | Postponed: starting free |
+| 7 | Tools: sixteen utilities, each with its own switch (`tools/00-tools-plan.md`) | Planned and approved. Starts after the first release |
+| 3 | Developer ID signing, notarization, updates | Next, before the first release. Needs the owner's Developer ID certificate |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
 
@@ -43,6 +43,12 @@
 - 2026-12-24: an import lists every action before it is added, because layout files can come from strangers.
 - 2026-12-24: the owner asked for a control pad that can work without the key. This replaces the rule that touches are
   read only during a hold: they are also read all the time, but only after the user turns on Always on.
+
+- 2026-12-24: no App Store. GitHub only and open source, so every function can stay.
+- 2026-12-24: downloads will be signed with the owner's Developer ID and notarized. This replaces the ad hoc signature.
+- 2026-12-24: the app gets a new name before the first release, because it will be more than a trackpad pad.
+- 2026-12-24: all code is written from scratch, nothing is copied from other projects.
+- 2026-12-24: the clipboard history keeps the app a copy came from, for the preview.
 
 ## Accepted risks
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.

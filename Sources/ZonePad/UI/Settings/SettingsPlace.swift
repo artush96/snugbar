@@ -94,7 +94,7 @@ enum SettingsSearch {
         case .opening:
             [
                 Strings.historyKeyTitle, Strings.historyShortcut, Strings.historyReturn,
-                Strings.historyPasting, Strings.clipsTitle,
+                Strings.historyPasting, Strings.historyPreview, Strings.clipsTitle,
             ]
         case .storage:
             [

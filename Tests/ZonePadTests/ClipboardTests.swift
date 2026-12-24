@@ -294,7 +294,7 @@ struct ClipboardWatcherTests {
     private func copies(_ write: (NSPasteboard) -> Void) -> [NewClip] {
         let watcher = ClipboardWatcher(pasteboard: pasteboard)
         var found: [NewClip] = []
-        watcher.onCopy = { found.append($0) }
+        watcher.onCopy = { clip, _ in found.append(clip) }
         watcher.skipCurrent()
         pasteboard.clearContents()
         write(pasteboard)
@@ -345,7 +345,7 @@ struct ClipboardWatcherTests {
     @Test func skippingLeavesOutOneCopyOnly() {
         let watcher = ClipboardWatcher(pasteboard: pasteboard)
         var found: [String] = []
-        watcher.onCopy = { if case .text(let text, _) = $0 { found.append(text) } }
+        watcher.onCopy = { clip, _ in if case .text(let text, _) = clip { found.append(text) } }
         watcher.skipsNext = true
         for text in ["one", "two"] {
             pasteboard.clearContents()
@@ -358,7 +358,7 @@ struct ClipboardWatcherTests {
     @Test func onlyTheChosenKindsAreSaved() throws {
         let watcher = ClipboardWatcher(pasteboard: pasteboard)
         var count = 0
-        watcher.onCopy = { _ in count += 1 }
+        watcher.onCopy = { _, _ in count += 1 }
         let image = try picture(4, 3)
         let writes: [(WritableKeyPath<ClipboardSettings, Bool>, (NSPasteboard) -> Void)] = [
             (\.savesText, { $0.setString("text", forType: .string) }),
@@ -382,7 +382,7 @@ struct ClipboardWatcherTests {
         pasteboard.setString("before", forType: .string)
         let watcher = ClipboardWatcher(pasteboard: pasteboard)
         var count = 0
-        watcher.onCopy = { _ in count += 1 }
+        watcher.onCopy = { _, _ in count += 1 }
         watcher.start()
         watcher.check()
         watcher.stop()

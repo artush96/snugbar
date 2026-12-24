@@ -49,17 +49,34 @@ struct HistoryRow: View {
             in: RoundedRectangle(cornerRadius: Theme.Radius.historyRow)
         )
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                isHovered = true
+                model.onPoint?(clip, true)
+            case .ended:
+                isHovered = false
+                model.onPoint?(clip, false)
+            }
+        }
         .onTapGesture(perform: click)
         .overlay(RowAnchor(clip: clip, model: model))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(clip.name.isEmpty ? clip.title : "\(clip.name), \(clip.title)")
-        .accessibilityValue(clip.isPinned ? Strings.historyPinned : "")
+        .accessibilityValue(value)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, click)
         .accessibilityActions {
             if clip.canOpen { Button(Strings.historyOpen) { model.open(clip) } }
         }
+    }
+
+    /// What the preview shows to people who use the pointer.
+    private var value: String {
+        [
+            clip.isPinned ? Strings.historyPinned : "", clip.origin.name,
+            Strings.previewTime(clip.madeAt, isExact: clip.isTimeExact),
+        ].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// The row's key, or its place among the rows chosen together.

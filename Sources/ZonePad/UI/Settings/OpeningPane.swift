@@ -27,6 +27,9 @@ struct OpeningPane: View {
                 FormNote(Strings.historyKeyNote)
             }
             Section(Strings.choosingSection) {
+                SettingSwitch(
+                    title: Strings.historyPreview, note: Strings.historyPreviewNote,
+                    isOn: store.binding(\.clipboard.showsPreview))
                 SettingChoice(
                     title: Strings.historyReturn, note: Strings.historyReturnNote, values: [true, false],
                     selection: store.binding(\.clipboard.returnPastes)

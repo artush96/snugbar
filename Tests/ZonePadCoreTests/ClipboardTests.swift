@@ -125,4 +125,17 @@ struct ClipRulesTests {
         let copy = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
         #expect(copy.clipboard.limit == ClipboardSettings.unlimited)
     }
+
+    @Test func onlyVeryLongLinesAreBroken() {
+        #expect(ClipRules.breakingLongLines(in: "ab\ncd", after: 2) == "ab\ncd")
+        #expect(ClipRules.breakingLongLines(in: "abcde\nfgh", after: 2) == "ab\ncd\ne\nfg\nh")
+        #expect(ClipRules.breakingLongLines(in: "", after: 2) == "")
+        #expect(ClipRules.breakingLongLines(in: "👨‍👩‍👧é🇦🇲", after: 2) == "👨‍👩‍👧é\n🇦🇲")
+    }
+
+    @Test func oldSettingsShowThePreview() throws {
+        #expect(try JSONDecoder().decode(ClipboardSettings.self, from: Data("{}".utf8)).showsPreview)
+        let off = Data(#"{"showsPreview": false}"#.utf8)
+        #expect(try !JSONDecoder().decode(ClipboardSettings.self, from: off).showsPreview)
+    }
 }

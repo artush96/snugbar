@@ -18,7 +18,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 
 ## Hard constraints
-- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
+- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names
+  (one exception: the clipboard history keeps the app a copy came from).
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides
   first. Never log clipboard content. Copied files are saved as links, never duplicated;
   only the words `WordReader` finds in images are kept. Tests use their own pasteboard and file, never the user's.
@@ -33,6 +34,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - Ask for the permission only from a button (`Permission.request`).
 - Colours, sizes and type come from `Theme`. User-facing words come from `Strings`.
 - No sandbox and no Mac App Store: the private framework rules both out.
+- Write everything ourselves. Other projects are for ideas only: never copy their code, icons or texts.
 
 ## Guardrails
 - The owner makes all commits. Propose a message; do not run commit, push, reset or rebase.

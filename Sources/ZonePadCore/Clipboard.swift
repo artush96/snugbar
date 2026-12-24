@@ -38,6 +38,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var returnPastes = true
     /// Whether formatting is left out. ⇧Return does the other.
     public var pastesPlain = false
+    /// Whether resting the pointer on a copy shows all of it.
+    public var showsPreview = true
     /// A second way to open the history.
     public var shortcut: Shortcut?
 
@@ -62,6 +64,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         clearsOnQuit = (try? values.decode(Bool.self, forKey: .clearsOnQuit)) ?? clearsOnQuit
         returnPastes = (try? values.decode(Bool.self, forKey: .returnPastes)) ?? returnPastes
         pastesPlain = (try? values.decode(Bool.self, forKey: .pastesPlain)) ?? pastesPlain
+        showsPreview = (try? values.decode(Bool.self, forKey: .showsPreview)) ?? showsPreview
         let recorded = try? values.decode(Shortcut.self, forKey: .shortcut)
         shortcut = recorded?.isSafeEverywhere == true ? recorded : nil
         func number(_ key: CodingKeys, or usual: Int) -> Int {
@@ -115,6 +118,26 @@ public enum ClipRules {
         guard !text.isEmpty else { return true }
         guard !text.contains(where: \.isWhitespace), let url = URL(string: text) else { return false }
         return ["http", "https", "data", "blob"].contains(url.scheme?.lowercased())
+    }
+
+    /// Text without line breaks for very long stretches takes seconds to lay out, so it gets some. Only for showing.
+    public static func breakingLongLines(in text: String, after limit: Int = 5000) -> String {
+        var result = ""
+        var length = 0
+        var isBroken = false
+        for character in text {
+            if character.isNewline {
+                length = 0
+            } else if length == limit {
+                result.append("\n")
+                isBroken = true
+                length = 1
+            } else {
+                length += 1
+            }
+            result.append(character)
+        }
+        return isBroken ? result : text
     }
 
     /// One line for the list.
