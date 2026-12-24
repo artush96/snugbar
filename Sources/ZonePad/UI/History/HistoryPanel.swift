@@ -101,6 +101,14 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             let isShift = flags.contains(.shift)
             if model.naming != nil { return handleNaming(event, model) }
             switch Int(event.keyCode) {
+            case kVK_DownArrow where flags.contains(.option): model.movePin(by: 1)
+            case kVK_UpArrow where flags.contains(.option): model.movePin(by: -1)
+            case kVK_LeftArrow, kVK_RightArrow:
+                let isRight = Int(event.keyCode) == kVK_RightArrow
+                guard flags.isDisjoint(with: [.command, .shift, .option, .control]), isAtEdge(isRight) else {
+                    return false
+                }
+                model.filter = model.filter.moved(by: isRight ? 1 : -1)
             case kVK_DownArrow: isShift ? model.extend(by: 1) : model.move(by: 1)
             case kVK_UpArrow: isShift ? model.extend(by: -1) : model.move(by: -1)
             case kVK_PageDown: model.move(by: 8)
@@ -120,6 +128,13 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
                 return handleCommand(event, model)
             }
             return true
+        }
+
+        /// While there is text to move through, the arrows move through it first.
+        private func isAtEdge(_ isRight: Bool) -> Bool {
+            guard let text = firstResponder as? NSTextView else { return true }
+            let cursor = text.selectedRange()
+            return cursor.length == 0 && cursor.location == (isRight ? text.string.utf16.count : 0)
         }
 
         private func handleNaming(_ event: NSEvent, _ model: HistoryModel) -> Bool {
@@ -150,6 +165,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             switch KeyNames.name(of: event.keyCode) {
             case "K": HistoryMenu.show(for: model, in: self)
             case "O": model.open()
+            case "R": model.reveal()
             case "T": model.copyWords()
             case "P": if !event.isARepeat { model.togglePin() }
             case "N": model.startNaming()

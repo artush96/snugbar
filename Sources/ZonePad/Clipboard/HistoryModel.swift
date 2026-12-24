@@ -9,8 +9,10 @@ final class HistoryModel {
     enum Command: Equatable {
         case close, openSettings, turnOn, resume, allowAccess
         case use([Clip], pastes: Bool, plain: Bool)
-        /// Opens a link, or shows files in Finder.
+        /// Opens a link, a picture or files in their own app.
         case open(Clip)
+        /// Shows files in Finder.
+        case reveal(Clip)
         /// Puts the words in a picture on the clipboard.
         case copyWords(Clip)
     }
@@ -90,7 +92,10 @@ final class HistoryModel {
         hasLoaded = true
         let known = Set(found.map(\.id))
         marked.removeAll { !known.contains($0) }
-        if selection.map(known.contains) != true { selection = found.first?.id }
+        guard selection.map(known.contains) != true else { return }
+        // Pins come first in the list, but Return on a fresh window uses the last copy, as before.
+        let isFresh = query.isEmpty && filter == .all
+        selection = (isFresh ? found.max { $0.recency < $1.recency } : found.first)?.id
     }
 
     /// Loads more when the list is nearly at its end.
@@ -177,9 +182,15 @@ final class HistoryModel {
         if clips.indices.contains(number - 1) { use(clips[number - 1]) }
     }
 
-    func open() {
-        if targets.count == 1, let clip = targets.first, clip.canOpen { onCommand?(.open(clip)) }
+    func open(_ clip: Clip? = nil) {
+        if let clip = clip ?? single, clip.canOpen { onCommand?(.open(clip)) }
     }
+
+    func reveal() {
+        if let clip = single, clip.kind == .files { onCommand?(.reveal(clip)) }
+    }
+
+    private var single: Clip? { targets.count == 1 ? targets.first : nil }
 
     func copyWords() {
         if targets.count == 1, let clip = targets.first, clip.hasWords { onCommand?(.copyWords(clip)) }
@@ -190,7 +201,30 @@ final class HistoryModel {
         let targets = targets
         guard !targets.isEmpty else { return }
         let isPinned = !targets.allSatisfy(\.isPinned)
-        change { try await $0.setPinned(targets.map(\.id), isPinned) }
+        // Those that are pinned already keep their place.
+        let ids = targets.filter { $0.isPinned != isPinned }.map(\.id)
+        change { try await $0.setPinned(ids, isPinned) }
+    }
+
+    /// Pins are always the first rows.
+    var pinCount: Int { clips.prefix(while: \.isPinned).count }
+
+    /// Moves the selected pin one place up (-1) or down (1).
+    func movePin(by step: Int) {
+        guard let index = clips.firstIndex(where: { $0.id == selection }), clips[index].isPinned else {
+            return
+        }
+        marked = []
+        movePin(at: index, to: index + step)
+    }
+
+    func movePin(at index: Int, to place: Int) {
+        let pins = 0..<pinCount
+        guard index != place, pins.contains(index), pins.contains(place) else { return }
+        let pin = clips.remove(at: index)
+        clips.insert(pin, at: place)
+        let ids = clips[pins].map(\.id)
+        change { try await $0.setPinOrder(ids) }
     }
 
     func delete() {

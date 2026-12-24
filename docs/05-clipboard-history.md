@@ -53,14 +53,14 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
   this list doesn't affect them.
 
 ## Notes on step 6
-- **Pins** keep their place in the list and have their own filter, one press of Tab away. This replaces the folded
-  section. They never count for a limit, and "All except pinned" and "Clear when quitting" leave them.
+- **Pins** come first in every filter, in the order the user gives them, and also have their own filter. They never count for a limit, and "All except pinned" and "Clear when quitting" leave them.
 - **A name** belongs to a pin. It is typed in the search field's place, so no dialog opens. Unpinning removes it.
 - **Delete** hides the copy, and ⌘Z brings it back until the window closes. Then it is really deleted, also after a crash.
 - **Several copies** are pasted in the order they were chosen. Neighbouring texts are joined line by line, without
   formatting, and neighbouring files go as one group. Different kinds are pasted one after another, 0.4 s apart. If
   something new is copied meanwhile, the rest is not pasted.
-- **Open** works for web and email addresses. For files it only shows them in Finder and never opens them.
+- **Open** (⌘O or the button in the row) uses the default app for links, pictures and files. Apps and scripts are only
+  shown in Finder, so nothing starts by accident. ⌘R shows any file in Finder.
 - **Colours** are `#A1B2C3`, `#fab`, `rgb()` and `rgba()`. `#123` stays text, because it is usually a number.
 - **The recorded shortcut** uses macOS's own service, so it works without the Accessibility permission. It needs ⌘, ⌥
   or ⌃, so it can't block typing.
@@ -89,6 +89,16 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - A button without a copy is dim and does nothing. With the history off, buttons show their names and open the window
   that explains it.
 - The pad shows the copies on screen, so others can read them, for example in a shared screen. The settings say so.
+
+## Changes the owner asked for after step 8
+- **Pins on top:** a new pin goes below the others. ⌥↑ and ⌥↓ or dragging change the order. Using a pin doesn't move it.
+  The clipboard always holds what was used last, and a fresh window starts at the last copy, so ⌘⌘ Return is unchanged.
+- **← and →** change the filter. While there is text in the search field, they move the cursor first.
+- **Open button** in each row that can be opened. A picture without a file is written to a temporary file for the other
+  app, which is removed when ZonePad quits or starts.
+- **Hover** marks rows, filters and buttons under the pointer.
+- **Menu bar icon:** five to choose from in General. Pause and problems keep their own icons.
+- **The hint in the search field** is drawn by ZonePad, because macOS drew it too low and cut it off.
 
 ## Scope
 | Group | Features |

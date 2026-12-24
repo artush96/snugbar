@@ -43,6 +43,36 @@ struct ClipFiles: Sendable {
         remove(names.filter { UUID(uuidString: $0) != nil && !known.contains($0) })
     }
 
+    // MARK: Opening
+
+    /// Copies of stored pictures, made because other apps need a name with an ending. Removed when ZonePad ends.
+    private static let exports = FileManager.default.temporaryDirectory
+        .appending(path: "\(Bundle.main.bundleIdentifier ?? "ZonePad").opened")
+
+    static func exportForOpening(_ picture: Data, name: String) -> URL? {
+        guard let ending = type(of: picture)?.preferredFilenameExtension else { return nil }
+        let folder = exports.appending(path: UUID().uuidString)
+        let file = folder.appending(path: "\(name).\(ending)")
+        do {
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try picture.write(to: file)
+            return file
+        } catch {
+            return nil
+        }
+    }
+
+    static func removeExports() { try? FileManager.default.removeItem(at: exports) }
+
+    /// Apps and scripts, which would start instead of being shown.
+    static func runsCode(_ file: URL) -> Bool {
+        guard let type = try? file.resourceValues(forKeys: [.contentTypeKey]).contentType else {
+            return false
+        }
+        return [UTType.application, .executable, .shellScript, .appleScript].contains(where: type.conforms)
+    }
+
     // MARK: Pictures
 
     /// Pixels of a picture, or nil when the data is not one.

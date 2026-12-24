@@ -6,7 +6,7 @@ import ZonePadCore
 actor ClipStore {
     enum Failure: Error { case unavailable }
 
-    private static let version = 4
+    private static let version = 5
     /// Links in one copy.
     static let mostFiles = 1000
     /// Pictures in one copy that are read for words.
@@ -145,7 +145,7 @@ actor ClipStore {
 
     /// The newest copies that contain every word of `query`, in the text or in the name.
     func clips(
-        matching query: String, filter: HistoryFilter = .all, count: Int
+        matching query: String, filter: HistoryFilter = .all, pinsFirst: Bool = true, count: Int
     ) throws -> [Clip] {
         let words = ClipRules.words(in: query)
         var rules = ["deleted = 0"]
@@ -168,9 +168,9 @@ actor ClipStore {
                 """
                 SELECT id, title, kind, size, folder,
                     IFNULL((SELECT path FROM link WHERE item_id = item.id AND position = 0), ''),
-                    type, name, pinned, words != '', \(excerpt)
+                    type, name, pinned, item.position, words != '', \(excerpt)
                 FROM item WHERE \(rules.joined(separator: " AND "))
-                ORDER BY item.position DESC LIMIT ?\(words.count + 1)
+                ORDER BY \(pinsFirst ? "pinned DESC, pin_order, " : "")item.position DESC LIMIT ?\(words.count + 1)
                 """,
                 words.map { .text($0) } + [.int(count)]
             ) { [files] in Self.clip($0, files: files) }
@@ -187,8 +187,9 @@ actor ClipStore {
             }
         return Clip(
             id: row.int(0), kind: kind, type: ClipType(rawValue: row.text(6)) ?? .text, title: row.text(1),
-            name: row.text(7), isPinned: row.int(8) != 0, size: row.int(3), source: source,
-            hasWords: row.int(9) != 0, excerpt: ClipRules.title(of: row.text(10)))
+            name: row.text(7), isPinned: row.int(8) != 0, recency: row.int(9), size: row.int(3),
+            source: source,
+            hasWords: row.int(10) != 0, excerpt: ClipRules.title(of: row.text(11)))
     }
 
     /// Everything that was copied, ready for the clipboard. Nil when the copy is no longer saved.
@@ -289,10 +290,31 @@ actor ClipStore {
 
     /// Pinned copies are never removed by a limit.
     func setPinned(_ ids: [Int], _ isPinned: Bool) throws {
-        // A name belongs to the pin.
+        // A new pin goes below the others. A name and a place belong to the pin.
+        let last = "(SELECT IFNULL(MAX(pin_order), 0) + 1 FROM item WHERE pinned = 1)"
         try update(
-            ids, isPinned ? "pinned = ?2" : "pinned = ?2, name = '', name_search = ''", .int(isPinned ? 1 : 0)
-        )
+            ids,
+            isPinned
+                ? "pinned = ?2, pin_order = \(last)"
+                : "pinned = ?2, pin_order = 0, name = '', name_search = ''", .int(isPinned ? 1 : 0))
+    }
+
+    /// Puts these pins in this order. Others keep their places.
+    func setPinOrder(_ ids: [Int]) throws {
+        try use { (database) throws(Database.Failure) in
+            try database.transaction { () throws(Database.Failure) in
+                var places: [Int] = []
+                for id in ids {
+                    places += try database.query("SELECT pin_order FROM item WHERE id = ?", [.int(id)]) {
+                        $0.int(0)
+                    }
+                }
+                for (id, place) in zip(ids, places.sorted()) {
+                    try database.run(
+                        "UPDATE item SET pin_order = ? WHERE id = ? AND pinned = 1", [.int(place), .int(id)])
+                }
+            }
+        }
     }
 
     func setName(_ id: Int, _ name: String) throws {
@@ -389,7 +411,8 @@ actor ClipStore {
         )
     }
 
-    private static let countsInLimits = "pinned = 0 AND deleted = 0"
+    /// The plus sign keeps SQLite from using the index for the list's order, which is slow for these questions.
+    private static let countsInLimits = "+pinned = 0 AND deleted = 0"
 
     /// - Returns: the folders of the removed copies.
     private static func trim(
@@ -499,6 +522,16 @@ actor ClipStore {
                     CREATE INDEX item_unread ON item (position DESC)
                     WHERE type = 'image' AND words_read = 0 AND deleted = 0
                     """)
+            }
+            if version < 5 {
+                try database.run("ALTER TABLE item ADD COLUMN pin_order INTEGER NOT NULL DEFAULT 0")
+                try database.run(
+                    """
+                    UPDATE item SET pin_order = (
+                        SELECT COUNT(*) FROM item AS other WHERE other.pinned = 1 AND other.position >= item.position)
+                    WHERE pinned = 1
+                    """)
+                try database.run("CREATE INDEX item_order ON item (pinned DESC, pin_order, position DESC)")
             }
             if version < Self.version { try database.run("PRAGMA user_version = \(Self.version)") }
         }

@@ -16,6 +16,11 @@ public enum StartLayout: String, Codable, CaseIterable, Sendable {
     case first, lastUsed
 }
 
+/// What ZonePad looks like in the menu bar.
+public enum MenuIcon: String, Codable, CaseIterable, Sendable {
+    case grid, touch, clipboard, squares, command
+}
+
 /// What sliding a finger along an edge changes. Up and right mean more.
 public enum EdgeSlider: String, Codable, CaseIterable, Sendable {
     case off, brightness, keyboard, volume, media
@@ -84,6 +89,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var swipe = SwipeSettings()
     public var leftEdge = EdgeSlider.off
     public var rightEdge = EdgeSlider.off
+    public var menuIcon = MenuIcon.grid
     public var clipboard = ClipboardSettings()
 
     public init() {}
@@ -100,6 +106,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         alwaysOn = try? values.decode(UUID.self, forKey: .alwaysOn)
         leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
+        menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
         clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
     }
 

@@ -27,6 +27,7 @@ enum Theme {
         static let glassTint = Color(nsColor: .windowBackgroundColor).opacity(0.35)
         static let glassSolid = Color(nsColor: .windowBackgroundColor)
         static let glassSelection = Color.primary.opacity(0.14)
+        static let glassHover = Color.primary.opacity(0.07)
         static let glassMuted = Color.primary.opacity(0.8)
     }
 
@@ -82,6 +83,8 @@ enum Theme {
         static let historyPicture = CGSize(width: 44, height: 32)
         static let historyFilter: CGFloat = 30
         static let historyHint: CGFloat = 28
+        /// Between the text cursor and the hint in an empty field.
+        static let caretGap: CGFloat = 3
         /// Nine rows, one for each of ⌘1 to ⌘9.
         static let historyList: CGFloat = 448
         /// With room for the shadow on every side.

@@ -45,7 +45,8 @@ final class StatusItem: NSObject {
     static func symbol(for model: PadModel, isPaused: Bool) -> String {
         if model.isEnabled, model.problem?.stopsThePad == true { return "exclamationmark.triangle" }
         if isPaused { return "pause.rectangle" }
-        return model.isPadVisible ? "rectangle.grid.3x2.fill" : "rectangle.grid.3x2"
+        let symbol = model.store.settings.menuIcon.symbol
+        return model.isPadVisible ? symbol + ".fill" : symbol
     }
 
     @objc private func clicked() {
@@ -113,6 +114,19 @@ final class StatusItem: NSObject {
             ?? (model.isAlwaysOn
                 ? Strings.alwaysOnNow(model.layout.name)
                 : Strings.ready(model.store.settings.holdKey.title.lowercased()))
+    }
+}
+
+extension MenuIcon {
+    /// Each also exists with ".fill", for when the pad is on screen.
+    var symbol: String {
+        switch self {
+        case .grid: "rectangle.grid.3x2"
+        case .touch: "hand.tap"
+        case .clipboard: "list.clipboard"
+        case .squares: "square.grid.2x2"
+        case .command: "command.square"
+        }
     }
 }
 

@@ -25,17 +25,17 @@ struct ClipboardTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.extraLarge) {
                 toggle(Strings.historySave, Strings.historySaveNote, \.isOn)
+                choices(
+                    Strings.historyReturn, [true, false], \.returnPastes, note: Strings.historyReturnNote
+                ) {
+                    Text($0 ? Strings.historyReturnPastes : Strings.historyReturnCopies)
+                }
                 kinds
                 choices(Strings.historyKeyTitle, HistoryKey.allCases, \.key, note: Strings.historyKeyNote) {
                     Text($0 == .off ? Strings.off : "\($0.mark) \($0.mark)").accessibilityLabel($0.title)
                 }
                 shortcut
                 clips
-                choices(
-                    Strings.historyReturn, [true, false], \.returnPastes, note: Strings.historyReturnNote
-                ) {
-                    Text($0 ? Strings.historyReturnPastes : Strings.historyReturnCopies)
-                }
                 choices(
                     Strings.historyPasting, [false, true], \.pastesPlain, note: Strings.historyPastingNote
                 ) {

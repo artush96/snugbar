@@ -42,6 +42,10 @@ struct GeneralTab: View {
                 choices(Strings.startTitle, StartLayout.allCases, \.startLayout) {
                     Text($0 == .first ? Strings.startFirst : Strings.startLast)
                 }
+                choices(Strings.menuIconTitle, MenuIcon.allCases, \.menuIcon) { icon in
+                    Image(systemName: icon.symbol).font(Theme.Typeface.smallIcon)
+                        .accessibilityLabel(Strings.title(of: icon))
+                }
                 choices(Strings.positionTitle, PadPosition.allCases, \.position) { Text($0.title) }
                 if settings.position != .hidden {
                     choices(Strings.sizeTitle, PadSize.allCases, \.size) { Text($0.title) }

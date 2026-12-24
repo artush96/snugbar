@@ -32,6 +32,9 @@ enum HistoryMenu {
         if isSingle, first.canOpen || first.hasWords {
             menu.addItem(.separator())
             if first.canOpen { menu.addItem(ActionItem(openTitle(first), key: "o") { model.open() }) }
+            if first.kind == .files {
+                menu.addItem(ActionItem(Strings.historyShowInFinder, key: "r") { model.reveal() })
+            }
             if first.hasWords {
                 menu.addItem(ActionItem(Strings.historyCopyWords, key: "t") { model.copyWords() })
             }
@@ -43,6 +46,15 @@ enum HistoryMenu {
             })
         if isSingle, first.isPinned {
             menu.addItem(ActionItem(Strings.historyName, key: "n") { model.startNaming() })
+            if model.pinCount > 1 {
+                let (up, down) = (String(UnicodeScalar(0xF700)!), String(UnicodeScalar(0xF701)!))
+                menu.addItem(
+                    ActionItem(Strings.historyMoveUp, key: up, modifiers: .option) { model.movePin(by: -1) })
+                menu.addItem(
+                    ActionItem(Strings.historyMoveDown, key: down, modifiers: .option) {
+                        model.movePin(by: 1)
+                    })
+            }
         }
         menu.addItem(ActionItem(Strings.historyDelete(targets.count), key: "\u{8}") { model.delete() })
         if model.canUndo {
@@ -55,7 +67,7 @@ enum HistoryMenu {
         switch clip.type {
         case .link: Strings.historyOpenLink
         case .email: Strings.historyWriteEmail
-        default: Strings.historyShowInFinder
+        default: Strings.historyOpen
         }
     }
 

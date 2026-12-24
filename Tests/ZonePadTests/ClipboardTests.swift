@@ -684,10 +684,19 @@ struct HistoryTests {
             StatusItem.symbol(for: pad, isPaused: false), StatusItem.symbol(for: pad, isPaused: true),
         ]
         pad.problem = .action(.notFound, zone: "Mail")
+        for icon in MenuIcon.allCases {
+            pad.store.edit { $0.settings.menuIcon = icon }
+            pad.isPadVisible = true
+            symbols.append(StatusItem.symbol(for: pad, isPaused: false))
+            pad.isPadVisible = false
+            symbols.append(StatusItem.symbol(for: pad, isPaused: false))
+        }
+        pad.store.edit { $0.settings.menuIcon = .grid }
         #expect(StatusItem.symbol(for: pad, isPaused: false) == symbols[0])
         pad.problem = .needsPermission
         symbols.append(StatusItem.symbol(for: pad, isPaused: true))
-        #expect(Set(symbols).count == 3)
+        // Two for each icon, one for pause and one for a problem.
+        #expect(Set(symbols).count == 2 * MenuIcon.allCases.count + 2)
         for symbol in symbols {
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
         }

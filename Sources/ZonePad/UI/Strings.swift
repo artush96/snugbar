@@ -294,6 +294,20 @@ enum Strings {
     static let historyOpenLink = "Open link"
     static let historyWriteEmail = "Write email"
     static let historyShowInFinder = "Show in Finder"
+    static let historyOpen = "Open"
+    static let historyOpenHelp = "Open in its own app ⌘O"
+    static let historyMoveUp = "Move up"
+    static let historyMoveDown = "Move down"
+    static let menuIconTitle = "Menu bar icon"
+    static func title(of icon: MenuIcon) -> String {
+        switch icon {
+        case .grid: "Grid"
+        case .touch: "Touch"
+        case .clipboard: "Clipboard"
+        case .squares: "Squares"
+        case .command: "Command"
+        }
+    }
     static let historyPin = "Pin"
     static let historyUnpin = "Unpin"
     static let historyName = "Name…"

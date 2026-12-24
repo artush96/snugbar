@@ -20,6 +20,8 @@ struct Clip: Identifiable, Sendable, Equatable {
     /// Given by the user to a pinned copy.
     let name: String
     let isPinned: Bool
+    /// Higher for a copy that was made or used later.
+    let recency: Int
     /// Bytes ZonePad stores for a picture without a file. 0 for everything else.
     let size: Int
     /// The stored picture, or the first file where it is on the Mac.
@@ -30,7 +32,7 @@ struct Clip: Identifiable, Sendable, Equatable {
     let excerpt: String
 
     var label: String { name.isEmpty ? title : name }
-    var canOpen: Bool { kind == .files || type == .link || type == .email }
+    var canOpen: Bool { kind != .text || type == .link || type == .email }
 }
 
 /// What to put back on the clipboard.

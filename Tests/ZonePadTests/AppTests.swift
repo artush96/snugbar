@@ -221,7 +221,8 @@ struct AppTests {
         clips.copies = copies.enumerated().map { index, copy in
             Clip(
                 id: index, kind: copy.0 == .file || copy.0 == .image ? .files : .text, type: copy.0,
-                title: copy.1, name: index == 1 ? "Bank account" : "", isPinned: index == 1, size: 0,
+                title: copy.1, name: index == 1 ? "Bank account" : "", isPinned: index == 1, recency: 0,
+                size: 0,
                 source: copy.0 == .file
                     ? URL(filePath: "/tmp/Invoice.pdf")
                     : copy.0 == .image

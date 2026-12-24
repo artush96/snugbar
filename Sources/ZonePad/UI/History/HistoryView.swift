@@ -5,6 +5,7 @@ import ZonePadCore
 struct HistoryView: View {
     @Bindable var model: HistoryModel
     @FocusState private var isSearching: Bool
+    @State private var drag: Drag?
 
     var body: some View {
         GlassGroup {
@@ -30,17 +31,30 @@ struct HistoryView: View {
     private var searchField: some View {
         HStack(spacing: Theme.Space.medium) {
             Image(systemName: model.naming == nil ? "magnifyingglass" : "pencil").accessibilityHidden(true)
-            TextField(
-                model.naming == nil ? Strings.historyTitle : Strings.historyNamePrompt,
-                text: model.naming == nil ? $model.query : $model.name
-            )
-            .textFieldStyle(.plain)
-            .focused($isSearching)
+            TextField("", text: model.naming == nil ? $model.query : $model.name)
+                .textFieldStyle(.plain)
+                .focused($isSearching)
+                .accessibilityLabel(prompt)
+                // macOS draws its own hint too low in a field this large, and cuts off its lower edge.
+                .background(alignment: .leading) {
+                    if (model.naming == nil ? model.query : model.name).isEmpty {
+                        Text(prompt)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.leading, Theme.Size.caretGap)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .font(Theme.Typeface.search)
         .padding(.horizontal, Theme.Space.large)
         .frame(height: Theme.Size.historyBar)
         .modifier(Glass(shape: Capsule()))
+    }
+
+    private var prompt: String {
+        model.naming == nil ? Strings.historyTitle : Strings.historyNamePrompt
     }
 
     private var settingsButton: some View {
@@ -115,11 +129,10 @@ struct HistoryView: View {
                         .font(Theme.Typeface.label)
                         .padding(.horizontal, Theme.Space.medium)
                         .frame(height: Theme.Size.historyFilter)
-                        .background(isOn ? Theme.Palette.glassSelection : .clear, in: Capsule())
-                        .frame(height: Theme.Size.hitTarget)
-                        .contentShape(Rectangle())
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverButtonStyle(shape: Capsule(), isOn: isOn))
+                .frame(height: Theme.Size.hitTarget)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
             Spacer(minLength: 0)
@@ -152,78 +165,45 @@ struct HistoryView: View {
 
     private func row(_ clip: Clip, number: Int) -> some View {
         let place = model.marked.firstIndex(of: clip.id)
-        let isSelected = model.marked.isEmpty ? clip.id == model.selection : place != nil
-        return Button {
-            click(clip)
-        } label: {
-            HStack(spacing: Theme.Space.medium) {
-                ClipPicture(clip: clip)
-                if !clip.name.isEmpty {
-                    Text(clip.name).font(Theme.Typeface.label).lineLimit(1).layoutPriority(1)
-                }
-                Text(clip.title)
-                    .font(Theme.Typeface.body)
-                    .foregroundStyle(clip.name.isEmpty ? Color.primary : Theme.Palette.glassMuted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                if !clip.excerpt.isEmpty {
-                    Text(clip.excerpt)
-                        .font(Theme.Typeface.note)
-                        .foregroundStyle(Theme.Palette.glassMuted)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if clip.size > 0 {
-                    Text(clip.size.formatted(.byteCount(style: .file)))
-                        .font(Theme.Typeface.note.monospacedDigit())
-                        .foregroundStyle(Theme.Palette.glassMuted)
-                }
-                if clip.isPinned {
-                    Image(systemName: "pin.fill")
-                        .font(Theme.Typeface.note)
-                        .foregroundStyle(Theme.Palette.glassMuted)
-                        .accessibilityLabel(Strings.historyPinned)
-                }
-                hint(place: place, number: number)
-            }
-            .padding(.horizontal, Theme.Space.medium)
-            .frame(height: Theme.Size.historyRow)
-            .background(
-                isSelected ? Theme.Palette.glassSelection : .clear,
-                in: RoundedRectangle(cornerRadius: Theme.Radius.historyRow)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .overlay(RowAnchor(clip: clip, model: model).accessibilityHidden(true))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        return HistoryRow(
+            clip: clip, number: number, place: place,
+            isSelected: model.marked.isEmpty ? clip.id == model.selection : place != nil, model: model
+        )
+        .offset(y: shift(of: number - 1))
+        .zIndex(number - 1 == drag?.from ? 1 : 0)
+        .gesture(reorder(from: number - 1), isEnabled: clip.isPinned)
     }
 
-    /// The row's key, or its place among the rows chosen together.
-    @ViewBuilder private func hint(place: Int?, number: Int) -> some View {
-        Group {
-            if let place {
-                Text((place + 1).formatted())
-                    .foregroundStyle(Theme.Palette.ink)
-                    .padding(.horizontal, Theme.Space.small)
-                    .background(Theme.Palette.accent, in: Capsule())
-            } else if number <= 9 {
-                Text("⌘\(number)").foregroundStyle(Theme.Palette.glassMuted)
-            }
-        }
-        .font(Theme.Typeface.note.monospacedDigit())
-        .frame(width: Theme.Size.historyHint, alignment: .trailing)
+    // MARK: Moving pins
+
+    private struct Drag {
+        let from: Int
+        var distance: CGFloat = 0
+        var to: Int
     }
 
-    private func click(_ clip: Clip) {
-        let keys = NSEvent.modifierFlags
-        if keys.contains(.command) {
-            model.toggle(clip)
-        } else if keys.contains(.shift) {
-            model.extend(to: clip)
-        } else {
-            model.use(clip)
-        }
+    private func reorder(from index: Int) -> some Gesture {
+        DragGesture(minimumDistance: Theme.Space.small, coordinateSpace: .global)
+            .onChanged { value in
+                let rows = Int((value.translation.height / Theme.Size.historyRow).rounded())
+                let to = min(max(index + rows, 0), model.pinCount - 1)
+                withAnimation(.snappy(duration: 0.15)) {
+                    drag = Drag(from: index, distance: value.translation.height, to: to)
+                }
+            }
+            .onEnded { _ in
+                if let drag { model.movePin(at: drag.from, to: drag.to) }
+                drag = nil
+            }
+    }
+
+    /// The dragged row follows the pointer, and the others make room for it.
+    private func shift(of index: Int) -> CGFloat {
+        guard let drag, index < model.pinCount else { return 0 }
+        if index == drag.from { return drag.distance }
+        if index > drag.from, index <= drag.to { return -Theme.Size.historyRow }
+        if index < drag.from, index >= drag.to { return Theme.Size.historyRow }
+        return 0
     }
 
     private var footer: some View {
@@ -265,10 +245,10 @@ struct HistoryView: View {
                 .font(Theme.Typeface.label)
                 .foregroundStyle(.primary)
                 .padding(.horizontal, Theme.Space.medium)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .frame(height: Theme.Size.historyFilter)
+                .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverButtonStyle(shape: Capsule()))
     }
 
     private var note: String {

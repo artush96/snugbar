@@ -51,13 +51,62 @@ struct PinAndDeleteTests {
         let strict = ClipLimits(count: 1, space: 1, age: 3600)
         #expect(try await store.removedCount(by: strict) == 1)
         try await store.trim(to: strict)
-        #expect(try await titles(store) == ["b", picture.title, "pin"])
-        #expect(try await titles(store, "", .pinned) == [picture.title, "pin"])
+        #expect(try await titles(store) == ["pin", picture.title, "b"])
+        #expect(try await titles(store, "", .pinned) == ["pin", picture.title])
         try await store.clear(keepsPins: true)
-        #expect(try await titles(store) == [picture.title, "pin"])
+        #expect(try await titles(store) == ["pin", picture.title])
         try await store.clear()
         #expect(try await store.count() == 0)
         #expect(!ClipFiles.exists(try #require(picture.source)))
+    }
+
+    @Test func pinsComeFirstAndKeepTheirOrder() async throws {
+        let (store, file) = try await filled([text("a"), text("b"), text("c"), text("d")])
+        for title in ["b", "a", "c"] { try await store.setPinned(try await ids(store, title), true) }
+        #expect(try await titles(store) == ["b", "a", "c", "d"])
+        try await store.setPinOrder(try await ids(store, "c", "b", "a"))
+        #expect(try await titles(store) == ["c", "b", "a", "d"])
+        // Using a pin doesn't move it, but it is now the newest copy.
+        try await store.moveToTop(try await ids(store, "a"))
+        #expect(try await titles(store) == ["c", "b", "a", "d"])
+        let recent = try await store.clips(matching: "", pinsFirst: false, count: 9)
+        #expect(recent.map(\.title) == ["a", "d", "c", "b"])
+        #expect(recent[0].recency > recent[1].recency)
+        // Only two of three are in view, for example during a search.
+        try await store.setPinOrder(try await ids(store, "a", "c"))
+        #expect(try await titles(store) == ["a", "b", "c", "d"])
+        try await store.setPinned(try await ids(store, "a"), false)
+        #expect(try await titles(store) == ["b", "c", "a", "d"])
+
+        // Pins from the version before keep the order they had.
+        let old = try Database(file: file)
+        try old.run("DROP INDEX item_order")
+        try old.run("ALTER TABLE item DROP COLUMN pin_order")
+        try old.run("PRAGMA user_version = 4")
+        let next = ClipStore(file: file)
+        #expect(try await titles(next) == ["c", "b", "a", "d"])
+    }
+
+    @Test func appsAndScriptsAreNotStarted() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "zonepad-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (name, runs) in [
+            ("a.command", true), ("b.sh", true), ("c.png", false), ("d.pdf", false), ("e", false),
+        ] {
+            let file = folder.appending(path: name)
+            try Data("x".utf8).write(to: file)
+            #expect(ClipFiles.runsCode(file) == runs, "\(name)")
+        }
+        #expect(ClipFiles.runsCode(URL(filePath: "/System/Applications/Notes.app")))
+        #expect(ClipFiles.runsCode(URL(filePath: "/bin/ls")))
+    }
+
+    @Test func aStoredPictureGetsANameOtherAppsUnderstand() throws {
+        let picture = try smallPicture()
+        let file = try #require(ClipFiles.exportForOpening(picture, name: "Image 9 × 7"))
+        #expect(file.lastPathComponent == "Image 9 × 7.png")
+        #expect(try Data(contentsOf: file) == picture)
+        #expect(ClipFiles.exportForOpening(Data([1, 2]), name: "x") == nil)
     }
 
     @Test func aNameIsFoundAndStaysWhenTheTextIsCopiedAgain() async throws {
@@ -129,9 +178,10 @@ struct PinAndDeleteTests {
         ])
         _ = store
         let old = try Database(file: file)
-        for index in ["item_stored", "item_unread"] { try old.run("DROP INDEX \(index)") }
+        for index in ["item_stored", "item_unread", "item_order"] { try old.run("DROP INDEX \(index)") }
         for column in [
             "type", "name", "name_search", "pinned", "deleted", "words", "words_search", "words_read",
+            "pin_order",
         ] {
             try old.run("ALTER TABLE item DROP COLUMN \(column)")
         }
@@ -237,6 +287,40 @@ struct HistoryActionsTests {
         #expect(try await store.count() == 1)
     }
 
+    @Test func arrowsChangeTheFilterAndPins() async throws {
+        let model = try await model([text("a"), text("b"), text("c")])
+        try press(kVK_RightArrow, in: model)
+        #expect(model.filter == .pinned)
+        try press(kVK_LeftArrow, in: model)
+        #expect(model.filter == .all)
+        try press(kVK_LeftArrow, .shift, in: model)
+        #expect(model.filter == .all)
+        try await waitUntil { model.clips.count == 3 }
+
+        for title in ["a", "b"] {
+            model.point(at: try #require(model.clips.first { $0.title == title }))
+            model.togglePin()
+            try await waitUntil { model.clips.first { $0.title == title }?.isPinned == true }
+        }
+        #expect(model.clips.map(\.title) == ["a", "b", "c"])
+        #expect(model.pinCount == 2)
+        try press(kVK_UpArrow, .option, in: model)
+        #expect(model.clips.map(\.title) == ["b", "a", "c"])
+        try press(kVK_UpArrow, .option, in: model)
+        #expect(model.clips.map(\.title) == ["b", "a", "c"])
+        await model.finishChanges()
+        #expect(model.clips.map(\.title) == ["b", "a", "c"])
+        // An ordinary copy can't be moved among the pins.
+        try press(kVK_DownArrow, in: model)
+        try press(kVK_DownArrow, in: model)
+        try press(kVK_UpArrow, .option, in: model)
+        #expect(model.clips.map(\.title) == ["b", "a", "c"])
+        // A fresh window starts at the last copy, not at the first pin.
+        model.reset()
+        await model.load()
+        #expect(model.selected?.title == "c")
+    }
+
     @Test func theMenuOffersWhatFits() async throws {
         let model = try await model([.files([URL(filePath: "/tmp/a.pdf")]), text("a@example.com"), text("a")])
         func titles() -> [String] {
@@ -246,7 +330,7 @@ struct HistoryActionsTests {
         model.move(by: 1)
         #expect(titles() == ["Paste", "Copy", "Without formatting", "Write email", "Pin", "Delete"])
         model.move(by: 1)
-        #expect(titles() == ["Paste", "Copy", "Show in Finder", "Pin", "Delete"])
+        #expect(titles() == ["Paste", "Copy", "Open", "Show in Finder", "Pin", "Delete"])
         model.extend(by: -1)
         #expect(titles() == ["Paste 2 in order", "Copy 2", "Without formatting", "Pin", "Delete 2"])
         model.canPaste = false

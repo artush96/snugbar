@@ -31,10 +31,11 @@ flowchart LR
 | ⌘1 to ⌘9 | Pastes that row |
 | ⌘P | Pins or unpins. ⌘N names a pinned copy |
 | ⇧↑ ⇧↓, ⌘click, ⇧click | Chooses several, pasted in that order |
-| ⌘O | Opens a link, or shows files in Finder |
+| ⌘O, or the button in the row | Opens a link, picture or file in its default app. ⌘R shows a file in Finder |
+| ⌥↑ ⌥↓, or drag | Changes the order of the pins |
 | ⌘T | Copies the text in an image |
 | ⌘⌫, then ⌘Z | Deletes, then brings it back |
-| Tab | Next type filter. ⇧Tab goes back |
+| ← →, or Tab | Changes the type filter |
 | ⌘K | All actions |
 | Esc | Clears the search, then closes |
 
@@ -49,7 +50,7 @@ flowchart LR
 | Paste | A choice hidden behind Option | Return pastes; one setting swaps it | Three keys from any app: ⌘⌘ Return |
 | Secrets | Each app must be found and added | Marked copies are never saved, password apps are excluded from the start | Tests with marked copies |
 | Delete | A confirmation, or gone for good | Deletes at once, with undo | No dialog for one item |
-| Pins | Take over the list | Their own filter, with names | Recent copies stay visible |
+| Pins | Hard to find among many copies | Always on top in the user's order, with names and their own filter | Recent copies stay visible |
 | Pause | A hidden modifier click | A menu item, and the icon changes | State is visible without opening anything |
 
 ## States

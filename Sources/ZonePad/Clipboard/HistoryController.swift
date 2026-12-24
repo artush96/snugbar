@@ -10,6 +10,7 @@ final class HistoryController {
     private static let pasteDelay = Duration.milliseconds(80)
     /// Time for the app in front to take one paste before the clipboard changes for the next.
     private static let nextPaste = Duration.milliseconds(300)
+    private static let mostOpened = 10
     private nonisolated static let largestScreenshot = 200_000_000
 
     let model: HistoryModel
@@ -63,6 +64,7 @@ final class HistoryController {
         reader.onRead = { [weak self] in Task { await self?.reload() } }
         hotKey.onPress = { [weak self] in self?.toggle() }
         model.onCommand = { [weak self] in self?.handle($0) }
+        ClipFiles.removeExports()
         // Left over when ZonePad was forced to quit.
         if settings.settings.clipboard.clearsOnQuit, store.hasFile {
             enqueue { [store] in try await store.clear(keepsPins: true) }
@@ -90,6 +92,7 @@ final class HistoryController {
     func finish() async {
         stop()
         await reader.finish()
+        ClipFiles.removeExports()
         await saving?.value
         await model.finishChanges()
         if settings.settings.clipboard.clearsOnQuit, store.hasFile { _ = await clear(.unpinned) }
@@ -281,6 +284,7 @@ final class HistoryController {
         case .use(let clips, let pastes, let plain):
             Task { await use(clips, pastes: pastes && model.canPaste, plain: plain) }
         case .open(let clip): Task { await open(clip) }
+        case .reveal(let clip): Task { await reveal(clip) }
         case .copyWords(let clip): Task { await copyWords(clip) }
         }
     }
@@ -349,13 +353,29 @@ final class HistoryController {
 
     private func open(_ clip: Clip) async {
         guard let contents = await contents(of: clip) else { return }
+        let isOpened: Bool
         switch contents {
-        case .files(let files): NSWorkspace.shared.activateFileViewerSelecting(files)
-        case .text:
-            guard let link = ClipRules.link(in: clip.title) else { return NSSound.beep() }
-            NSWorkspace.shared.open(link)
-        case .image, .gone: return
+        case .files(let files):
+            // One by one, as they may belong to different apps.
+            isOpened = files.prefix(Self.mostOpened).reduce(true) { result, file in
+                if ClipFiles.runsCode(file) {
+                    NSWorkspace.shared.activateFileViewerSelecting([file])
+                    return result
+                }
+                return NSWorkspace.shared.open(file) && result
+            }
+        case .image(let picture):
+            let file = ClipFiles.exportForOpening(picture, name: clip.title)
+            isOpened = file.map(NSWorkspace.shared.open) ?? false
+        case .text: isOpened = ClipRules.link(in: clip.title).map(NSWorkspace.shared.open) ?? false
+        case .gone: return
         }
+        isOpened ? panel.close() : NSSound.beep()
+    }
+
+    private func reveal(_ clip: Clip) async {
+        guard case .files(let files) = await contents(of: clip) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting(files)
         panel.close()
     }
 }
@@ -370,7 +390,9 @@ extension HistoryController: CopyPasting {
         if clipboard.savesCopies { watcher.check() }
         await saving?.value
         guard store.hasFile else { return [] }
-        return (try? await store.clips(matching: "", count: ZoneAction.copyNumbers.upperBound)) ?? []
+        return
+            (try? await store.clips(
+                matching: "", pinsFirst: false, count: ZoneAction.copyNumbers.upperBound)) ?? []
     }
 
     func pasteCopy(_ number: Int) async throws(ActionFailure) {
