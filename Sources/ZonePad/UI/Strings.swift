@@ -52,6 +52,27 @@ enum Strings {
     static let moveUp = "Move up"
     static let moveDown = "Move down"
     static let orderHint = "Drag to reorder. Swiping follows this order."
+    static let importLayouts = "Import"
+    static let exportLayouts = "Export"
+    static let exportThis = "This layout…"
+    static let exportAll = "All layouts…"
+    static let exportName = "ZonePad layouts"
+    static let ok = "OK"
+    static func importTitle(_ count: Int) -> String { count == 1 ? "Add 1 layout?" : "Add \(count) layouts?" }
+    static let importNote =
+        "Check what the buttons do before you add them, especially if the file came from someone else."
+    static func addImported(_ count: Int) -> String { count == 1 ? "Add layout" : "Add layouts" }
+    static func tooManyLayouts(_ limit: Int) -> String {
+        "There isn't enough room. You can have up to \(limit) layouts, so delete some first."
+    }
+    static func problem(_ failure: LayoutTransfer.Failure) -> String {
+        switch failure {
+        case .notSaved: "The file couldn't be saved. Try another folder."
+        case .notReadable: "The file couldn't be opened."
+        case .notLayouts: "This file doesn't contain ZonePad layouts."
+        case .newerVersion: "This file was made by a newer ZonePad. Update ZonePad to open it."
+        }
+    }
     static let autoTitle = "Use automatically in"
     static let autoEmpty = "Choose an app, and this layout opens first whenever that app is in front."
     static let autoNote = "This layout opens first in these apps. You can still swipe to the others."
@@ -69,6 +90,15 @@ enum Strings {
     static let icon = "Icon"
     static let automatic = "Automatic"
     static let action = "Action"
+    static let width = "Width"
+    static let widthNote = "The zones it covers are hidden, not deleted."
+    static func columns(_ count: Int) -> String { count == 1 ? "1 column" : "\(count) columns" }
+    static func steps(_ count: Int) -> String { count == 1 ? "1 action" : "\(count) actions" }
+    static let stepsEmpty = "Add the actions this button should run."
+    static let stepsNote = "They run from top to bottom. If one fails, the rest don't run."
+    static let addStep = "Add action"
+    static let remove = "Remove"
+    static func optionsFor(_ name: String) -> String { "Options for \(name)" }
     static let clearZone = "Clear this zone"
     static let chooseApp = "Choose app"
     static let changeApp = "Change app"
@@ -96,6 +126,7 @@ enum Strings {
     static let kindSystem = "macOS"
     static let kindAppleShortcut = "Shortcuts app"
     static let kindLayout = "Go to layout"
+    static let kindSequence = "Several actions"
 
     static let holdKeyTitle = "Hold this key to show the pad"
     static let holdKeyNote = "Normal shortcuts with this key still work. Pressing another key hides the pad."
@@ -124,6 +155,13 @@ enum Strings {
     static let reverseNote = "Swap which way goes to the next layout"
     static let loop = "Loop layouts"
     static let loopNote = "After the last layout, go back to the first"
+    static let edgesTitle = "Slide along an edge"
+    static let edgesNote =
+        "Hold the key, start at the very edge of the trackpad and slide up or down. A tap still presses the button."
+    static let leftEdge = "Left edge"
+    static let rightEdge = "Right edge"
+    static let volume = "Volume"
+    static let brightness = "Brightness"
     static let startTitle = "Start on"
     static let startFirst = "First layout"
     static let startLast = "Last used layout"

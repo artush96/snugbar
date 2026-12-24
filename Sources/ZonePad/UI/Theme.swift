@@ -40,6 +40,8 @@ enum Theme {
         /// The pad keeps the built-in trackpad's proportions, about 143 by 85 mm.
         static let pad = CGSize(width: 640, height: 381)
         static let padHeader: CGFloat = 34
+        static let edgeBar = CGSize(width: 4, height: 180)
+        static let edgeBadge: CGFloat = 64
         static let padPointerGap: CGFloat = 28
         static let dot: CGFloat = 7
         static let padBottomMargin: CGFloat = 56
@@ -55,7 +57,9 @@ enum Theme {
         static let editorRow: CGFloat = 118
         static let generalWidth: CGFloat = 780
         static let picker = CGSize(width: 420, height: 520)
+        static let stepPicker = CGSize(width: 420, height: 640)
         static let rowIcon: CGFloat = 28
+        static let rowTitle: CGFloat = 90
         static let smallIcon: CGFloat = 18
         static let appChip: CGFloat = 170
         static let hitTarget: CGFloat = 44

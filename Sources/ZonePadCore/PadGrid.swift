@@ -4,6 +4,7 @@ public struct PadGrid: Codable, Hashable, Sendable {
     public static let medium = PadGrid(columns: 4, rows: 2)
     public static let large = PadGrid(columns: 4, rows: 3)
     public static let choices = [small, medium, large]
+    public static let maxColumns = 4
 
     public let columns: Int
     public let rows: Int
@@ -35,14 +36,15 @@ public struct PadGrid: Codable, Hashable, Sendable {
     ///   - x: 0 (left) to 1 (right)
     ///   - y: 0 (bottom) to 1 (top), as the trackpad reports it
     ///   - current: the zone the finger is already in, if any
-    public func zone(x: Double, y: Double, current: Int? = nil) -> Int {
+    ///   - width: how many columns the current zone covers
+    public func zone(x: Double, y: Double, current: Int? = nil, width: Int = 1) -> Int {
         let across = Self.clamp(x) * Double(columns)
         let down = (1 - Self.clamp(y)) * Double(rows)
         if let current {
             let column = Double(current % columns)
             let row = Double(current / columns)
             let slack = Self.edgeStickiness
-            if across >= column - slack, across <= column + 1 + slack,
+            if across >= column - slack, across <= column + Double(width) + slack,
                 down >= row - slack, down <= row + 1 + slack
             {
                 return current

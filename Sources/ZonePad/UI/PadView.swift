@@ -11,16 +11,11 @@ struct PadView: View {
     var style = Style.overlay
 
     var body: some View {
-        Grid(horizontalSpacing: gap, verticalSpacing: gap) {
-            ForEach(0..<layout.grid.rows, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<layout.grid.columns, id: \.self) { column in
-                        let index = row * layout.grid.columns + column
-                        ZoneCell(
-                            zone: layout.zones[index], title: layout.zones[index].title(in: layouts),
-                            isHighlighted: index == highlighted, isLarge: style == .overlay)
-                    }
-                }
+        ZoneGrid(shape: layout.shape, spacing: gap) {
+            ForEach(layout.shape.visibleZones, id: \.self) { index in
+                ZoneCell(
+                    zone: layout.zones[index], title: layout.zones[index].title(in: layouts),
+                    isHighlighted: index == highlighted, isLarge: style == .overlay)
             }
         }
     }

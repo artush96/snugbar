@@ -81,6 +81,20 @@ public struct Configuration: Codable, Equatable, Sendable {
         dropRepeatedApps()
     }
 
+    public func hasRoom(for count: Int) -> Bool { layouts.count + count <= Self.maxLayouts }
+
+    /// Adds layouts from a file at the end. Apps already linked keep the layout the user chose.
+    public mutating func addImported(_ imported: [PadLayout]) {
+        guard hasRoom(for: imported.count) else { return }
+        for layout in imported where index(of: layout.id) == nil {
+            var layout = layout
+            layout.apps.removeAll { self.layout(linkedTo: $0.bundleID) != nil }
+            layouts.append(layout)
+        }
+        dropRepeatedApps()
+        dropBrokenLinks()
+    }
+
     public mutating func update(_ id: UUID, _ change: (inout PadLayout) -> Void) {
         guard let index = index(of: id) else { return }
         change(&layouts[index])
@@ -113,7 +127,7 @@ public struct Configuration: Codable, Equatable, Sendable {
         for layout in layouts.indices {
             for zone in layouts[layout].zones.indices {
                 if case .goToLayout(let id) = layouts[layout].zones[zone].action, !ids.contains(id) {
-                    layouts[layout].setZone(zone, Zone())
+                    layouts[layout].setZone(zone, Zone(width: layouts[layout].zones[zone].width))
                 }
             }
         }

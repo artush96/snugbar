@@ -17,7 +17,7 @@ final class PadController {
     private let runner: any ActionRunning
     private let defaults: UserDefaults
     private var lastUsedLayout: UUID?
-    private var machine = PadMachine(grid: .large)
+    private var machine = PadMachine(shape: PadShape(grid: .large))
     private var reveal: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
 
@@ -75,6 +75,7 @@ final class PadController {
         }
         keys.key = settings.holdKey
         pointer.swipeAxis = settings.swipe.axis
+        machine.edges = Set(PadEdge.allCases.filter { settings.slider(on: $0) != .off })
     }
 
     private func handle(_ signal: HoldKeyMonitor.Signal) {
@@ -101,7 +102,7 @@ final class PadController {
         model.problem = nil
         let frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         model.layoutID = model.store.configuration.startLayout(forApp: frontApp, lastUsed: lastUsedLayout).id
-        machine.setGrid(model.layout.grid)
+        machine.setShape(model.layout.shape)
         machine.press()
         pointer.begin()
         reveal = Task { [weak self] in
@@ -117,6 +118,7 @@ final class PadController {
         touches.stop()
         pointer.end()
         model.highlighted = nil
+        model.slidingEdge = nil
         model.isPadVisible = false
     }
 
@@ -142,8 +144,16 @@ final class PadController {
                 let target = model.store.configuration.layout(from: model.layout.id, step: step)
             else { return }
             show(target, step: step)
+        case .slid(let edge, let steps):
+            model.highlighted = nil
+            model.slidingEdge = edge
+            showPad()
+            slide(model.store.settings.slider(on: edge), steps: steps)
         case nil:
-            if !machine.isTracking { model.highlighted = nil }
+            if !machine.isTracking {
+                model.highlighted = nil
+                model.slidingEdge = nil
+            }
         }
     }
 
@@ -152,7 +162,7 @@ final class PadController {
         model.layoutID = layout.id
         lastUsedLayout = layout.id
         defaults.set(layout.id.uuidString, forKey: Self.lastLayoutKey)
-        machine.setGrid(layout.grid)
+        machine.setShape(layout.shape)
         showPad()
         tick(.levelChange)
     }
@@ -164,10 +174,19 @@ final class PadController {
             show(model.layouts[index], step: index < model.layoutIndex ? -1 : 1)
             return
         }
-        let title = zone.title(in: model.layouts)
+        run([action], title: zone.title(in: model.layouts))
+    }
+
+    private func slide(_ slider: EdgeSlider, steps: Int) {
+        guard let key = slider.key(up: steps > 0) else { return }
+        tick(.alignment)
+        run(Array(repeating: .media(key), count: abs(steps)), title: key.title)
+    }
+
+    private func run(_ actions: [ZoneAction], title: String) {
         Task {
             do throws(ActionFailure) {
-                try await runner.run(action)
+                for action in actions { try await runner.run(action) }
                 model.problem = nil
             } catch {
                 model.problem = .action(error, zone: title)

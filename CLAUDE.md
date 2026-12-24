@@ -22,7 +22,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load MultitouchSupport with `dlopen` and handle missing symbols. Never link it.
-- Reuse one multitouch device. Do not create or register again on every hold.
+- Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.
+- Imported layouts are untrusted: check them in `LayoutFile` and show every action before adding them. No script action.
 - Ask for the permission only from a button (`Permission.request`).
 - Colours, sizes and type come from `Theme`. User-facing words come from `Strings`.
 - No sandbox and no Mac App Store: the private framework rules both out.

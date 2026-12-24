@@ -14,6 +14,24 @@ public enum StartLayout: String, Codable, CaseIterable, Sendable {
     case first, lastUsed
 }
 
+public enum PadEdge: CaseIterable, Sendable {
+    case left, right
+}
+
+/// What sliding a finger up or down an edge changes.
+public enum EdgeSlider: String, Codable, CaseIterable, Sendable {
+    case off, volume, brightness
+
+    /// The key that does one step up or down.
+    public func key(up: Bool) -> MediaKey? {
+        switch self {
+        case .off: nil
+        case .volume: up ? .volumeUp : .volumeDown
+        case .brightness: up ? .brightnessUp : .brightnessDown
+        }
+    }
+}
+
 public enum SwipeDirection: CaseIterable, Sendable {
     case left, right, up, down
 }
@@ -58,6 +76,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var startLayout = StartLayout.first
     public var tapFeedback = true
     public var swipe = SwipeSettings()
+    public var leftEdge = EdgeSlider.off
+    public var rightEdge = EdgeSlider.off
 
     public init() {}
 
@@ -70,5 +90,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         startLayout = (try? values.decode(StartLayout.self, forKey: .startLayout)) ?? startLayout
         tapFeedback = (try? values.decode(Bool.self, forKey: .tapFeedback)) ?? tapFeedback
         swipe = (try? values.decode(SwipeSettings.self, forKey: .swipe)) ?? swipe
+        leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
+        rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
+    }
+
+    public func slider(on edge: PadEdge) -> EdgeSlider {
+        edge == .left ? leftEdge : rightEdge
     }
 }

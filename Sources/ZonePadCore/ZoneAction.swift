@@ -9,6 +9,28 @@ public enum ZoneAction: Codable, Equatable, Sendable {
     case system(SystemAction)
     case runShortcut(id: String, name: String)
     case goToLayout(UUID)
+    /// Runs one after the other. A failure stops the rest.
+    case sequence([ZoneAction])
+
+    public static let maxSteps = 10
+
+    /// Whether this can be part of a sequence.
+    public var canBeStep: Bool {
+        switch self {
+        case .goToLayout, .sequence: false
+        default: isAllowed
+        }
+    }
+
+    /// False for anything a file may contain but ZonePad must not run.
+    var isAllowed: Bool {
+        switch self {
+        case .openLink(let url): WebLink.isAllowed(url)
+        case .sequence(let steps):
+            !steps.isEmpty && steps.count <= Self.maxSteps && steps.allSatisfy(\.canBeStep)
+        default: true
+        }
+    }
 }
 
 public struct Shortcut: Codable, Equatable, Sendable {

@@ -20,6 +20,8 @@ final class PadModel {
     var isEnabled = true
     var isPadVisible = false
     var highlighted: Int?
+    /// The edge a finger is sliding along.
+    var slidingEdge: PadEdge?
     var problem: Problem?
 
     init(store: ConfigStore) {

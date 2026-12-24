@@ -31,6 +31,14 @@ struct GeneralTab: View {
                         toggle(Strings.loop, Strings.loopNote, \.swipe.loops)
                     }
                 }
+                VStack(alignment: .leading, spacing: Theme.Space.medium) {
+                    Text(Strings.edgesTitle).font(Theme.Typeface.heading)
+                    edgeRow(Strings.leftEdge, \.leftEdge)
+                    edgeRow(Strings.rightEdge, \.rightEdge)
+                    Text(Strings.edgesNote)
+                        .font(Theme.Typeface.note)
+                        .foregroundStyle(Theme.Palette.onWindowMuted)
+                }
                 choices(Strings.startTitle, StartLayout.allCases, \.startLayout) {
                     Text($0 == .first ? Strings.startFirst : Strings.startLast)
                 }
@@ -67,6 +75,22 @@ struct GeneralTab: View {
                 }
             }
             if let note { Text(note).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted) }
+        }
+    }
+
+    private func edgeRow(
+        _ title: String, _ path: WritableKeyPath<AppSettings, EdgeSlider> & Sendable
+    ) -> some View {
+        HStack(spacing: Theme.Space.small) {
+            Text(title).font(Theme.Typeface.label).frame(width: Theme.Size.rowTitle, alignment: .leading)
+            ForEach(EdgeSlider.allCases, id: \.self) { slider in
+                ChoiceButton(isOn: settings[keyPath: path] == slider) {
+                    store.edit { $0.settings[keyPath: path] = slider }
+                } content: {
+                    Text(slider.title)
+                }
+                .accessibilityLabel("\(title), \(slider.title)")
+            }
         }
     }
 

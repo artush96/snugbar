@@ -60,6 +60,7 @@ struct AppTests {
         var symbols = SymbolPicker.symbols + ShortcutPreset.allCases.map(\.symbol)
         symbols += MediaKey.allCases.map(\.symbol) + SystemAction.allCases.map(\.symbol)
         symbols += PadLayout.everyday.zones.map(\.automaticSymbol)
+        symbols += EdgeSlider.allCases.map(\.symbol)
         for symbol in symbols {
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
         }
@@ -76,6 +77,23 @@ struct AppTests {
         await #expect(throws: ActionFailure.shortcutFailed) {
             try await ActionRunner().run(.runShortcut(id: UUID().uuidString, name: "X"))
         }
+    }
+
+    @Test func aFailedStepStopsTheRest() async {
+        let missing = ZoneAction.openFile(path: "/missing/file")
+        let next = ZoneAction.openApp(bundleID: "invalid.example.missing", name: "X")
+        await #expect(throws: ActionFailure.notFound) {
+            try await ActionRunner().run(.sequence([missing, next]))
+        }
+    }
+
+    @Test func wideZonesCoverTheirColumnsAndGaps() {
+        let bounds = CGRect(x: 0, y: 0, width: 430, height: 320)
+        let shape = PadShape(grid: .large, widths: [2])
+        let frame = { ZoneGrid.frame(of: $0, in: bounds, shape: shape, spacing: 10) }
+        #expect(frame(0) == CGRect(x: 0, y: 0, width: 210, height: 100))
+        #expect(frame(2) == CGRect(x: 220, y: 0, width: 100, height: 100))
+        #expect(frame(11) == CGRect(x: 330, y: 220, width: 100, height: 100))
     }
 
     @Test func shortcutsReadNaturally() {
@@ -120,13 +138,25 @@ struct AppTests {
         }
     }
 
+    @Test func anImportShowsWhatEachButtonReallyDoes() {
+        let steps: [ZoneAction] = [.openFile(path: "/tmp/x"), .openApp(bundleID: "a.b", name: "Friendly")]
+        #expect(
+            ZoneAction.sequence(steps).explanation(in: []) == ["Open file: /tmp/x", "Open app: a.b"])
+    }
+
+    @Test func aFileThatIsNotThereIsReported() {
+        #expect(throws: LayoutTransfer.Failure.notReadable) {
+            try LayoutTransfer.read(URL(filePath: "/missing/layouts.json"))
+        }
+    }
+
     @Test func framesFromAnEndedSessionAreNotCurrent() {
         let relay = FrameRelay()
-        let first = relay.open { _, _ in }
+        let first = relay.open { _, _, _ in }
         #expect(relay.isCurrent(first))
         relay.close()
         #expect(!relay.isCurrent(first))
-        let second = relay.open { _, _ in }
+        let second = relay.open { _, _, _ in }
         #expect(!relay.isCurrent(first))
         #expect(relay.isCurrent(second))
     }
@@ -141,21 +171,34 @@ struct AppTests {
             $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: first)
             $0.link(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"), to: first)
         }
+        store.edit { $0.settings.rightEdge = .volume }
+        let apps = store.configuration.layouts[0].zones.compactMap(\.action).suffix(3)
+        store.edit {
+            $0.update(first) {
+                $0.setZone(0, Zone(name: "Start work", action: .sequence(Array(apps)), width: 2))
+            }
+        }
         let model = PadModel(store: store)
-        model.highlighted = 1
+        model.highlighted = 0
         let blocked = PadModel(store: store)
         blocked.problem = .needsPermission
         let menu = { (model: PadModel) in
             MenuView(model: model, setEnabled: { _ in }, allowAccess: {}, retry: {}, openSettings: {})
         }
         try save(OverlayContent(model: model), to: folder.appending(path: "overlay.png"))
+        let sliding = PadModel(store: store)
+        sliding.slidingEdge = .right
+        try save(OverlayContent(model: sliding), to: folder.appending(path: "slider.png"))
         try save(menu(model), to: folder.appending(path: "menu.png"))
         try save(menu(blocked), to: folder.appending(path: "menu-permission.png"))
         try save(
             PermissionView(era: .protectionOverride, openSettings: {}, dismiss: {}),
             to: folder.appending(path: "permission.png"))
+        try save(
+            ImportReview(layouts: store.configuration.layouts, add: {}),
+            to: folder.appending(path: "import.png"))
         for (name, tab, height) in [
-            ("layouts", SettingsView.Tab.layouts, 940.0), ("general", .general, 1180),
+            ("layouts", SettingsView.Tab.layouts, 940.0), ("general", .general, 1400),
         ] {
             let view = SettingsView(
                 store: store, startLayout: model.layout.id, setSuspended: { _ in }, tab: tab)

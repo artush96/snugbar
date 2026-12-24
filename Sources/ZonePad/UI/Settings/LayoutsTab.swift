@@ -6,6 +6,9 @@ struct LayoutsTab: View {
     let setSuspended: @MainActor (Bool) -> Void
     @State private var layoutID: UUID?
     @State private var zone: Int
+    @State private var imported: [PadLayout] = []
+    @State private var isReviewing = false
+    @State private var transferProblem: String?
 
     init(
         store: ConfigStore, startLayout: UUID, zone: Int = 0,
@@ -23,7 +26,7 @@ struct LayoutsTab: View {
         return layouts[store.configuration.index(of: layoutID) ?? 0]
     }
 
-    private var selectedZone: Int { min(zone, layout.grid.zoneCount - 1) }
+    private var selectedZone: Int { layout.shape.owner(of: zone) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -35,6 +38,20 @@ struct LayoutsTab: View {
             .id("\(layout.id)-\(selectedZone)")
             .frame(width: Theme.Size.inspector)
             .background(Theme.Palette.sidebar)
+        }
+        .sheet(isPresented: $isReviewing) {
+            ImportReview(layouts: imported) {
+                let new = imported
+                store.edit { $0.addImported(new) }
+                layoutID = new.first?.id
+                zone = 0
+            }
+        }
+        .alert(
+            transferProblem ?? "",
+            isPresented: Binding(get: { transferProblem != nil }, set: { if !$0 { transferProblem = nil } })
+        ) {
+            Button(Strings.ok) {}
         }
     }
 
@@ -64,9 +81,52 @@ struct LayoutsTab: View {
             }
             .disabled(!store.configuration.canAddLayout)
             .opacity(store.configuration.canAddLayout ? 1 : 0.4)
-            .padding(Theme.Space.medium)
+            .padding(.horizontal, Theme.Space.medium)
+            HStack(spacing: Theme.Space.small) {
+                ChoiceButton(isOn: false, action: importFile) { Text(Strings.importLayouts) }
+                Menu {
+                    Button(Strings.exportThis) { export([layout], name: layout.name) }
+                    Button(Strings.exportAll) {
+                        export(store.configuration.layouts, name: Strings.exportName)
+                    }
+                } label: {
+                    Text(Strings.exportLayouts)
+                        .font(Theme.Typeface.label)
+                        .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget)
+                        .background(
+                            Theme.Palette.quiet, in: RoundedRectangle(cornerRadius: Theme.Radius.control)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            }
+            .padding([.horizontal, .bottom], Theme.Space.medium)
         }
         .background(Theme.Palette.sidebar)
+    }
+
+    private func export(_ layouts: [PadLayout], name: String) {
+        do {
+            try LayoutTransfer.export(layouts, name: name)
+        } catch {
+            transferProblem = Strings.problem(error)
+        }
+    }
+
+    private func importFile() {
+        do {
+            guard let found = try LayoutTransfer.choose() else { return }
+            guard store.configuration.hasRoom(for: found.count) else {
+                transferProblem = Strings.tooManyLayouts(Configuration.maxLayouts)
+                return
+            }
+            imported = found
+            isReviewing = true
+        } catch {
+            transferProblem = Strings.problem(error)
+        }
     }
 
     @ViewBuilder private func moveButtons(for id: UUID) -> some View {
@@ -148,10 +208,9 @@ private struct ZoneBoard: View {
     let swap: (Int, Int) -> Void
 
     var body: some View {
-        let columns = Array(
-            repeating: GridItem(.flexible(), spacing: Theme.Space.small), count: layout.grid.columns)
-        LazyVGrid(columns: columns, spacing: Theme.Space.small) {
-            ForEach(0..<layout.grid.zoneCount, id: \.self) { index in
+        let rows = CGFloat(layout.grid.rows)
+        ZoneGrid(shape: layout.shape, spacing: Theme.Space.small) {
+            ForEach(layout.shape.visibleZones, id: \.self) { index in
                 cell(index)
                     .onTapGesture { select(index) }
                     .draggable(DragItem.zone(index).text)
@@ -168,6 +227,7 @@ private struct ZoneBoard: View {
                     .accessibilityAction { select(index) }
             }
         }
+        .frame(height: rows * Theme.Size.editorRow + (rows - 1) * Theme.Space.small)
         .padding(Theme.Space.medium)
         .background(Theme.Palette.trackpad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
@@ -181,7 +241,7 @@ private struct ZoneBoard: View {
         }
         .foregroundStyle(zone.action == nil ? Theme.Palette.onWindowMuted : Theme.Palette.ink)
         .padding(Theme.Space.medium)
-        .frame(maxWidth: .infinity, minHeight: Theme.Size.editorRow, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             index == selected ? Theme.Palette.accent : Theme.Palette.quiet,
             in: RoundedRectangle(cornerRadius: Theme.Radius.zone)

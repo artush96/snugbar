@@ -9,6 +9,8 @@ public struct PadMachine: Sendable {
         case armed
         /// One finger is choosing a zone.
         case tracking(touch: Int, zone: Int)
+        /// One finger is sliding along an edge. `y` is where the last step was counted.
+        case sliding(touch: Int, edge: PadEdge, y: Double)
         /// Two fingers are down and may turn into a swipe.
         case swiping(touches: Set<Int>, startX: Double, startY: Double)
         /// Nothing more happens until all fingers are lifted.
@@ -21,6 +23,8 @@ public struct PadMachine: Sendable {
         case entered(zone: Int)
         case fired(zone: Int)
         case swiped(SwipeDirection)
+        /// Positive steps go up.
+        case slid(PadEdge, steps: Int)
     }
 
     /// Distance for a swipe, as a share of the trackpad's width: about 14 mm.
@@ -30,30 +34,45 @@ public struct PadMachine: Sendable {
     /// How much stronger one direction must be than the other.
     static let swipeDominance = 1.5
 
+    /// How far in an edge reaches, as a share of the trackpad's width: about 7 mm.
+    static let edgeWidth = 0.05
+    /// Distance, as a share of the height, that turns a touch on an edge into a slide: about 6 mm.
+    static let slideStart = 0.07
+    /// One step of volume or brightness: about 4 mm. The whole edge covers macOS's 16 steps.
+    static let slideStep = 0.05
+
+    /// The edges that work as sliders.
+    public var edges: Set<PadEdge> = []
     public private(set) var state: State = .idle
-    public private(set) var grid: PadGrid
+    public private(set) var shape: PadShape
 
     /// Touches seen approaching or landing during this hold. Others were already resting there.
     private var fresh: Set<Int> = []
+    /// Where the tracked finger landed, while it can still become a slide.
+    private var landing: (edge: PadEdge, y: Double)?
 
-    public init(grid: PadGrid) {
-        self.grid = grid
+    public init(shape: PadShape) {
+        self.shape = shape
     }
 
+    /// True while one finger is busy, so the pointer must stay still.
     public var isTracking: Bool {
-        if case .tracking = state { true } else { false }
+        switch state {
+        case .tracking, .sliding: true
+        case .idle, .armed, .swiping, .yielded, .cancelled: false
+        }
     }
 
     public var isPadActive: Bool {
         switch state {
-        case .armed, .tracking, .swiping, .yielded: true
+        case .armed, .tracking, .sliding, .swiping, .yielded: true
         case .idle, .cancelled: false
         }
     }
 
-    /// Changing the grid abandons a choice in progress, because its zone number no longer means the same.
-    public mutating func setGrid(_ grid: PadGrid) {
-        self.grid = grid
+    /// Abandons a choice in progress, because its zone number no longer means the same.
+    public mutating func setShape(_ shape: PadShape) {
+        self.shape = shape
         if isTracking { state = .yielded }
     }
 
@@ -93,6 +112,8 @@ public struct PadMachine: Sendable {
             return start(contacts: contacts, down: down)
         case .tracking(let id, let zone):
             return track(id, in: zone, contacts: contacts)
+        case .sliding(let id, let edge, let y):
+            return slide(id, along: edge, from: y, contacts: contacts)
         case .swiping(let ids, let startX, let startY):
             return swipe(ids, startX: startX, startY: startY, down: down)
         }
@@ -109,7 +130,8 @@ public struct PadMachine: Sendable {
             state = .yielded
             return nil
         }
-        let zone = grid.zone(x: first.x, y: first.y)
+        landing = edge(at: first.x).map { ($0, first.y) }
+        let zone = shape.zone(x: first.x, y: first.y)
         state = .tracking(touch: first.id, zone: zone)
         return .entered(zone: zone)
     }
@@ -123,10 +145,40 @@ public struct PadMachine: Sendable {
             state = .armed
             return .fired(zone: zone)
         }
-        let next = grid.zone(x: finger.x, y: finger.y, current: zone)
+        if let landing {
+            if edge(at: finger.x, slack: Self.edgeWidth) != landing.edge {
+                self.landing = nil
+            } else if abs(finger.y - landing.y) >= Self.slideStart {
+                state = .sliding(touch: id, edge: landing.edge, y: finger.y)
+                return .slid(landing.edge, steps: finger.y > landing.y ? 1 : -1)
+            }
+        }
+        let next = shape.zone(x: finger.x, y: finger.y, current: zone)
         guard next != zone else { return nil }
         state = .tracking(touch: id, zone: next)
         return .entered(zone: next)
+    }
+
+    /// Lifting ends a slide without running the zone underneath.
+    private mutating func slide(_ id: Int, along edge: PadEdge, from y: Double, contacts: [Touch]) -> Event? {
+        guard let finger = contacts.first else {
+            state = .armed
+            return nil
+        }
+        guard contacts.count == 1, finger.id == id else {
+            state = .yielded
+            return nil
+        }
+        let steps = Int((finger.y - y) / Self.slideStep)
+        guard steps != 0 else { return nil }
+        state = .sliding(touch: id, edge: edge, y: y + Double(steps) * Self.slideStep)
+        return .slid(edge, steps: steps)
+    }
+
+    private func edge(at x: Double, slack: Double = 0) -> PadEdge? {
+        let width = Self.edgeWidth + slack
+        let edge: PadEdge? = x <= width ? .left : x >= 1 - width ? .right : nil
+        return edge.flatMap { edges.contains($0) ? $0 : nil }
     }
 
     private mutating func beginSwipe(_ touches: [Touch]) {

@@ -8,8 +8,12 @@ Let go of the key and the trackpad is a trackpad again.
 ## What it does
 - **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
   brightness, open Mission Control, or run an Apple Shortcut.
+- **Several actions at once:** one button can open three apps, or open an app and then press a shortcut.
+- **Edge sliders:** slide a finger along the left or right edge for volume or brightness.
 - **Several layouts:** swipe with two fingers while holding the key to change layout.
 - **A layout per app:** link a layout to Safari or Figma and it opens first there.
+- **Your shape:** three grid sizes, and buttons up to four columns wide.
+- **Share layouts:** export them to a file, and see what a file does before you import it.
 - **Stays out of the way:** the pointer stays still while you choose, and normal shortcuts with the key still work.
 - **Private:** no account, no network access, no tracking. See [PRIVACY.md](PRIVACY.md).
 
@@ -17,7 +21,7 @@ Let go of the key and the trackpad is a trackpad again.
 
 ## Requirements
 - macOS 14 or later. It has been used on macOS 27.2.1 with Apple silicon; other versions and Intel are untested.
-- A MacBook's built-in trackpad
+- A MacBook's built-in trackpad, or a Magic Trackpad (new, and not yet tested on a real one)
 
 ## Install
 ### Download

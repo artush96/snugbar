@@ -17,6 +17,7 @@ extension Zone {
         case .shortcut(let shortcut): return MainActor.assumeIsolated { KeyNames.describe(shortcut) }
         case .media(let key): return key.title
         case .system(let action): return action.title
+        case .sequence(let steps): return Strings.steps(steps.count)
         case .goToLayout(let id): return layouts.first { $0.id == id }?.name ?? Strings.missingLayout
         }
     }
@@ -32,6 +33,7 @@ extension Zone {
         case .system(let action): action.symbol
         case .runShortcut: "square.stack.3d.up"
         case .goToLayout: "rectangle.grid.3x2"
+        case .sequence: "square.stack"
         }
     }
 }
@@ -78,6 +80,24 @@ extension SystemAction {
         case .missionControl: "rectangle.3.group"
         case .appWindows: "macwindow.on.rectangle"
         case .showDesktop: "menubar.dock.rectangle"
+        }
+    }
+}
+
+extension EdgeSlider {
+    var title: String {
+        switch self {
+        case .off: Strings.off
+        case .volume: Strings.volume
+        case .brightness: Strings.brightness
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .off: "slash.circle"
+        case .volume: "speaker.wave.2"
+        case .brightness: "sun.max"
         }
     }
 }

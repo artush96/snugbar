@@ -4,7 +4,7 @@
 
 **In scope:** a fixed 4 × 3 starter layout, the on-screen pad, pointer hold, app, shortcut, media and volume actions,
 the permission window, the menu with on and off.
-**Out of scope:** sliders, layouts per app, Magic Trackpad. Editing and other keys came with `02`.
+**Out of scope:** editing and other keys, which came with `02`, and sliders and Magic Trackpad, which came with `03`.
 
 ## States (`PadMachine`)
 | State | Key released | Other key | One new finger | Two fingers | Third finger | Finger lifts |
@@ -12,6 +12,7 @@ the permission window, the menu with on and off.
 | idle | – | – | – | – | – | – |
 | armed | idle | cancelled | tracking | swiping | yielded | – |
 | tracking | idle, nothing runs | cancelled | – | swiping | yielded | **runs the zone**, armed |
+| sliding | idle | cancelled | – | yielded | yielded | armed, nothing runs |
 | swiping | idle | cancelled | – | after 14 mm: **changes layout**, yielded | yielded | yielded, or armed if both lift |
 | yielded | idle | cancelled | – | – | – | armed once all are up |
 | cancelled | idle | – | – | – | – | – |
@@ -20,8 +21,10 @@ the permission window, the menu with on and off.
 - Fingers resting before the key was pressed are ignored until they lift.
 - The pad appears after 140 ms, or at once when a finger lands, so quick shortcuts don't flash it.
 
+- `sliding` starts from `tracking`, only for a finger that landed on an edge set up as a slider. See `03`.
+
 ## Pointer
-The pointer is held and clicks are swallowed only in `tracking`. A mouse, scrolling and two-finger gestures keep
+The pointer is held and clicks are swallowed only in `tracking` and `sliding`. A mouse, scrolling and two-finger gestures keep
 working, except where `02` uses them. A timer ends the hold if macOS never reports the key release; sleep and user switching end it too.
 macOS reports a tap as disabled even when ZonePad turned it off itself. Answering that report by turning it off again
 loops forever and burns CPU, so `PointerGuard` only acts when the state really differs.

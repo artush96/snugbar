@@ -15,6 +15,9 @@ enum ActionFailure: Error, Equatable {
 
 /// Runs every action except `goToLayout`, which belongs to `PadController`.
 struct ActionRunner: ActionRunning {
+    /// Gives an app that just opened a moment to come to the front before the next step.
+    private static let stepPause = Duration.milliseconds(200)
+
     func run(_ action: ZoneAction) async throws(ActionFailure) {
         switch action {
         case .openApp(let bundleID, _):
@@ -33,6 +36,11 @@ struct ActionRunner: ActionRunning {
             let url = URL(filePath: "/System/Applications/Mission Control.app")
             try await openApp(url, arguments: action.arguments)
         case .runShortcut(let id, _): try await ShortcutsCatalog.run(id)
+        case .sequence(let steps):
+            for (index, step) in steps.enumerated() {
+                if index > 0 { try? await Task.sleep(for: Self.stepPause) }
+                try await run(step)
+            }
         case .goToLayout: assertionFailure("PadController handles layout changes")
         }
     }

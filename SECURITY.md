@@ -7,6 +7,7 @@ version, the ZonePad version and the steps. Only the latest version gets fixes.
 
 By design, ZonePad:
 - has no action that runs a script or a command line
+- shows every action in a layout file before importing it
 - opens only `http` and `https` links
 - has no network code
 - turns off its pointer control when you release the key, or up to three seconds later if a scroll is still gliding

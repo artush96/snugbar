@@ -11,5 +11,7 @@ ZonePad collects nothing and has no code that connects to the internet. A websit
 | Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
 
 Your layouts and settings are saved in `~/Library/Application Support/app.zonepad.mac/config.json`. Whether ZonePad is
-on and which layout you used last are saved in its preferences. To remove everything, delete that folder and run
+on and which layout you used last are saved in its preferences. Exported files contain the
+layouts you choose, including names of apps, paths of files and web addresses in them. Your home folder is written as
+`~`. To remove everything, delete that folder and run
 `defaults delete app.zonepad.mac`.

@@ -3,18 +3,19 @@
 - `active_profiles: [mobile-client]` (native desktop app). No server, so realtime-sockets, relational-db and
   public-api are inactive, and the server, contract and account rules are N/A.
 - `supported_locales: [en]`
-- Platform: macOS 14 or later, built-in trackpad. Checked on macOS 27.2.1, arm64.
+- Platform: macOS 14 or later, built-in trackpad or Magic Trackpad. Checked on macOS 27.2.1, arm64.
 
 ## Phases
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Tooling, flavours, agent docs | Done, except the clean clone check, which needs a first commit |
+| 0 | Tooling, flavours, agent docs | Done. A clean clone passed every check on 2026-12-24 |
 | 1 | Hold the key, choose a zone, run the action (`01-hold-pad.md`) | Done, checked by the owner on 2026-12-24 |
 | 2a | Layout editor, app picker, shortcut recorder, saving (`02-layouts-and-settings.md`) | Done, checked by the owner |
 | 2b | Several layouts, order, two-finger swipe, "Go to layout" | Done, checked by the owner |
 | 2c | Settings and more actions | Done, checked by the owner |
 | 2d | Automatic layout per app | Done, checked by the owner |
-| 2e | Later: edge sliders, multi-step actions, import and templates, wide zones, Magic Trackpad | Not started |
+| 2e | Edge sliders, several actions, wide zones, import and export, Magic Trackpad (`03-sliders-steps-sharing.md`) | Built, waiting for the hands-on check |
+| 2f | Later: ready-made layout templates, zones taller than one row | Not started |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
@@ -32,6 +33,9 @@
 - 2026-12-24: ZonePad will be published only on GitHub, as an open source project. No store, sales or license checks.
 - 2026-12-24: the license is GPL-3.0. Downloads start free: signed ad hoc and not notarized, so people approve ZonePad once
   in System Settings, or build it themselves. Paying for notarization can come later if people use it.
+- 2026-12-24: edge sliders are off until the user turns them on, so a tap near an edge never changes meaning by itself.
+- 2026-12-24: a failed step stops the rest, so a shortcut is never pressed in the wrong app.
+- 2026-12-24: an import lists every action before it is added, because layout files can come from strangers.
 
 ## Accepted risks
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.

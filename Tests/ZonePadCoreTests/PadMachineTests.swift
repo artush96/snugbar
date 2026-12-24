@@ -4,7 +4,7 @@ import Testing
 
 struct PadMachineTests {
     private func machine(held: Bool = true) -> PadMachine {
-        var machine = PadMachine(grid: .large)
+        var machine = PadMachine(shape: PadShape(grid: .large))
         if held { machine.press() }
         return machine
     }
@@ -134,9 +134,65 @@ struct PadMachineTests {
     @Test func changingTheGridAbandonsAChoice() {
         var pad = machine()
         _ = pad.touches([touch(1, .began)])
-        pad.setGrid(.small)
+        pad.setShape(PadShape(grid: .small))
         #expect(pad.touches([touch(1, .ended)]) == nil)
         #expect(pad.touches([touch(2, .began, x: 0.9, y: 0.1)]) == .entered(zone: 5))
+    }
+
+    private func edgeMachine() -> PadMachine {
+        var pad = machine()
+        pad.edges = [.left]
+        return pad
+    }
+
+    @Test func slidingAlongAnEdgeCountsStepsAndFiresNoZone() {
+        var pad = edgeMachine()
+        #expect(pad.touches([touch(1, .began, x: 0.02, y: 0.3)]) == .entered(zone: 8))
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.32)]) == nil)
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.38)]) == .slid(.left, steps: 1))
+        #expect(pad.isTracking)
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.40)]) == nil)
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.49)]) == .slid(.left, steps: 2))
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.36)]) == .slid(.left, steps: -2))
+        #expect(pad.touches([touch(1, .ended, x: 0.02, y: 0.36)]) == nil)
+        #expect(pad.state == .armed)
+    }
+
+    @Test func aTapOnAnEdgeStillFires() {
+        var pad = edgeMachine()
+        _ = pad.touches([touch(1, .began, x: 0.02)])
+        #expect(pad.touches([touch(1, .ended, x: 0.02)]) == .fired(zone: 0))
+    }
+
+    @Test func onlyATouchThatLandsOnAnActiveEdgeSlides() {
+        var pad = edgeMachine()
+        _ = pad.touches([touch(1, .began, x: 0.98, y: 0.9)])
+        #expect(pad.touches([touch(1, .touching, x: 0.98, y: 0.5)]) == .entered(zone: 7))
+        _ = pad.touches([])
+        _ = pad.touches([touch(2, .began, x: 0.2, y: 0.9)])
+        #expect(pad.touches([touch(2, .touching, x: 0.02, y: 0.5)]) == .entered(zone: 4))
+        _ = pad.touches([])
+        _ = pad.touches([touch(3, .began, x: 0.02, y: 0.9)])
+        _ = pad.touches([touch(3, .touching, x: 0.2, y: 0.9)])
+        #expect(pad.touches([touch(3, .touching, x: 0.02, y: 0.5)]) == .entered(zone: 4))
+    }
+
+    @Test func aSecondFingerEndsASlide() {
+        var pad = edgeMachine()
+        _ = pad.touches([touch(1, .began, x: 0.02, y: 0.3)])
+        _ = pad.touches([touch(1, .touching, x: 0.02, y: 0.5)])
+        #expect(pad.touches([touch(1, .touching, x: 0.02, y: 0.7), touch(2, .began)]) == nil)
+        #expect(pad.state == .yielded)
+    }
+
+    @Test func aWideZoneIsOneZone() {
+        var pad = PadMachine(shape: PadShape(grid: .large, widths: [2]))
+        pad.press()
+        #expect(pad.touches([touch(1, .began, x: 0.1)]) == .entered(zone: 0))
+        #expect(pad.touches([touch(1, .touching, x: 0.45)]) == nil)
+        #expect(pad.touches([touch(1, .touching, x: 0.6)]) == .entered(zone: 2))
+        #expect(pad.touches([touch(1, .touching, x: 0.4)]) == .entered(zone: 0))
+        #expect(pad.touches([]) == .fired(zone: 0))
     }
 
     @Test func anotherKeyCancelsUntilRelease() {

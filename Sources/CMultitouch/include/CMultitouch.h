@@ -1,6 +1,8 @@
 #ifndef CMULTITOUCH_H
 #define CMULTITOUCH_H
 
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/IOKitLib.h>
 #include <stdint.h>
 
 // Layout reverse engineered by the community and checked on macOS 27.2.1 (arm64).
@@ -33,7 +35,10 @@ _Static_assert(sizeof(ZPContact) == 96, "MultitouchSupport contact layout change
 typedef void *ZPDevice;
 typedef int (*ZPContactCallback)(ZPDevice device, const ZPContact *contacts, int count, double timestamp, int frame);
 
-typedef ZPDevice (*ZPCreateDefault)(void);
+typedef CFArrayRef (*ZPCreateList)(void);
+typedef io_service_t (*ZPGetService)(ZPDevice device);
+// Hundredths of a millimetre.
+typedef int (*ZPGetSize)(ZPDevice device, int *width, int *height);
 typedef void (*ZPRegisterCallback)(ZPDevice device, ZPContactCallback callback);
 typedef int (*ZPStart)(ZPDevice device, int mode);
 typedef int (*ZPStop)(ZPDevice device);

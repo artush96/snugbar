@@ -87,6 +87,8 @@ struct OverlayContent: View {
             }
             .frame(width: Theme.Size.pad.width, height: Theme.Size.pad.height)
             .clipped()
+            .overlay(alignment: .leading) { EdgeBar(edge: .left, model: model) }
+            .overlay(alignment: .trailing) { EdgeBar(edge: .right, model: model) }
             .animation(
                 reduceMotion || !model.isPadVisible ? nil : .snappy(duration: 0.22), value: model.layout.id)
         }
@@ -101,6 +103,36 @@ struct OverlayContent: View {
 
     private var slide: AnyTransition {
         .push(from: model.lastStep > 0 ? .trailing : .leading)
+    }
+}
+
+/// Marks an edge that works as a slider. Shows what it changes while a finger slides.
+private struct EdgeBar: View {
+    let edge: PadEdge
+    let model: PadModel
+
+    var body: some View {
+        let slider = model.store.settings.slider(on: edge)
+        let isActive = model.slidingEdge == edge
+        if slider != .off {
+            HStack(spacing: Theme.Space.small) {
+                if edge == .right, isActive { icon(slider) }
+                Capsule()
+                    .fill(isActive ? Theme.Palette.accent : Theme.Palette.onPadMuted)
+                    .frame(width: Theme.Size.edgeBar.width, height: Theme.Size.edgeBar.height)
+                if edge == .left, isActive { icon(slider) }
+            }
+            .padding(.horizontal, (Theme.Space.medium - Theme.Size.edgeBar.width) / 2)
+        }
+    }
+
+    private func icon(_ slider: EdgeSlider) -> some View {
+        Image(systemName: slider.symbol)
+            .font(Theme.Typeface.zoneIcon)
+            .foregroundStyle(Theme.Palette.ink)
+            .frame(width: Theme.Size.edgeBadge, height: Theme.Size.edgeBadge)
+            .background(Theme.Palette.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.zone))
+            .accessibilityLabel(slider.title)
     }
 }
 

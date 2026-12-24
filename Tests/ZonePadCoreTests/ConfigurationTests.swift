@@ -26,8 +26,12 @@ struct ConfigurationTests {
                 layout.setZone(index, Zone(name: "N", symbol: "star", action: action))
             }
         }
+        original.update(original.layouts[1].id) {
+            $0.setZone(0, Zone(action: .sequence(actions.filter(\.canBeStep)), width: 3))
+        }
         original.settings.holdKey = .function
         original.settings.swipe.axis = .vertical
+        original.settings.leftEdge = .brightness
         let copy = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(original))
         #expect(copy == original)
     }
@@ -126,6 +130,28 @@ struct ConfigurationTests {
         #expect(try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config)) == config)
     }
 
+    @Test func aSequenceWithAnythingForbiddenBecomesEmpty() throws {
+        let good = ZoneAction.media(.mute)
+        let bad = ZoneAction.openLink(try #require(URL(string: "file:///etc/passwd")))
+        func reload(_ steps: [ZoneAction]) throws -> ZoneAction? {
+            let data = try JSONEncoder().encode(Zone(action: .sequence(steps)))
+            return try JSONDecoder().decode(Zone.self, from: data).action
+        }
+        #expect(try reload([good, good]) == .sequence([good, good]))
+        #expect(try reload([]) == nil)
+        #expect(try reload([good, bad]) == nil)
+        #expect(try reload([good, .goToLayout(UUID())]) == nil)
+        #expect(try reload([.sequence([good])]) == nil)
+        #expect(try reload(Array(repeating: good, count: ZoneAction.maxSteps + 1)) == nil)
+    }
+
+    @Test func widthsFromAFileStayInRange() throws {
+        for (text, width) in [("99", 4), ("-1", 1), ("\"x\"", 1), ("2", 2)] {
+            let zone = try JSONDecoder().decode(Zone.self, from: Data(#"{"width":\#(text)}"#.utf8))
+            #expect(zone.width == width)
+        }
+    }
+
     @Test func filesFromBeforeAppLinksStillLoad() throws {
         let result = try decode(
             #"{"version":1,"layouts":[{"id":"\#(UUID().uuidString)","name":"Mine","zones":[{"name":"X"}]}]}"#)
@@ -154,9 +180,9 @@ struct ConfigurationTests {
         var layout = PadLayout(name: "A")
         layout.setZone(11, Zone(name: "Last"))
         layout.grid = .small
-        #expect(layout.visibleZones.count == 6)
+        #expect(layout.shape.visibleZones.count == 6)
         layout.grid = .large
-        #expect(layout.visibleZones.last?.name == "Last")
+        #expect(layout.shape.visibleZones.last == 11 && layout.zones[11].name == "Last")
     }
 
     @Test func swipeDirectionsShareOneList() {

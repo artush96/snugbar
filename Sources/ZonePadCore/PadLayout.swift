@@ -8,8 +8,11 @@ public struct Zone: Codable, Equatable, Sendable {
     /// SF Symbol name. Nil means "use the action's own icon".
     public var symbol: String?
     public var action: ZoneAction?
+    /// Columns this zone would like to cover. `PadShape` decides how many it gets.
+    public var width: Int
 
-    public init(name: String? = nil, symbol: String? = nil, action: ZoneAction? = nil) {
+    public init(name: String? = nil, symbol: String? = nil, action: ZoneAction? = nil, width: Int = 1) {
+        self.width = width
         self.name = name
         self.symbol = symbol
         self.action = action
@@ -21,7 +24,8 @@ public struct Zone: Codable, Equatable, Sendable {
         name = (try? values.decode(String.self, forKey: .name)).map { String($0.prefix(Self.maxNameLength)) }
         symbol = try? values.decode(String.self, forKey: .symbol)
         action = try? values.decode(ZoneAction.self, forKey: .action)
-        if case .openLink(let url) = action, !WebLink.isAllowed(url) { action = nil }
+        width = min(max((try? values.decode(Int.self, forKey: .width)) ?? 1, 1), PadGrid.maxColumns)
+        if action?.isAllowed == false { action = nil }
     }
 }
 
@@ -69,7 +73,7 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
             apps: (try? values.decode([LinkedApp].self, forKey: .apps)) ?? [])
     }
 
-    public var visibleZones: ArraySlice<Zone> { zones.prefix(grid.zoneCount) }
+    public var shape: PadShape { PadShape(grid: grid, widths: zones.prefix(grid.zoneCount).map(\.width)) }
 
     public mutating func setZone(_ index: Int, _ zone: Zone) {
         guard zones.indices.contains(index) else { return }
