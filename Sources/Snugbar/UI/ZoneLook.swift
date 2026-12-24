@@ -20,6 +20,7 @@ extension Zone {
         case .sequence(let steps): return Strings.steps(steps.count)
         case .openClipboard: return Strings.openClipboard
         case .pasteCopy(let number): return Strings.pasteCopy(number)
+        case .tool(let action): return action.title
         case .goToLayout(let id): return layouts.first { $0.id == id }?.name ?? Strings.missingLayout
         }
     }
@@ -38,6 +39,21 @@ extension Zone {
         case .sequence: "square.stack"
         case .openClipboard: "list.clipboard"
         case .pasteCopy: "doc.on.clipboard"
+        case .tool(let action): action.symbol
+        }
+    }
+}
+
+extension ToolAction {
+    var title: String {
+        switch self {
+        case .toggleAwake: Strings.keepAwake
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .toggleAwake: SettingsPane.keepAwake.symbol
         }
     }
 }

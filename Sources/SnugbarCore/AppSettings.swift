@@ -91,6 +91,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var rightEdge = EdgeSlider.off
     public var menuIcon = MenuIcon.grid
     public var clipboard = ClipboardSettings()
+    public var awake = AwakeSettings()
 
     public init() {}
 
@@ -108,6 +109,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
         menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
         clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
+        awake = (try? values.decode(AwakeSettings.self, forKey: .awake)) ?? awake
     }
 
     /// The sliders of a grid. A control pad brings its own.

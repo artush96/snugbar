@@ -7,9 +7,6 @@ struct OpeningPane: View {
     let history: HistoryController
     let place: SettingsPlace
     let setSuspended: @MainActor (Bool) -> Void
-    @State private var isShortcutUnsafe = false
-
-    private var settings: ClipboardSettings { store.settings.clipboard }
 
     var body: some View {
         SettingsForm(pane: .opening) {
@@ -20,7 +17,9 @@ struct OpeningPane: View {
                 ) {
                     Text($0 == .off ? Strings.off : "\($0.mark) \($0.mark)").accessibilityLabel($0.title)
                 }
-                shortcut
+                ShortcutRow(
+                    title: Strings.historyShortcut, shortcut: store.binding(\.clipboard.shortcut),
+                    isTaken: history.model.isShortcutTaken, setSuspended: setSuspended)
             } header: {
                 Text(Strings.openingSection)
             } footer: {
@@ -44,26 +43,6 @@ struct OpeningPane: View {
                 }
             }
             Section(Strings.clipsTitle) { clips }
-        }
-    }
-
-    @ViewBuilder private var shortcut: some View {
-        LabeledContent(Strings.historyShortcut) {
-            HStack(spacing: Theme.Space.small) {
-                ShortcutRecorder(shortcut: settings.shortcut, setSuspended: setSuspended, isSmall: true) {
-                    recorded in
-                    isShortcutUnsafe = !recorded.isSafeEverywhere
-                    if !isShortcutUnsafe { store.edit { $0.settings.clipboard.shortcut = recorded } }
-                }
-                if settings.shortcut != nil {
-                    Button(Strings.remove) { store.edit { $0.settings.clipboard.shortcut = nil } }
-                }
-            }
-        }
-        if isShortcutUnsafe {
-            Notice(text: Strings.historyShortcutUnsafe)
-        } else if history.model.isShortcutTaken {
-            Notice(text: Strings.historyShortcutTaken)
         }
     }
 

@@ -1,21 +1,31 @@
 import Foundation
 import Observation
+import SnugbarCore
 
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
-    case layouts, pad, gestures, saving, opening, storage, general
+    case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, general
 
     enum Group: CaseIterable {
-        case trackpad, clipboard, app
+        case trackpad, clipboard, tools, app
 
         var panes: [SettingsPane] {
             switch self {
             case .trackpad: [.layouts, .pad, .gestures]
             case .clipboard: [.saving, .opening, .storage]
+            case .tools: [.tools, .keepAwake]
             case .app: [.general]
             }
         }
+
+        /// Tools that are off have no page in the sidebar, unless it is the one on screen.
+        func panes(for settings: AppSettings, showing current: SettingsPane) -> [SettingsPane] {
+            panes.filter { $0 == current || $0.tool.map(settings.isOn) != false }
+        }
     }
+
+    /// The tool this page belongs to.
+    var tool: ToolID? { self == .keepAwake ? .keepAwake : nil }
 }
 
 /// The page on screen. Shared, so other windows can open the settings at the right place, and remembered.
@@ -101,6 +111,12 @@ enum SettingsSearch {
                 Strings.historyLimit, Strings.historyAge, Strings.historySpace, Strings.historyExcluded,
                 Strings.historyClearsOnQuit, Strings.historyClear,
             ]
+        case .tools: [Strings.toolsSearch]
+        case .keepAwake:
+            [
+                Strings.awakeUse, Strings.awakeLength, Strings.awakeScreen, Strings.awakeBattery,
+                Strings.awakeSign, Strings.awakeShortcut, Strings.awakeUntilTime,
+            ]
         case .general:
             [Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version]
         }
@@ -116,6 +132,8 @@ extension SettingsPane {
         case .saving: Strings.savingPane
         case .opening: Strings.openingPane
         case .storage: Strings.storagePane
+        case .tools: Strings.toolsPane
+        case .keepAwake: Strings.keepAwake
         case .general: Strings.generalPane
         }
     }
@@ -128,6 +146,8 @@ extension SettingsPane {
         case .saving: Strings.savingPaneNote
         case .opening: Strings.openingPaneNote
         case .storage: Strings.storagePaneNote
+        case .tools: Strings.toolsPaneNote
+        case .keepAwake: Strings.awakePaneNote
         case .general: Strings.generalPaneNote
         }
     }
@@ -140,6 +160,8 @@ extension SettingsPane {
         case .saving: "tray.and.arrow.down"
         case .opening: "doc.on.clipboard"
         case .storage: "internaldrive"
+        case .tools: "switch.2"
+        case .keepAwake: "cup.and.saucer"
         case .general: "gearshape"
         }
     }
@@ -150,6 +172,7 @@ extension SettingsPane.Group {
         switch self {
         case .trackpad: Strings.trackpadGroup
         case .clipboard: Strings.historyTitle
+        case .tools: Strings.toolsGroup
         case .app: Strings.appGroup
         }
     }

@@ -22,11 +22,15 @@ enum ActionFailure: Error, Equatable {
     case didNotOpen
     case eventNotCreated
     case shortcutFailed
+    case toolOff
+    /// Keep awake refused.
+    case awake(AwakeStop)
 }
 
 /// Runs every action except `goToLayout`, which belongs to `PadController`.
 struct ActionRunner: ActionRunning {
     weak var copies: (any CopyPasting)?
+    weak var tools: ToolHost?
 
     /// Gives an app that just opened a moment to come to the front before the next step.
     private static let stepPause = Duration.milliseconds(200)
@@ -56,6 +60,7 @@ struct ActionRunner: ActionRunning {
             }
         case .openClipboard: copies?.openHistory()
         case .pasteCopy(let number): try await copies?.pasteCopy(number)
+        case .tool(let action): try tools?.run(action)
         case .goToLayout: assertionFailure("PadController handles layout changes")
         }
     }

@@ -326,9 +326,13 @@ struct AppTests {
             to: folder.appending(path: "import.png"))
         let actions = SettingsView.Actions(
             setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {})
+        store.edit { $0.settings.awake.isOn = true }
+        let tools = ToolHost(settings: store)
+        tools.start()
+        defer { tools.stop() }
         for pane in SettingsPane.allCases {
             let view = SettingsView(
-                model: model, history: history, place: SettingsPlace(pane), actions: actions)
+                model: model, history: history, tools: tools, place: SettingsPlace(pane), actions: actions)
             for isDark in [false, true] {
                 try save(
                     view.frame(width: Theme.Size.settingsWindow.width, height: 900),

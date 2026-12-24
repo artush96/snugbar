@@ -658,7 +658,7 @@ struct HistoryTests {
             pasteboard: .withUniqueName(), screenshots: noScreenshots)
         var padStates: [Bool] = []
         let item = StatusItem(
-            model: pad, history: history,
+            model: pad, history: history, tools: ToolHost(settings: settings),
             actions: StatusItem.Actions(
                 setPadEnabled: { padStates.append($0) }, allowAccess: {}, retry: {}, openSettings: {}))
         func titles() -> [String] { item.makeMenu().items.filter { !$0.isSeparatorItem }.map(\.title) }

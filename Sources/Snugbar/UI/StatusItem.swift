@@ -12,34 +12,60 @@ final class StatusItem: NSObject {
     }
 
     private static let menuGap: CGFloat = 6
+    private static let signSize: CGFloat = 5
+    /// Between the sign and the icon.
+    private static let signGap: CGFloat = 1.5
 
     private let model: PadModel
     private let history: HistoryController
+    private let tools: ToolHost
     private let actions: Actions
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
-    init(model: PadModel, history: HistoryController, actions: Actions) {
+    init(model: PadModel, history: HistoryController, tools: ToolHost, actions: Actions) {
         self.model = model
         self.history = history
+        self.tools = tools
         self.actions = actions
         super.init()
         item.button?.target = self
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
-        item.button?.toolTip = Strings.appName
         follow()
     }
 
     private func follow() {
         withObservationTracking {
             let symbol = Self.symbol(for: model, isPaused: history.model.isPaused)
-            let label = history.model.isPaused ? Strings.historyPaused : nil
-            item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: Strings.appName)
+            let paused = history.model.isPaused ? Strings.historyPaused : nil
+            let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake(until: $0.end) : nil }
+            item.button?.image = Self.image(
+                symbol, hasSign: awake != nil && model.store.settings.awake.showsSign)
+            item.button?.toolTip = awake ?? Strings.appName
             item.button?.setAccessibilityLabel(
-                [Strings.appName, label].compactMap(\.self).joined(separator: ", "))
+                [Strings.appName, paused, awake].compactMap(\.self).joined(separator: ", "))
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+    }
+
+    /// - Parameter hasSign: adds a dot at the lower right.
+    static func image(_ symbol: String, hasSign: Bool) -> NSImage? {
+        let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: Strings.appName)
+        guard hasSign, let icon else { return icon }
+        let image = NSImage(size: icon.size, flipped: false) { area in
+            icon.draw(in: area)
+            let dot = NSRect(x: area.maxX - signSize, y: area.minY, width: signSize, height: signSize)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: dot.insetBy(dx: -signGap, dy: -signGap)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = Strings.appName
+        return image
     }
 
     static func symbol(for model: PadModel, isPaused: Bool) -> String {
@@ -102,10 +128,33 @@ final class StatusItem: NSObject {
             ActionItem(Strings.trackpadPad, isOn: model.isEnabled) { [model, actions] in
                 actions.setPadEnabled(!model.isEnabled)
             })
+        if let awake = tools.awake { menu.addItem(awakeItem(awake)) }
         menu.addItem(.separator())
         menu.addItem(ActionItem(Strings.settingsMenu, key: ",", actions.openSettings))
         menu.addItem(ActionItem(Strings.quit, key: "q") { NSApplication.shared.terminate(nil) })
         return menu
+    }
+
+    private func awakeItem(_ awake: KeepAwake) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: awake.isAwake ? Strings.awake(until: awake.end) : Strings.keepAwake, action: nil,
+            keyEquivalent: "")
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if awake.isAwake {
+            menu.addItem(ActionItem(Strings.awakeTurnOff) { awake.turnOff() })
+            menu.addItem(.separator())
+        } else if let stopped = awake.stopped, stopped != .time {
+            let reason = NSMenuItem(title: Strings.awakeStopped(stopped), action: nil, keyEquivalent: "")
+            reason.isEnabled = false
+            menu.addItem(reason)
+            menu.addItem(.separator())
+        }
+        for length in AwakeLength.allCases {
+            menu.addItem(ActionItem(length.title) { awake.turnOn(for: length) })
+        }
+        item.submenu = menu
+        return item
     }
 
     private var statusText: String {

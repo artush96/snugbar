@@ -1,6 +1,7 @@
 # Tools: one app instead of sixteen
 
-Status: **approved on 2026-12-24. Nothing is built yet:** the clipboard audit and the first release come first. Research: `teardown-and-competitors.md`.
+Status: **approved on 2026-12-24.** The foundation and Keep awake (without its rules) are built.
+Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
 ## The idea
@@ -133,6 +134,12 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 | No script action | Stays, also in folder rules | 12 |
 | New | Only `SafeDelete` removes user files, always to the Trash first | 7, 8, 12 |
 
+## Foundation: state, 2026-12-24
+Built: steps 1 to 4 and 6. `ToolHost` creates and releases tools. The page All tools has the switches. The pad and the
+clipboard history are in that list with their own switches, but `ToolHost` doesn't run them (step 5 stays open).
+The `Tool` protocol is smaller than the sketch above: details are added when a second tool needs them.
+The page shows no memory number per tool, because macOS counts memory only for the whole app.
+
 ## Foundation: steps
 1. `Tool`, `ToolInfo`, `ToolHost` in the app; pure rules in `SnugbarCore`. Settings: one section per tool with defaults.
 2. The Tools page: list, search, switches, what each one needs (`ux-upgrade-spec.md`).
@@ -149,5 +156,5 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
    owner keeps every licence choice.
 4. Show keys is wanted, also with recording to a file (`06-show-keys.md`).
 5. The new name is Snugbar. The app is renamed before the first release.
-6. The clipboard audit and the first release come before the tools.
+6. The clipboard audit came first. The first release waits: the owner chose to build the tools before it.
 7. GitHub only, open source, no App Store.

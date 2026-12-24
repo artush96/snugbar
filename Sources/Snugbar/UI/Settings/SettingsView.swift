@@ -11,13 +11,14 @@ struct SettingsView: View {
 
     let model: PadModel
     let history: HistoryController
+    let tools: ToolHost
     let place: SettingsPlace
     let actions: Actions
     private var store: ConfigStore { model.store }
 
     var body: some View {
         HStack(spacing: 0) {
-            SettingsSidebar(place: place)
+            SettingsSidebar(store: store, place: place)
                 .frame(width: Theme.Size.sidebar)
                 .frame(maxHeight: .infinity)
                 .modifier(Glass(shape: RoundedRectangle(cornerRadius: Theme.Radius.panel)))
@@ -48,12 +49,15 @@ struct SettingsView: View {
         case .opening:
             OpeningPane(store: store, history: history, place: place, setSuspended: actions.setSuspended)
         case .storage: StoragePane(store: store, history: history)
+        case .tools: ToolsPane(model: model, place: place, setPadEnabled: actions.setPadEnabled)
+        case .keepAwake: KeepAwakePane(store: store, tools: tools, setSuspended: actions.setSuspended)
         case .general: GeneralPane(store: store, allowAccess: actions.allowAccess)
         }
     }
 }
 
 private struct SettingsSidebar: View {
+    let store: ConfigStore
     let place: SettingsPlace
     @State private var search = ""
 
@@ -109,7 +113,7 @@ private struct SettingsSidebar: View {
                     .padding(.horizontal, Theme.Space.small)
                     .padding(.bottom, 2)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(group.panes, id: \.self) { pane in
+                ForEach(group.panes(for: store.settings, showing: place.pane), id: \.self) { pane in
                     SidebarRow(isOn: pane == place.pane) {
                         place.pane = pane
                     } content: {
@@ -152,7 +156,9 @@ private struct SettingsSidebar: View {
     }
 
     private func move(_ direction: MoveCommandDirection) {
-        let panes = SettingsPane.Group.allCases.flatMap(\.panes)
+        let panes = SettingsPane.Group.allCases.flatMap {
+            $0.panes(for: store.settings, showing: place.pane)
+        }
         guard direction == .up || direction == .down, let index = panes.firstIndex(of: place.pane) else {
             return
         }

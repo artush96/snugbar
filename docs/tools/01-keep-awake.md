@@ -12,7 +12,8 @@
 2. Screen may sleep or not.
 3. Rules: while an app is running, while an external screen is connected, while on the charger, while a file in Downloads
    is still growing.
-4. Stops below a battery level (20 % at first) and when the Mac gets hot.
+4. Stops below a battery level (20 % at first, only without the charger) and when macOS reports critical heat. The level
+   below that is normal during long builds, which are a main reason to stay awake.
 5. Later, as its own step: awake with the lid closed.
 
 Left out: moving the pointer, Wi-Fi and VPN triggers (Wi-Fi names need the location permission).
@@ -33,6 +34,17 @@ Left out: moving the pointer, Wi-Fi and VPN triggers (Wi-Fi names need the locat
 - Lid closed: `pmset disablesleep` needs the administrator password and stays set after a crash. So: always with a time
   limit, undone at the next start and at quit, a warning about heat, and stop on low battery.
 - **Off:** the assertion is released, no listeners.
+
+## State, 2026-12-24
+Steps 1, 2, 3 and 5 are built, together with the tool foundation. Rules (step 4) are next. Lid closed (step 6) waits for a
+separate yes.
+
+- The menu offers every length. The button, the shortcut and trackpad buttons use the usual length.
+- The end is a moment on the clock. It is checked again after sleep and after the clock is changed.
+- macOS also gets the end time plus 30 seconds, in case Snugbar hangs.
+- Being awake is never saved: after a restart of Snugbar the Mac sleeps as usual.
+- Tested: 100 times on and off with real requests to macOS leaves none behind and frees the tool and its shortcut.
+- Not measured yet: memory and wake-ups in the running app.
 
 ## Steps
 1. `AwakeRules` in the core: end time, battery, which rule wins. 2. Assertion and menu line. 3. Settings page.

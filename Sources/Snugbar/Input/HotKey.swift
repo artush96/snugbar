@@ -4,11 +4,20 @@ import SnugbarCore
 /// One shortcut that works in every app. macOS reports only this shortcut, so no permission is needed.
 @MainActor
 final class HotKey {
+    private static let signature: OSType = 0x534E_5547
+    private static var lastID: UInt32 = 0
+
     var onPress: (() -> Void)?
 
+    let id: EventHotKeyID
     private var current: Shortcut?
     private var registered: EventHotKeyRef?
     private var handler: EventHandlerRef?
+
+    init() {
+        Self.lastID += 1
+        id = EventHotKeyID(signature: Self.signature, id: Self.lastID)
+    }
 
     /// - Returns: false when the shortcut can't be used, for example because another app has it.
     @discardableResult
@@ -19,7 +28,6 @@ final class HotKey {
         current = shortcut
         guard let shortcut else { return true }
         guard shortcut.isSafeEverywhere, listen() else { return false }
-        let id = EventHotKeyID(signature: 0x534E_5547, id: 1)
         return RegisterEventHotKey(
             UInt32(shortcut.keyCode), shortcut.modifiers.carbon, id, GetApplicationEventTarget(), 0,
             &registered) == noErr
@@ -29,15 +37,25 @@ final class HotKey {
         guard handler == nil else { return true }
         var pressed = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        // This object lives as long as the app does.
+        // The handler points at this object, so `stop` must come before letting go of it.
         return InstallEventHandler(
             GetApplicationEventTarget(),
-            { _, _, info in
-                guard let info else { return OSStatus(eventNotHandledErr) }
-                MainActor.assumeIsolated {
-                    Unmanaged<HotKey>.fromOpaque(info).takeUnretainedValue().onPress?()
+            { _, event, info in
+                var pressed = EventHotKeyID()
+                guard let info,
+                    GetEventParameter(
+                        event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                        nil,
+                        MemoryLayout<EventHotKeyID>.size, nil, &pressed) == noErr
+                else { return OSStatus(eventNotHandledErr) }
+                let id = pressed.id
+                return MainActor.assumeIsolated {
+                    let hotKey = Unmanaged<HotKey>.fromOpaque(info).takeUnretainedValue()
+                    // Every shortcut has its own handler, and macOS asks them all until one takes it.
+                    guard hotKey.id.id == id else { return OSStatus(eventNotHandledErr) }
+                    hotKey.onPress?()
+                    return noErr
                 }
-                return noErr
             }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), &handler) == noErr
     }
 

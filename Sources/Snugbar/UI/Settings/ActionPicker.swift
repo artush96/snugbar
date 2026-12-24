@@ -3,7 +3,7 @@ import SnugbarCore
 import SwiftUI
 
 enum ActionKind: CaseIterable {
-    case app, shortcut, media, system, file, link, appleShortcut, clipboard, layout, sequence
+    case app, shortcut, media, system, file, link, appleShortcut, clipboard, tool, layout, sequence
 
     /// What one step of several actions can be.
     static let steps = allCases.filter { $0 != .layout && $0 != .sequence }
@@ -69,6 +69,12 @@ struct ActionPicker: View {
                     Image(systemName: "doc.on.clipboard")
                 }
             }
+        case .tool:
+            list(ToolAction.allCases, id: \.self) { item in
+                row(item.title, action: .tool(item)) { Image(systemName: item.symbol) }
+            }
+            Text(Strings.toolActionNote).font(Theme.Typeface.note).foregroundStyle(
+                Theme.Palette.onWindowMuted)
         case .layout: layoutOptions
         case .sequence: sequenceOptions
         }
@@ -221,6 +227,7 @@ extension ActionKind {
             case .runShortcut: .appleShortcut
             case .goToLayout: .layout
             case .openClipboard, .pasteCopy: .clipboard
+            case .tool: .tool
             case .sequence: .sequence
             }
     }
@@ -236,6 +243,7 @@ extension ActionKind {
         case .appleShortcut: Strings.kindAppleShortcut
         case .layout: Strings.kindLayout
         case .clipboard: Strings.historyTitle
+        case .tool: Strings.toolsPane
         case .sequence: Strings.kindSequence
         }
     }

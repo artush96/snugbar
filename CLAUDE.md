@@ -14,7 +14,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - `Sources/CMultitouch`: C types for the private MultitouchSupport framework.
 - `Sources/SnugbarCore`: pure rules (grid, state machine, click and scroll filters, configuration). No AppKit. Test everything here.
 - `Sources/Snugbar`: `Input` (key, touches, pointer), `Actions`, `Catalog` (installed apps, Apple Shortcuts), `Config`
-  (saving, undo, starter layouts), `Clipboard` (watching, storing, pasting), `Pad` (model and controller), `UI`.
+  (saving, undo, starter layouts), `Clipboard` (watching, storing, pasting), `Tools` (parts with their own switch), `Pad` (model and controller), `UI`.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 
 ## Hard constraints
@@ -28,6 +28,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load private frameworks with `dlopen` and handle missing symbols. Never link them.
+- A tool exists only while its switch is on (`ToolHost`). Its `stop` gives back everything; test 100 times on and off.
 - `NowPlaying` reads times only, never titles or which app plays.
 - Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.
 - Imported layouts are untrusted: check them in `LayoutFile` and show every action before adding them. No script action.

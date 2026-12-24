@@ -5,18 +5,20 @@ import SwiftUI
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let model: PadModel
     private let history: HistoryController
+    private let tools: ToolHost
     private let place: SettingsPlace
     private let actions: SettingsView.Actions
     private var window: NSWindow?
 
     init(
-        model: PadModel, history: HistoryController,
+        model: PadModel, history: HistoryController, tools: ToolHost,
         place: SettingsPlace = SettingsPlace(defaults: .standard),
         actions: SettingsView.Actions
     ) {
         self.place = place
         self.model = model
         self.history = history
+        self.tools = tools
         self.actions = actions
     }
 
@@ -38,7 +40,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let host = NSHostingController(
-            rootView: SettingsView(model: model, history: history, place: place, actions: actions))
+            rootView: SettingsView(
+                model: model, history: history, tools: tools, place: place, actions: actions))
         // Without this, scrolling areas reach up behind the title bar and catch clicks meant for the panel's tabs.
         host.safeAreaRegions = []
         let window = NSWindow(contentViewController: host)

@@ -23,15 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let model = PadModel(store: ConfigStore())
     private(set) lazy var controller = PadController(
-        model: model, runner: ActionRunner(copies: history), copies: history)
+        model: model, runner: ActionRunner(copies: history, tools: tools), copies: history)
+    private(set) lazy var tools = ToolHost(settings: model.store)
     private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
     private(set) lazy var permissionWindow = PermissionWindow { [weak self] in self?.start() }
     private(set) lazy var settingsWindow = SettingsWindow(
-        model: model, history: history,
+        model: model, history: history, tools: tools,
         actions: SettingsView.Actions(
             setSuspended: { [weak self] in
                 self?.controller.isSuspended = $0
                 self?.history.isSuspended = $0
+                self?.tools.isSuspended = $0
             },
             setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
             allowAccess: { [weak self] in self?.permissionWindow.show() }))
@@ -45,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
         history.allowAccess = { [weak self] in self?.permissionWindow.show() }
         statusItem = StatusItem(
-            model: model, history: history,
+            model: model, history: history, tools: tools,
             actions: StatusItem.Actions(
                 setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
                 allowAccess: { [weak self] in self?.permissionWindow.show() },
@@ -59,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         controller.start()
         history.start()
+        tools.start()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -85,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         controller.stop()
         history.stop()
+        tools.stop()
         model.store.flush()
     }
 }

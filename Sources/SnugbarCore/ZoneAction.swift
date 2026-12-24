@@ -12,6 +12,7 @@ public enum ZoneAction: Codable, Equatable, Sendable {
     case openClipboard
     /// 1 is the newest copy in the clipboard history.
     case pasteCopy(Int)
+    case tool(ToolAction)
     /// Runs one after the other. A failure stops the rest.
     case sequence([ZoneAction])
 

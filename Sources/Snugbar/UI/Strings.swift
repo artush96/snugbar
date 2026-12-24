@@ -515,6 +515,63 @@ enum Strings {
         case .action(.didNotOpen, let zone): "\(zone) didn't open"
         case .action(.shortcutFailed, let zone): "\(zone) didn't finish"
         case .action(.eventNotCreated, let zone): "\(zone) didn't work"
+        case .action(.toolOff, let zone): "\(zone) needs a tool that is off. See Settings, Tools"
+        case .action(.awake(let stop), _): awakeStopped(stop)
+        }
+    }
+
+    static let toolsGroup = "Tools"
+    static let toolsPane = "All tools"
+    static let toolsPaneNote = "Turn on only what you use"
+    static let toolsSearch = "Turn tools on or off"
+    static let toolsFooter = "Keep awake is loaded only while its switch is on."
+    static let toolSettings = "Settings"
+    static func settings(of tool: String) -> String { "Settings of \(tool)" }
+    static let toolPadNote = "Buttons and sliders on your trackpad"
+    static let toolHistoryNote = "Find and paste what you copied before"
+    static let toolAwakeNote = "Stops your Mac from sleeping for as long as you choose"
+    static let toolActionNote = "The tool must be on in Settings, All tools."
+
+    static let keepAwake = "Keep awake"
+    static let awakePaneNote = "For long downloads, builds and talks"
+    static let awakeUse = "Use Keep awake"
+    static let awakeUseNote = "Adds it to the menu bar menu and to the actions for trackpad buttons"
+    static let awakeNow = "Now"
+    static let awakeIdle = "Your Mac sleeps as usual"
+    static let awakeStart = "Keep awake"
+    static let start = "Start"
+    static let awakeTurnOff = "Turn off"
+    static let awakeUntilTime = "Keep awake until a time"
+    static let awakeLength = "Usual length"
+    static let awakeLengthNote = "For the button above, the shortcut and trackpad buttons"
+    static let awakeScreen = "Keep the screen on"
+    static let awakeScreenNote = "When off, the screen may go dark while the Mac keeps working"
+    static let awakeBattery = "Stop when the battery is below"
+    static let awakeBatteryNote = "Only while the charger isn't connected"
+    static let awakeSign = "Dot on the menu bar icon"
+    static let awakeSignNote = "Shows that your Mac is being kept awake"
+    static let awakeShortcut = "Shortcut to turn it on or off"
+    static let awakeFooter =
+        "Closing the lid still puts your Mac to sleep. It also stops when your Mac gets too hot, or when you quit Snugbar."
+    static let minutes15 = "15 minutes"
+    static let hour1 = "1 hour"
+    static let hours2 = "2 hours"
+    static let hours5 = "5 hours"
+    static let untilOff = "Until I turn it off"
+    static func percent(_ value: Int) -> String { "\(value) %" }
+
+    static func awake(until end: Date?) -> String {
+        guard let end else { return "Awake until you turn it off" }
+        let time = end.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(end) ? "Awake until \(time)" : "Awake until tomorrow, \(time)"
+    }
+
+    static func awakeStopped(_ stop: AwakeStop) -> String {
+        switch stop {
+        case .time: "Keep awake ended"
+        case .battery: "Keep awake is off because the battery is low"
+        case .heat: "Keep awake is off because your Mac is too hot"
+        case .failed: "macOS didn't let Snugbar keep your Mac awake"
         }
     }
 }
