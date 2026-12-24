@@ -1,0 +1,12 @@
+# Security
+
+ZonePad holds a powerful macOS permission, so security reports matter.
+
+Please don't open a public issue. Use **Report a vulnerability** in this repository's **Security** tab. Include the macOS
+version, the ZonePad version and the steps. Only the latest version gets fixes.
+
+By design, ZonePad:
+- has no action that runs a script or a command line
+- opens only `http` and `https` links
+- has no network code
+- turns off its pointer control when you release the key, or up to three seconds later if a scroll is still gliding

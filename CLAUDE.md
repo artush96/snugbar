@@ -6,6 +6,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 ## Commands
 - `scripts/check.sh`: lint, build with warnings as errors, test. Must pass before a change is done.
 - `scripts/build-app.sh dev|prod`: builds and signs `build/ZonePad Dev.app` or `build/ZonePad.app`.
+- `scripts/build-app.sh release`: the zip for a GitHub release, in `build/release`. The version comes from `VERSION`.
 - `ZONEPAD_SNAPSHOTS=<existing folder> swift test`: also writes the screens as PNG files.
 
 ## Layout

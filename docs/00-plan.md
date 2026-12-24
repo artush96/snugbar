@@ -15,9 +15,9 @@
 | 2c | Settings and more actions | Done, checked by the owner |
 | 2d | Automatic layout per app | Done, checked by the owner |
 | 2e | Later: edge sliders, multi-step actions, import and templates, wide zones, Magic Trackpad | Not started |
-| 3 | Developer ID signing, notarization, updates | Not started |
+| 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
-| 5 | Licence, README, privacy note, GitHub release | Not started |
+| 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
 
 ## Decisions
 - 2026-12-24: the name is ZonePad. No trademark or domain check has been made.
@@ -29,8 +29,9 @@
   the owner registers another domain; changing later loses permissions and settings.
 - 2026-12-24: the owner approved groups A and B of the feature list. Swiping in any direction moves through one list.
 - 2026-12-24: no script action, because an imported layout could then run harmful code. Links are http and https only.
-- 2026-12-24: ZonePad will be published only on GitHub, as an open source project. No store, sales or licence checks.
-  Still open: which licence, and whether to pay for notarized downloads or ask people to build it themselves.
+- 2026-12-24: ZonePad will be published only on GitHub, as an open source project. No store, sales or license checks.
+- 2026-12-24: the license is GPL-3.0. Downloads start free: signed ad hoc and not notarized, so people approve ZonePad once
+  in System Settings, or build it themselves. Paying for notarization can come later if people use it.
 
 ## Accepted risks
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.

@@ -6,6 +6,7 @@
     <key>CFBundleDisplayName</key><string>@NAME@</string>
     <key>CFBundleIdentifier</key><string>@BUNDLE_ID@</string>
     <key>CFBundleExecutable</key><string>ZonePad</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>@VERSION@</string>

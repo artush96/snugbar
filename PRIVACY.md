@@ -1,0 +1,15 @@
+# Privacy
+
+ZonePad collects nothing and has no code that connects to the internet. A website button opens your browser.
+
+| What | How ZonePad uses it |
+|---|---|
+| Finger positions | Read only while you hold the key. Never stored. |
+| Key presses | During a hold, ZonePad notices that another key was pressed, but never stores which one. When you record a shortcut in ZonePad's own window, it saves the keys you press. |
+| The app in front | Checked once when you press the key, to choose the layout. Never stored. |
+| Your installed apps | Listed on your Mac when you choose an app. Only the ones you pick are saved. |
+| Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
+
+Your layouts and settings are saved in `~/Library/Application Support/app.zonepad.mac/config.json`. Whether ZonePad is
+on and which layout you used last are saved in its preferences. To remove everything, delete that folder and run
+`defaults delete app.zonepad.mac`.

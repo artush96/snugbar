@@ -1,0 +1,54 @@
+# ZonePad
+
+Turn your Mac's trackpad into a grid of buttons. Hold **Right ⌘**, touch a zone, lift your finger, and its action runs.
+Let go of the key and the trackpad is a trackpad again.
+
+![The pad on screen, with twelve zones and one highlighted](docs/images/pad.png)
+
+## What it does
+- **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
+  brightness, open Mission Control, or run an Apple Shortcut.
+- **Several layouts:** swipe with two fingers while holding the key to change layout.
+- **A layout per app:** link a layout to Safari or Figma and it opens first there.
+- **Stays out of the way:** the pointer stays still while you choose, and normal shortcuts with the key still work.
+- **Private:** no account, no network access, no tracking. See [PRIVACY.md](PRIVACY.md).
+
+![The layout editor](docs/images/layouts.png)
+
+## Requirements
+- macOS 14 or later. It has been used on macOS 27.2.1 with Apple silicon; other versions and Intel are untested.
+- A MacBook's built-in trackpad
+
+## Install
+### Download
+1. Download the zip from this repository's **Releases** page, open it, and move ZonePad to Applications.
+2. Open ZonePad. macOS will block it, because the project doesn't pay for Apple's notarization.
+3. If you trust it, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
+
+After an update, macOS may ask for the permission below again. If ZonePad is already in that list but doesn't work,
+remove it there and add it again.
+
+### Build it yourself
+You need Xcode with Swift 6 or later. Download or clone this repository, then run in its folder:
+```sh
+scripts/build-app.sh prod
+open build/ZonePad.app
+```
+Signing in to Xcode with a free Apple Account and creating a certificate there (Settings > Accounts) lets macOS remember
+the permission between builds.
+
+## The permission
+ZonePad asks for Accessibility, which newer macOS versions call "Device Control and Data Access" or "System & App
+Protection Override". It needs it to hold the pointer still, stop accidental clicks and press shortcuts for you.
+
+## Good to know
+- ZonePad reads the trackpad through a private Apple framework, so a macOS update can break it. It is also why ZonePad
+  can't be in the Mac App Store.
+- Trackpad gestures with three or more fingers still belong to macOS.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## License
+[GPL-3.0](LICENSE). You may use, change and share ZonePad. If you share a changed version, share its source code under
+the same license.

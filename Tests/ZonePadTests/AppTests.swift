@@ -139,7 +139,7 @@ struct AppTests {
         let first = store.configuration.layouts[0].id
         store.edit {
             $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: first)
-            $0.link(LinkedApp(bundleID: "invalid.example.missing", name: "Removed app"), to: first)
+            $0.link(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"), to: first)
         }
         let model = PadModel(store: store)
         model.highlighted = 1
