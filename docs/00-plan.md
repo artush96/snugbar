@@ -20,6 +20,7 @@
 | 2i | Settings window with seven pages, search, dark mode and glass (`02-layouts-and-settings.md`) | Built, waiting for the hands-on check |
 | 2h | Later: ready-made layout templates, zones taller than one row | Not started |
 | 6 | Clipboard history (`05-clipboard-history.md`, research in `clipboard/`) | Steps 1 to 8 of 10 built (text, menu bar icon, images and files, screenshots, settings, everyday actions, words in images, clips on the trackpad). Step 8 is waiting for the hands-on check |
+| 7 | Tools: sixteen utilities, each with its own switch (`tools/00-tools-plan.md`) | Researched and planned. Waiting for the owner's approval |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |

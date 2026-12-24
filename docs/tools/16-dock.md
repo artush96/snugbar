@@ -1,0 +1,60 @@
+# Tool 16: Dock (like ZincWolf Dock)
+
+**Job:** the Dock shows more than icons.
+
+| | For | Against |
+|---|---|---|
+| ZincWolf Dock | 49 widgets, up to nine Docks, shares data with its other apps | No trial, one Mac per licence |
+| uBar | Taskbar, previews, several screens | $39, macOS 26 or later |
+| DockDoor | Adds previews to Apple's Dock, GPL-3.0 | Needs Screen Recording |
+
+## Why it comes last
+Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this
+Mac) and draw their own. If ours stops, the user can't reach their apps. Badges, bouncing, minimised windows, Stacks, drag and
+drop, and the Trash all have to be made again.
+
+## Three stages, each useful alone
+| Stage | What | Risk |
+|---|---|---|
+| A | **A bar of cards** beside or above Apple's Dock: the cards of tools 9 and 13 | Low |
+| B | **Better Apple Dock:** window previews, click to minimise, scroll on an icon | Medium, Screen Recording |
+| C | **Full replacement** with apps, cards, folders, several Docks | Very high |
+
+Recommended: A, then B. C only if many users ask.
+
+## What A contains
+Cards: clock, next meeting, timer, now playing (if allowed), battery, processor and memory, network, keep awake, mic, notes,
+shelf, last copies, Apple Shortcuts, a folder. Two sizes. Drag to order. Press and hold for the large view.
+A trackpad layout can be shown as a card too.
+
+## Settings
+| Setting | Start value |
+|---|---|
+| Place | Above the Dock, or a screen edge |
+| Show | Always, when the pointer is near, only on the desktop |
+| Cards | Clock, timer, processor, keep awake |
+| Size | Medium |
+| Screens | Main |
+| Previews (B) | Off |
+
+## How it works
+- A panel that follows the size and place of Apple's Dock. A card gets new values only while it is visible.
+- B reads which Dock icon is under the pointer with the accessibility interface; previews with ScreenCaptureKit, only while
+  shown, never stored.
+- C: before hiding Apple's Dock, a small guard process starts. If ZonePad ends for any reason, the guard restores the
+  Dock's old settings. Without this guard C may not ship.
+- **Off:** panel gone, Dock settings exactly as before.
+
+## Steps
+A: panel, three cards, page, more cards. B: previews, clicks. C: own plan, own approval.
+
+## Tests
+Dock at all three sides, hidden, resized; screens added and removed; full screen; 10 minutes with the bar visible under 0.5 %.
+
+## Hands-on check
+- [ ] The bar never covers Apple's Dock or window buttons
+- [ ] Works with a hidden Dock
+- [ ] After Force Quit everything is as before
+
+## Decision
+Stage A only, A and B, or straight to a full replacement?

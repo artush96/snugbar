@@ -1,0 +1,150 @@
+# Tools: one app instead of sixteen
+
+Status: **waiting for the owner's approval. Nothing is built.** Research: `teardown-and-competitors.md`.
+Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
+
+## The idea
+ZonePad stays one menu bar app. Each app from the owner's list becomes a **tool** with its own switch, settings page and
+plan. A tool that is off does no work: no timer, no event tap, no file watcher, no process, no permission question.
+
+## Order
+Small and safe first. Tools that share parts come after the part they need. Risky ones come last.
+
+| # | Tool | Replaces | Size | Risk | Needs |
+|---|---|---|---|---|---|
+| 0 | Tools foundation (this file) | | M | Low | |
+| 1 | [Keep awake](01-keep-awake.md) | Amphetamine | S | Low | |
+| 2 | [Mic mute](02-mic-mute.md) | MuteKey | S | Low | |
+| 3 | [Mic and camera watch](03-mic-camera-watch.md) | Micro Snitch | S | Low | |
+| 4 | [Mirror](04-mirror.md) | Hand Mirror | S | Low | |
+| 5 | [Mouse](05-mouse.md) | Scroll Reverser and others | M | Medium | |
+| 6 | [Show keys](06-show-keys.md) | KeyCastr | S | Medium, privacy | |
+| 7 | [Uninstaller](07-uninstaller.md) | AppCleaner | M | High, deletes files | |
+| 8 | [Cleaner](08-cleaner.md) | CleanMyMac, `mac-cleaner` | L | High, deletes files | 7 |
+| 9 | [Stats](09-stats.md) | iStat Menus | M | Low | |
+| 10 | [Background items](10-background-items.md) | LaunchControl | M | Medium | |
+| 11 | [Archives](11-archives.md) | The Unarchiver | M | Medium, untrusted files | |
+| 12 | [Folder rules](12-folder-rules.md) | Hazel | L | High, moves files by itself | |
+| 13 | [Notch](13-notch.md) | NotchNook, Island | L | Medium | 1 to 4, 9 |
+| 14 | [Menu bar icons](14-menu-bar-icons.md) | Ice, Bartender | L | **Very high**, breaks with macOS updates | A trial first |
+| 15 | [Torrents](15-torrents.md) | Transmission | L | High, network and a bundled program | |
+| 16 | [Dock](16-dock.md) | ZincWolf Dock, uBar | XL | **Very high**, replaces a system part | 9, 13 |
+
+One tool is finished and checked by the owner before the next one starts.
+
+## What makes combining worth it
+- **One permission instead of many.** Mouse, Show keys, Menu bar icons, Dock and the pad all use the same access.
+- **Shared parts, built once:** leftover finder (7, 8, 10), safe deleting (7, 8, 12), cards (9, 13, 16), microphone and
+  camera state (2, 3, 13), shortcuts (`HotKey`), app list (`AppCatalog`).
+- **Trackpad buttons can drive every tool.** Mute, keep awake or open the mirror from a zone. No app in the research
+  offers this. It is the reason to choose ZonePad and not another collection.
+
+## What speaks against it
+- **A strong free rival exists.** Vorssaint is GPL-3.0, has about 66 tools and about 40,000 GitHub stars. Eight of our
+  sixteen are missing there: mic and camera watch, show keys, background items, archives, folder rules,
+  menu bar icons, torrents, a full Dock replacement. So is the trackpad pad.
+- **One crash stops everything.** A stuck event tap in one tool would hurt all of them.
+- **Trust.** One app that can press keys, read keys, delete files and use the network looks alarming, even if every part
+  is honest. Torrents and Show keys make this worse.
+- **Upkeep.** Tools 14 and 16 can need repairs after any macOS update.
+- **The name** ZonePad describes only the trackpad part.
+
+## How "off means off" works
+```mermaid
+flowchart LR
+  S[Switch in Tools] --> H[ToolHost]
+  H -->|on: creates| T[Tool object]
+  H -->|off: stop, then releases| X[Nothing left]
+  T --> L[Listeners: only while needed]
+  T -->|long or risky work| J[Short job process, ends when done]
+```
+```swift
+@MainActor protocol Tool: AnyObject {
+    static var info: ToolInfo { get }          // id, name, symbol, permissions, default settings
+    func start() throws                        // may be called again after stop
+    func stop() async                          // releases every timer, tap, watcher, window and process
+    var actions: [ToolAction] { get }          // offered to trackpad buttons and shortcuts
+}
+```
+1. `ToolHost` creates a tool only when its switch is on. Off means `stop()` and then the object is released.
+2. No tool code runs at launch for tools that are off. Their settings are only bytes in the settings file.
+3. Listen to events. Poll only while a value is visible on screen.
+4. Heavy work (cleaner scan, unpacking, torrents) runs in its own process, so its memory returns to macOS in full, and a
+   crash there does not stop ZonePad.
+5. A tool that fails to start shows the reason on its page. The others go on.
+
+### Budgets
+Measured on the owner's M2 Mac, macOS 27.2.1, 2026-12-24: ZonePad Dev uses 15 to 18 MB of resident memory. An empty AppKit
+program uses 5.4 MB. Reading processor and memory load costs 0.008 ms. The rest are targets, to be measured per tool.
+
+| State | Memory | Processor |
+|---|---|---|
+| Tool off | No measurable difference | 0 wake-ups |
+| All small tools on, nothing happening | At most 15 MB more | Under 0.1 % |
+| Stats in the menu bar, every 2 s | At most 10 MB more | Under 0.5 % |
+| Cleaner scan | Its own process, at most 200 MB, gone after | One scan at a time, low priority |
+
+**Test for every tool:** turn it on and off 100 times. Memory, threads, event taps, windows and child processes must
+return to the starting values. This test blocks "done".
+
+## Permissions
+| Access | Tools | When it is asked |
+|---|---|---|
+| Control this Mac (Accessibility; from 27.3 System & App Protection Override) | 5, 6, 14, 16, and the pad | Already granted for the pad |
+| Camera | 4 | First time the mirror opens |
+| Microphone | None. Muting and watching don't record | |
+| Full Disk Access | 7, 8 for protected folders | A button on the page. Both work without it, and say what they can't see |
+| Screen Recording | 16, only for window previews | A button |
+| Calendar | 13, only for the next meeting | A button |
+| Administrator password | 1 (lid closed), 7, 8, 10 for system files | Each time, by macOS itself |
+
+- Apple says about the override that such an app can see every window and capture every keystroke. Our page must say plainly
+  what we do with it.
+- **No permanent administrator helper.** Apple's engineers say a helper and its app need the same Apple-issued signature,
+  which our ad hoc downloads don't have. Asking for the password per action is also safer.
+
+## Signing: needed before most tools
+Downloads are now signed ad hoc. macOS ties a permission to the signature, and an ad hoc signature changes with every
+version. Users would have to grant access again after **every update**. This is annoying with one permission and
+unacceptable with six. Apple Developer Program membership ($99 a year) fixes it and also removes the warning at first
+launch. The dev build is not affected: it uses the owner's own certificate.
+
+## Licences: what may be reused
+ZonePad is GPL-3.0.
+
+| May be used, with its notice | May not be used |
+|---|---|
+| Vorssaint, Ice, Thaw, boring.notch, DockDoor (GPL-3.0) | Pearcleaner (Commons Clause) |
+| LinearMouse, Stats, KeepingYouAwake (MIT) | Mac Mouse Fix 3 (its own licence) |
+| KeyCastr, mediaremote-adapter (BSD) | unRAR code (not compatible with the GPL) |
+| Scroll Reverser (Apache 2.0) | Any closed app: only ideas, never code, icons or text |
+| Transmission (GPL-2.0 or GPL-3.0) | |
+
+**Warning about selling:** once code from another GPL project is inside, the owner can no longer offer ZonePad under a
+different licence. Selling it stays allowed, but the source must stay open. Thaw also has an exception file to read first.
+
+## Rules in CLAUDE.md that would change
+| Rule today | Change | For |
+|---|---|---|
+| The event tap is on only during a hold and similar | The Mouse tool gets its own tap, on only while a mouse is connected | 5 |
+| Never store key codes | Stays. Show keys holds them in memory while they are on screen | 6 |
+| No third-party dependencies | One exception: the Transmission engine as a separate program | 15 |
+| No script action | Stays, also in folder rules | 12 |
+| New | Only `SafeDelete` removes user files, always to the Trash first | 7, 8, 12 |
+
+## Foundation: steps
+1. `Tool`, `ToolInfo`, `ToolHost` in the app; pure rules in `ZonePadCore`. Settings: one section per tool with defaults.
+2. The Tools page: list, search, switches, what each one needs (`ux-upgrade-spec.md`).
+3. "Run a tool action" as a new zone action, and shortcuts per tool.
+4. The 100 times on and off test, as a reusable helper.
+5. Move the pad and the clipboard behind the same switches, without changing how they work.
+6. Hands-on check with one very small tool: Keep awake.
+
+## Decisions for the owner
+1. Is the order right, and are 14, 15 and 16 wanted at all? Recommended: 1 to 13 yes, a short trial for 14, then decide
+   about 15 and 16.
+2. Pay for Apple Developer Program before tool 5? Recommended: yes.
+3. Reuse GPL code from other projects? Recommended: only if the app stays open source.
+4. Keep the name ZonePad? Must be settled before the first release, because the bundle ID can't change later without losing
+   permissions and settings.
+5. Clipboard steps 9 and 10 (audit, release) first? Recommended: yes, release what works, then add tools.

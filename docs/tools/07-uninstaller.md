@@ -1,0 +1,71 @@
+# Tool 7: Uninstaller (like AppCleaner)
+
+**Job:** when an app goes, its files go too, however I delete it.
+
+| | AppCleaner | Pearcleaner | Hazel App Sweep |
+|---|---|---|---|
+| For | Drag, one click | Orphans, Homebrew, helper that watches the Trash | "Put Back" also returns the files |
+| Against | Little control | Development stopped, only the Trash is watched, some files missed | Part of a $42 app |
+
+## What we build
+1. **Notice every way of deleting**, then offer the related files:
+
+| Deleted by | How it is seen |
+|---|---|
+| Moved to the Trash in Finder | App folder change; the app is now in the Trash |
+| `rm -rf` in Terminal | App folder change; the app is gone everywhere |
+| Apps view (App Store apps) | App folder change |
+| `brew uninstall` | App folder change; Homebrew's own leftovers are added |
+| The maker's uninstaller | App folder change |
+
+2. Remove from our side: drag an app in, choose from a list with size and last use, or right-click.
+3. A list of files with the reason for each match, and three levels: surely, probably, shared with another app. Only "surely" is
+   chosen.
+4. Quits the app first, removes its login item and background items.
+5. Orphans: files of apps that went long ago.
+6. Put back everything.
+
+## The important trick
+After `rm` there is no app left to ask for its name. So a small index of installed apps (path, bundle ID, name, team, group
+folders) is kept in advance and updated on each change. Without it, only the Trash case can work. This index is app names in a
+file: only on this Mac, removed with the tool.
+
+## Not fooled by
+- **Updates**, which delete and add the app in seconds: wait 60 seconds, then look for the same bundle ID in both app folders and
+  through Launch Services.
+- Moving an app to another folder or disk; an external disk that was ejected; a second copy; renaming.
+- Apps of the same maker that share a folder (Adobe, Google, JetBrains): shown as shared, not chosen.
+
+## Where it looks
+Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Logs,
+Cookies, Application Scripts, LaunchAgents, LaunchDaemons, PrivilegedHelperTools, plug-in folders, package receipts,
+Homebrew. Rules start from `mac-cleaner`: vendor check, protected folders, check through links.
+
+## Settings
+| Setting | Start value |
+|---|---|
+| Notice deleted apps | On |
+| Then | Ask me. Never by itself |
+| Watched folders | Applications, Applications in the home folder |
+| Never touch | List of apps and folders |
+| Also search system folders (password) | Ask each time |
+
+## How it works
+FSEvents on the app folders: no polling, macOS wakes us. `LeftoverFinder` and `SafeDelete` are shared with tools 8 and 12.
+`SafeDelete` moves to the Trash, refuses protected folders, checks again just before moving, and writes an undo entry.
+Protected containers need Full Disk Access; without it the list says what couldn't be read. Files owned by the system: macOS
+asks for the password. **Off:** watcher stopped, index deleted.
+
+## Steps
+1. `LeftoverRules` in the core with many invented names. 2. `SafeDelete` with undo. 3. List and window, removing from our side.
+4. Index and watcher. 5. Each way of deleting. 6. Orphans.
+
+## Tests
+Only on invented apps in a temporary folder, never on real ones. Two apps where one name contains the other; shared vendor;
+update inside 60 s; link to a protected folder; file changed after the scan; undo after a partial failure.
+
+## Hands-on check
+- [ ] A throwaway app removed by Finder, Terminal, Apps view and Homebrew: each time one offer
+- [ ] Updating an app gives no offer
+- [ ] Put back returns app and settings
+- [ ] No file of another app is ever in "surely"
