@@ -76,7 +76,9 @@ final class HistoryController {
         model.reset()
         panel.show(below: icon)
         Task {
-            await saving?.value
+            await model.load()
+            guard let saving else { return }
+            await saving.value
             await model.load()
         }
     }
@@ -113,12 +115,21 @@ final class HistoryController {
         model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
         guard clipboard.isOn else { return }
-        enqueue { [store] in try await store.trim(to: clipboard.limit) }
+        enqueue { [store] in try await store.trim(to: ClipLimits(count: clipboard.limit)) }
     }
 
     private func save(_ clip: NewClip) {
-        let limit = settings.settings.clipboard.limit
-        enqueue { [store] in try await store.add(clip, limit: limit) }
+        let limits = ClipLimits(count: settings.settings.clipboard.limit)
+        enqueue { [store] in try await store.add(clip, limits: limits) }
+        Task {
+            await saving?.value
+            await reload()
+        }
+    }
+
+    /// Shows what is new, if anyone is looking.
+    private func reload() async {
+        if panel.isVisible { await model.load() }
     }
 
     private func enqueue(_ work: @escaping @Sendable () async throws -> Void) {
@@ -150,13 +161,14 @@ final class HistoryController {
     }
 
     private func use(_ clip: Clip, pastes: Bool) async {
-        guard let parts = try? await store.parts(of: clip.id), !parts.isEmpty else {
+        let contents = try? await store.contents(of: clip.id)
+        guard let contents, contents != .gone else {
             NSSound.beep()
+            model.missing = clip.id
             await model.load()
             return
         }
-        pasteboard.clearContents()
-        for (type, data) in parts { pasteboard.setData(data, forType: .init(type)) }
+        pasteboard.write(contents)
         watcher.skipCurrent()
         panel.close()
         enqueue { [store] in try await store.moveToTop(clip.id) }

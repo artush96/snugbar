@@ -58,6 +58,14 @@ public enum ClipRules {
         secretTypes.isDisjoint(with: types) && !(app.map(secretApps.contains) ?? false)
     }
 
+    /// True for nothing, or for one web address and nothing else.
+    public static func isEmptyOrAddress(_ text: String) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return true }
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text) else { return false }
+        return ["http", "https", "data", "blob"].contains(url.scheme?.lowercased())
+    }
+
     /// One line for the list.
     public static func title(of text: String) -> String {
         text.prefix(titleLength * 4).split(whereSeparator: \.isWhitespace).joined(separator: " ")

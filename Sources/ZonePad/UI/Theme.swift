@@ -43,6 +43,7 @@ enum Theme {
         static let pad: CGFloat = 28
         static let history: CGFloat = 32
         static let historyRow: CGFloat = 24
+        static let historyPicture: CGFloat = 6
     }
 
     enum Size {
@@ -76,6 +77,7 @@ enum Theme {
         static let hitTarget: CGFloat = 44
         static let historyBar: CGFloat = 64
         static let historyRow: CGFloat = 48
+        static let historyPicture = CGSize(width: 44, height: 32)
         /// Ten rows.
         static let historyList: CGFloat = 496
         /// With room for the shadow on every side.

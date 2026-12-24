@@ -30,6 +30,8 @@ final class HistoryModel {
     /// False when the last copy could not be written to disk.
     var isSaving = true
     var canPaste = true
+    /// The copy that could not be used because its files are gone.
+    var missing: Clip.ID?
 
     @ObservationIgnored var onCommand: ((Command) -> Void)?
     @ObservationIgnored private let store: ClipStore
@@ -44,6 +46,7 @@ final class HistoryModel {
         query = ""
         wanted = Self.page
         selection = nil
+        missing = nil
         openCount += 1
     }
 
@@ -76,6 +79,7 @@ final class HistoryModel {
 
     func use(_ clip: Clip? = nil, pastes: Bool = true) {
         guard let clip = clip ?? clips.first(where: { $0.id == selection }) else { return }
+        selection = clip.id
         onCommand?(.use(clip, pastes: pastes))
     }
 

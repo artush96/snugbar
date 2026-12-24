@@ -1,3 +1,5 @@
+import Foundation
+import UniformTypeIdentifiers
 import ZonePadCore
 
 /// Every word the user sees. Supported locales: en.
@@ -225,12 +227,12 @@ enum Strings {
     static let historyTitle = "Clipboard history"
     static let historyIntroTitle = "Keep what you copy?"
     static let historyIntro =
-        "ZonePad can save the text you copy, so you can find and paste it later. It stays on this Mac, in a file that is not encrypted. Copies marked as secret, such as from password apps, are never saved."
+        "ZonePad can remember what you copy, so you can find and paste it later. Files are remembered as links to where they are. The history stays on this Mac and is not encrypted. Copies marked as secret, such as from password apps, are never saved."
     static let historyTurnOn = "Turn on"
     static let historyEmptyTitle = "Nothing copied yet"
     static func historyEmpty(_ key: HistoryKey) -> String {
         let end = key == .off ? "" : " Open this window any time by pressing \(key.mark) twice."
-        return "Copy some text and it appears here.\(end)"
+        return "Copy something and it appears here.\(end)"
     }
     static let historyNothingFound = "Nothing found"
     static let historyNothingFoundNote = "Try fewer or shorter words."
@@ -238,6 +240,19 @@ enum Strings {
     static let historyDenied =
         "Open System Settings, Privacy & Security, and always allow ZonePad to paste from other apps."
     static let historyNotSaved = "The history could not be saved"
+    static let historyGone = "This file was moved or deleted"
+    static func imageTitle(width: Int, height: Int) -> String { "Image \(width) × \(height)" }
+    static func filesTitle(_ first: String, others: Int) -> String {
+        others == 0 ? first : "\(first) and \(others) more"
+    }
+    /// Found by the search, so "video" lists the videos.
+    static func kindWords(forFileNamed name: String) -> String {
+        let type = UTType(filenameExtension: (name as NSString).pathExtension)
+        if type?.conforms(to: .audiovisualContent) == true {
+            return type?.conforms(to: .audio) == true ? "file audio" : "file video"
+        }
+        return type?.conforms(to: .image) == true ? "file image" : "file"
+    }
     static let historyOff = "New copies are not saved"
     static let historyKeys = "Return pastes   ⌘Return copies"
     static let historyKeysCopyOnly = "Pasting needs your permission"
@@ -250,8 +265,9 @@ enum Strings {
     static let historyKeyTitle = "Open it by pressing twice"
     static let historyKeyNote =
         "If Siri opens too, change its shortcut in System Settings, or choose another key here."
-    static let historySave = "Save text I copy"
-    static let historySaveNote = "Stays on this Mac. Copies marked as secret are never saved"
+    static let historySave = "Save what I copy"
+    static let historySaveNote =
+        "Files are saved as links. Everything stays on this Mac. Copies marked as secret are never saved"
     static let historyLimit = "How many to keep"
     static let historyUnlimited = "Unlimited"
     static let historyClear = "Clear history"

@@ -6,6 +6,12 @@ import ZonePadCore
 final class ClipboardWatcher {
     private static let interval = 0.25
     private static let savedTypes: [NSPasteboard.PasteboardType] = [.rtf, .html]
+    /// The best first. TIFF is what macOS offers when nothing else was copied.
+    private static let pictureTypes = ["public.png", "public.jpeg", "public.heic", "public.tiff"].map {
+        NSPasteboard.PasteboardType($0)
+    }
+    /// Before it is made smaller.
+    private static let largestPicture = 500_000_000
 
     var onCopy: ((NewClip) -> Void)?
     /// Called when macOS starts or stops letting ZonePad read the clipboard.
@@ -62,11 +68,31 @@ final class ClipboardWatcher {
     private func read() -> NewClip? {
         let types = pasteboard.types ?? []
         let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        // Copied files also carry their name as text. They come with step 3 of docs/05.
-        guard ClipRules.maySave(types: types.map(\.rawValue), fromApp: app), !types.contains(.fileURL),
-            let text = pasteboard.string(forType: .string), text.contains(where: { !$0.isWhitespace }),
-            text.utf8.count <= ClipRules.largestPart
-        else { return nil }
+        guard ClipRules.maySave(types: types.map(\.rawValue), fromApp: app) else { return nil }
+        // Copied files also carry their names as text and an icon as a picture, so they come first.
+        if types.contains(.fileURL) { return files() }
+        let text = pasteboard.string(forType: .string) ?? ""
+        let pictureType = Self.pictureTypes.first(where: types.contains)
+        // A spreadsheet adds a picture of its cells to the text. A browser adds a picture's address to the picture.
+        if let pictureType, ClipRules.isEmptyOrAddress(text) {
+            guard let picture = pasteboard.data(forType: pictureType), picture.count <= Self.largestPicture
+            else { return nil }
+            return .image(picture)
+        }
+        return self.text(text, types: types)
+    }
+
+    private func files() -> NewClip? {
+        let found = pasteboard.readObjects(
+            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+        let urls = (found as? [NSURL] ?? []).compactMap { $0.filePathURL }
+        return urls.isEmpty || urls.count > ClipStore.mostFiles ? nil : .files(urls)
+    }
+
+    private func text(_ text: String, types: [NSPasteboard.PasteboardType]) -> NewClip? {
+        guard text.contains(where: { !$0.isWhitespace }), text.utf8.count <= ClipRules.largestPart else {
+            return nil
+        }
         var parts = [NSPasteboard.PasteboardType.string.rawValue: Data(text.utf8)]
         for type in Self.savedTypes where types.contains(type) {
             guard let data = pasteboard.data(forType: type), data.count <= ClipRules.largestPart else {
@@ -74,7 +100,7 @@ final class ClipboardWatcher {
             }
             parts[type.rawValue] = data
         }
-        return NewClip(text: text, parts: parts)
+        return .text(text, parts: parts)
     }
 
     /// Reading while macOS is set to ask would show its question at every copy.

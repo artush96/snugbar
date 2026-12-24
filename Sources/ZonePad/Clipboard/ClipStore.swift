@@ -2,63 +2,137 @@ import CryptoKit
 import Foundation
 import ZonePadCore
 
-/// A copy as it was on the clipboard.
-struct NewClip: Sendable, Equatable {
-    let text: String
-    /// Pasteboard types and their data, the plain text included.
-    let parts: [String: Data]
-}
-
-/// A row in the list.
-struct Clip: Identifiable, Sendable, Equatable {
-    let id: Int
-    let title: String
-}
-
 /// The saved copies: the only place that reads or writes the history file.
 actor ClipStore {
     enum Failure: Error { case unavailable }
 
-    private static let version = 1
+    private static let version = 2
+    /// Links in one copy.
+    static let mostFiles = 1000
 
     static var defaultFile: URL {
         ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Clipboard/history.sqlite")
     }
 
     private let file: URL
+    private let files: ClipFiles
     private var opened: Database?
 
     init(file: URL = ClipStore.defaultFile) {
         self.file = file
+        files = ClipFiles(root: file.deletingLastPathComponent().appending(path: "files"))
     }
 
-    /// Saves a copy as the newest one. The same text again moves up instead of appearing twice.
-    func add(_ clip: NewClip, limit: Int) throws {
-        let hash = SHA256.hash(data: Data(clip.text.utf8)).map { String(format: "%02x", $0) }.joined()
-        try use { (database) throws(Database.Failure) in
-            try database.transaction { () throws(Database.Failure) in
-                let row = try database.query(
-                    """
-                    INSERT INTO item (title, search, hash, position, copied_at)
-                    VALUES (?, ?, ?, (SELECT IFNULL(MAX(position), 0) + 1 FROM item), ?)
-                    ON CONFLICT (hash) DO UPDATE SET position = excluded.position, copied_at = excluded.copied_at
-                    RETURNING id
-                    """,
-                    [
-                        .text(ClipRules.title(of: clip.text)), .text(ClipRules.searchText(of: clip.text)),
-                        .text(hash), .real(Date.now.timeIntervalSince1970),
-                    ]
-                ) { $0.int(0) }
-                guard let id = row.first else { return }
+    /// What `add` needs to know about a copy, worked out before anything is written.
+    private struct Entry {
+        let kind: Clip.Kind
+        let title: String
+        let search: String
+        let identity: Data
+        var size = 0
+        var folder = ""
+    }
+
+    /// Saves a copy as the newest one. The same thing again moves up instead of appearing twice.
+    /// Files are saved as links: only their place, never their content.
+    func add(_ clip: NewClip, limits: ClipLimits) throws {
+        switch clip {
+        case .text(let text, let parts):
+            let entry = Entry(
+                kind: .text, title: ClipRules.title(of: text), search: ClipRules.searchText(of: text),
+                identity: Data(text.utf8))
+            try insert(entry, limits: limits) { (database, id) throws(Database.Failure) in
+                // The newest formats win when the same text is copied again.
                 try database.run("DELETE FROM part WHERE item_id = ?", [.int(id)])
-                for (type, data) in clip.parts {
+                for (type, data) in parts {
                     try database.run(
                         "INSERT INTO part (item_id, type, data) VALUES (?, ?, ?)",
                         [.int(id), .text(type), .data(data)])
                 }
-                try Self.trim(database, to: limit)
+            }
+        case .image(let picture):
+            guard let pixels = ClipFiles.size(of: picture) else { return }
+            let title = Strings.imageTitle(width: pixels.width, height: pixels.height)
+            var entry = Entry(
+                kind: .image, title: title, search: ClipRules.searchText(of: title), identity: picture)
+            if try moveUp(entry) { return }
+            let compact = ClipFiles.compact(picture)
+            guard compact.count <= limits.space else { return }
+            entry.size = compact.count
+            entry.folder = UUID().uuidString
+            try files.write(compact, to: entry.folder)
+            do {
+                try insert(entry, limits: limits)
+            } catch {
+                files.remove([entry.folder])
+                throw error
+            }
+        case .files(let urls): try add(urls, limits: limits)
+        }
+    }
+
+    private func add(_ urls: [URL], limits: ClipLimits) throws {
+        guard let first = urls.first else { return }
+        let paths = urls.map { $0.path(percentEncoded: false) }
+        let words = urls.map(\.lastPathComponent) + [Strings.kindWords(forFileNamed: first.lastPathComponent)]
+        let entry = Entry(
+            kind: .files, title: Strings.filesTitle(first.lastPathComponent, others: urls.count - 1),
+            search: ClipRules.searchText(of: words.joined(separator: " ")),
+            identity: Data(paths.joined(separator: "\n").utf8))
+        try insert(entry, limits: limits) { (database, id) throws(Database.Failure) in
+            try database.run("DELETE FROM link WHERE item_id = ?", [.int(id)])
+            for (position, path) in paths.enumerated() {
+                try database.run(
+                    "INSERT INTO link (item_id, position, path) VALUES (?, ?, ?)",
+                    [.int(id), .int(position), .text(path)])
             }
         }
+    }
+
+    private static func hash(_ entry: Entry) -> String {
+        // Text keeps the form it had before there were other kinds.
+        let kind = entry.kind == .text ? Data() : Data("\(entry.kind.rawValue)\n".utf8)
+        return SHA256.hash(data: kind + entry.identity).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// - Returns: false when this was never copied before.
+    private func moveUp(_ entry: Entry) throws -> Bool {
+        try use { (database) throws(Database.Failure) in
+            let moved = try database.query(
+                """
+                UPDATE item SET position = (SELECT MAX(position) + 1 FROM item), copied_at = ?
+                WHERE hash = ? RETURNING id
+                """, [.real(Date.now.timeIntervalSince1970), .text(Self.hash(entry))]
+            ) { $0.int(0) }
+            return !moved.isEmpty
+        }
+    }
+
+    private func insert(
+        _ entry: Entry, limits: ClipLimits,
+        _ addDetails: (Database, Int) throws(Database.Failure) -> Void = { _, _ in }
+    ) throws {
+        let removed = try use { (database) throws(Database.Failure) in
+            try database.transaction { () throws(Database.Failure) in
+                let row = try database.query(
+                    """
+                    INSERT INTO item (title, search, hash, position, copied_at, kind, size, folder)
+                    VALUES (?, ?, ?, (SELECT IFNULL(MAX(position), 0) + 1 FROM item), ?, ?, ?, ?)
+                    ON CONFLICT (hash) DO UPDATE SET position = excluded.position, copied_at = excluded.copied_at
+                    RETURNING id
+                    """,
+                    [
+                        .text(entry.title), .text(entry.search), .text(Self.hash(entry)),
+                        .real(Date.now.timeIntervalSince1970), .text(entry.kind.rawValue), .int(entry.size),
+                        .text(entry.folder),
+                    ]
+                ) { $0.int(0) }
+                guard let id = row.first else { return [String]() }
+                try addDetails(database, id)
+                return try Self.trim(database, to: limits)
+            }
+        }
+        files.remove(removed)
     }
 
     /// The newest copies that contain every word of `query`.
@@ -68,20 +142,54 @@ actor ClipStore {
             words.isEmpty ? "" : "WHERE " + words.map { _ in "instr(search, ?)" }.joined(separator: " AND ")
         return try use { (database) throws(Database.Failure) in
             try database.query(
-                "SELECT id, title FROM item \(filter) ORDER BY position DESC LIMIT ?",
+                """
+                SELECT id, title, kind, size, folder,
+                    IFNULL((SELECT path FROM link WHERE item_id = item.id AND position = 0), '')
+                FROM item \(filter) ORDER BY item.position DESC LIMIT ?
+                """,
                 words.map { .text($0) } + [.int(count)]
-            ) { Clip(id: $0.int(0), title: $0.text(1)) }
+            ) { [files] in Self.clip($0, files: files) }
         }
     }
 
-    /// Everything that was copied, by pasteboard type.
-    func parts(of id: Int) throws -> [String: Data] {
-        let parts = try use { (database) throws(Database.Failure) in
-            try database.query("SELECT type, data FROM part WHERE item_id = ?", [.int(id)]) {
-                ($0.text(0), $0.data(1))
+    private static func clip(_ row: Database.Row, files: ClipFiles) -> Clip {
+        let kind = Clip.Kind(rawValue: row.text(2)) ?? .text
+        let source: URL? =
+            switch kind {
+            case .text: nil
+            case .image: ClipFiles.picture(in: files.folder(row.text(4)))
+            case .files: URL(filePath: row.text(5))
             }
+        return Clip(id: row.int(0), kind: kind, title: row.text(1), size: row.int(3), source: source)
+    }
+
+    /// Everything that was copied, ready for the clipboard. Nil when the copy is no longer saved.
+    func contents(of id: Int) throws -> SavedClip? {
+        let item = try use { (database) throws(Database.Failure) in
+            try database.query("SELECT kind, folder FROM item WHERE id = ?", [.int(id)]) {
+                (kind: Clip.Kind(rawValue: $0.text(0)), folder: $0.text(1))
+            }
+        }.first
+        guard let item, let kind = item.kind else { return nil }
+        switch kind {
+        case .text:
+            let parts = try use { (database) throws(Database.Failure) in
+                try database.query("SELECT type, data FROM part WHERE item_id = ?", [.int(id)]) {
+                    ($0.text(0), $0.data(1))
+                }
+            }
+            return .text(Dictionary(parts) { first, _ in first })
+        case .image:
+            let picture = try? Data(contentsOf: ClipFiles.picture(in: files.folder(item.folder)))
+            return picture.map(SavedClip.image) ?? .gone
+        case .files:
+            let urls = try use { (database) throws(Database.Failure) in
+                try database.query("SELECT path FROM link WHERE item_id = ? ORDER BY position", [.int(id)]) {
+                    URL(filePath: $0.text(0))
+                }
+            }
+            return !urls.isEmpty && urls.allSatisfy(ClipFiles.exists) ? .files(urls) : .gone
         }
-        return Dictionary(parts) { first, _ in first }
     }
 
     /// Makes a copy the newest one again.
@@ -92,8 +200,8 @@ actor ClipStore {
         }
     }
 
-    func trim(to limit: Int) throws {
-        try use { (database) throws(Database.Failure) in try Self.trim(database, to: limit) }
+    func trim(to limits: ClipLimits) throws {
+        files.remove(try use { (database) throws(Database.Failure) in try Self.trim(database, to: limits) })
     }
 
     func count() throws -> Int {
@@ -107,13 +215,33 @@ actor ClipStore {
             try database.run("DELETE FROM item")
             try database.run("VACUUM")
         }
+        files.removeAll(except: [])
     }
 
-    private static func trim(_ database: Database, to limit: Int) throws(Database.Failure) {
-        guard limit != ClipboardSettings.unlimited else { return }
-        try database.run(
-            "DELETE FROM item WHERE id IN (SELECT id FROM item ORDER BY position DESC LIMIT -1 OFFSET ?)",
-            [.int(limit)])
+    /// - Returns: the folders of the removed copies.
+    private static func trim(
+        _ database: Database, to limits: ClipLimits
+    ) throws(Database.Failure) -> [String] {
+        var removed: [String] = []
+        if limits.count != ClipboardSettings.unlimited {
+            removed += try database.query(
+                """
+                DELETE FROM item WHERE id IN (SELECT id FROM item ORDER BY position DESC LIMIT -1 OFFSET ?)
+                RETURNING folder
+                """, [.int(limits.count)]
+            ) { $0.text(0) }
+        }
+        // The newest stored pictures that fit stay. Text and links are not affected.
+        removed += try database.query(
+            """
+            DELETE FROM item WHERE id IN (
+                SELECT id FROM (
+                    SELECT id, SUM(size) OVER (ORDER BY position DESC) AS total FROM item WHERE size > 0)
+                WHERE total > ?)
+            RETURNING folder
+            """, [.int(limits.space)]
+        ) { $0.text(0) }
+        return removed
     }
 
     // MARK: Opening
@@ -141,8 +269,8 @@ actor ClipStore {
         let version = try database.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
         // A file from a newer ZonePad is left alone.
         guard version <= Self.version else { throw Database.Failure(code: 1) }
-        if version == 0 {
-            try database.transaction { () throws(Database.Failure) in
+        try database.transaction { () throws(Database.Failure) in
+            if version < 1 {
                 try database.run(
                     """
                     CREATE TABLE item (
@@ -156,10 +284,23 @@ actor ClipStore {
                         item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE, type TEXT NOT NULL,
                         data BLOB NOT NULL, PRIMARY KEY (item_id, type))
                     """)
+            }
+            if version < 2 {
+                try database.run("ALTER TABLE item ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'")
+                try database.run("ALTER TABLE item ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
+                try database.run("ALTER TABLE item ADD COLUMN folder TEXT NOT NULL DEFAULT ''")
+                try database.run(
+                    """
+                    CREATE TABLE link (
+                        item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+                        position INTEGER NOT NULL, path TEXT NOT NULL, PRIMARY KEY (item_id, position))
+                    """)
                 try database.run("PRAGMA user_version = \(Self.version)")
             }
         }
         opened = database
+        files.removeAll(
+            except: Set(try database.query("SELECT folder FROM item WHERE folder != ''") { $0.text(0) }))
         return database
     }
 
@@ -176,8 +317,14 @@ actor ClipStore {
     }
 
     private func setAside() -> Bool {
-        let name = "history-unreadable-\(Int(Date.now.timeIntervalSince1970)).sqlite"
-        let copy = file.deletingLastPathComponent().appending(path: name)
+        let stamp = Int(Date.now.timeIntervalSince1970)
+        let folder = file.deletingLastPathComponent()
+        let copy = folder.appending(path: "history-unreadable-\(stamp).sqlite")
+        // First, or the new history would remove these files as belonging to nothing.
+        if ClipFiles.exists(files.root) {
+            let kept = folder.appending(path: "files-unreadable-\(stamp)")
+            guard (try? FileManager.default.moveItem(at: files.root, to: kept)) != nil else { return false }
+        }
         return (try? FileManager.default.moveItem(at: file, to: copy)) != nil
     }
 }

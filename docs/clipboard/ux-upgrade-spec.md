@@ -42,7 +42,7 @@ flowchart LR
 | Unlimited history | Maccy slows down or stops at a limit | Only visible rows are loaded, search runs in the database | Under 50 ms per letter with 100,000 items |
 | Memory | Grows for days | Pictures stay on disk, a small capped thumbnail cache | Under 120 MB after a 24 hour run |
 | Screenshots | Choose a file or the clipboard | Both: the file stays and the picture is ready to paste | First row and on the clipboard within 1 s of the file being saved |
-| Videos and files | Only a path, dead once the file moves | A copy is kept. On the same disk macOS shares the space with the original | A deleted original still pastes |
+| Videos and files | Managers can fill the disk with copies | Only a link is saved, and the file is pasted from where it is | Copying a file adds no file to the history folder |
 | Paste | A choice hidden behind Option | Return pastes; one setting swaps it | Three keys from any app: ⌘⌘ Return |
 | Secrets | Each app must be found and added | Marked copies are never saved, password apps are excluded from the start | Tests with marked copies |
 | Delete | A confirmation, or gone for good | Deletes at once, with undo | No dialog for one item |
@@ -58,7 +58,7 @@ flowchart LR
 | Paused | A line with a Resume button |
 | No permission to paste | Return copies instead and says so, with Allow access |
 | macOS asks before reading the clipboard | What to choose in System Settings, with a button that opens it |
-| Original file is gone and no copy was kept | The row stays, marked "File is gone" |
+| The file was moved or deleted | The row stays, and says so when it is used |
 | Disk full or history can't be saved | A line that says so. Copies still work normally |
 | History file damaged | It is kept aside and a new one starts, as layouts do today |
 

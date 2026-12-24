@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and wait for the owner's hands-on check. The owner chose glass, compact, without a preview.
+**Status:** steps 1 and 2 are built and checked by the owner. Step 3 is built and waits for the hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
 | Question | Answer |
@@ -11,11 +11,11 @@ Screens and keys: `clipboard/ux-upgrade-spec.md`.
 | Glass over other apps | Works: `glassEffect` in a floating panel takes typing, and the app in front stays in front. Seen in light and dark on macOS 27.2.1 |
 | macOS 14 and 15 | Written with the system's blurred material, not seen on a real Mac yet |
 | Full text search | Not used. macOS's own folds only Latin capitals when matching short words, so ZonePad stores a folded copy of the text and looks through it. In 100,000 copies the slowest search took 51 ms in a debug build |
-| Siri on double ⌘ | Open. Needs the owner to try it. ⌥ and ⌃ can be chosen instead |
+| Siri on double ⌘ | The owner tried it and it works. ⌥ and ⌃ can be chosen instead |
 | Desktop permission and thumbnail delay | Open, tested at the start of step 4 |
 
-## What step 1 does not keep yet
-Images and files are skipped until step 3. The app a copy came from is only checked against the password apps, not saved.
+## Limits
+The app a copy came from is only checked against the password apps, not saved.
 Text over 10 MB is skipped. Words after the first 20,000 characters of a copy are not searched.
 
 ## Notes on step 2
@@ -24,6 +24,14 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - Pause stays on after a restart, so nothing is saved again without the user asking for it.
 - Undo in the layout editor never touches the clipboard settings, so it can't turn saving back on.
 - Without permission the double tap can't work, but the icon still opens the history, with a button to allow access.
+
+## Notes on step 3
+- **Links only.** The owner decided on 2026-12-24 that copied files are never duplicated. Pasting gives the file as it is
+  now. After it is moved, renamed or deleted, the row says so and nothing is pasted.
+- When both text and a picture are copied, text wins, unless the text is only a web address.
+- A thumbnail opens the original file. For files on the Desktop, in Documents or in Downloads, macOS may ask once whether
+  ZonePad may do that. After a no, the row shows an icon and pasting still works.
+- Files in iCloud that aren't downloaded, and files on servers, show an icon and are never opened.
 
 ## Scope
 | Group | Features |
@@ -42,8 +50,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 | Keep | 50, 100, 500, 1,000, 5,000, another number, unlimited | 100 |
 | Remove after | Never, 1 day, 1 week, 1 month, 1 year | Never |
 | Save | Text, images, videos and files, each on or off | All on |
-| Largest file to keep | 100 MB, 500 MB, 2 GB, no limit | 500 MB. Above it only the file's place is kept |
-| Space for pictures and files | 1, 2, 5, 10 GB, no limit | 2 GB, oldest first. Shows what is used |
+| Space for pictures without a file | 1, 2, 5, 10 GB, no limit | 2 GB, oldest first. Shows what is used |
 | Copy new screenshots | On, off | On |
 | Save screen recordings | On, off | On, in the history only |
 | Return | Pastes, only copies | Pastes |
@@ -61,8 +68,8 @@ Pinned items never count and are never removed by a limit.
 - **Saving:** never when marked concealed, transient or auto-generated, from an excluded app, or while paused. The same
   content again moves to the top.
 - **Our own paste** is marked, so it isn't saved as a new copy.
-- **Screenshot:** a new file in the screenshot folder that macOS marked as a screenshot. It goes on the clipboard and
-  becomes the first item. If the user copied something after taking it, it only joins the history, so it never replaces
+- **Screenshot:** a new file in the screenshot folder that macOS marked as a screenshot. The history gets a link to it, and
+  the clipboard gets the file and the picture, so it pastes everywhere. If the user copied something after taking it, it only joins the history, so it never replaces
   a newer copy.
 - **Pasting:** the panel closes, the item goes on the clipboard, then ⌘V is sent to the app that was in front. Without
   permission it only copies.
@@ -99,13 +106,12 @@ Passwords is not saved.
 **Done when:** everything the old menu could do is still reachable, and VoiceOver reads the icon and menu.
 
 ### Step 3: Images, videos and files
-1. Pictures as files on disk, thumbnails made at display size, a capped cache.
-2. Copied files and videos: a copy that shares disk space, a first frame as picture, length and size.
-3. Thumbnails in the rows. The owner chose no preview beside the list.
-4. Limits for one file and for all space, and removal of files nothing uses.
+1. Copied files, images, videos and screenshots that exist on disk: a link to where they are, never a copy.
+2. Pictures without a file, such as from a web page: stored as PNG, because there is no place to link to.
+3. Thumbnails in the rows, made at display size and kept in memory only, with a capped cache.
+4. A limit for the space of stored pictures, and removal of pictures nothing uses.
 
-**Done when:** a picture, 3 files at once and a 200 MB video come back after their originals are deleted. Pasting a
-picture always gives the copied one.
+**Done when:** a picture from a web page, 3 files at once and a video paste from the list, and a deleted file says so.
 
 ### Step 4: Screenshots
 1. Watch the folder macOS uses, also after the user changes it.
@@ -179,5 +185,5 @@ Intel and macOS 14 where a machine is available.
 | Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
 
 ## Decisions
-Decided on 2026-12-24: glass, compact, no preview. Return pastes, pictures and files get 2 GB, and step 8 is in the first
+Decided on 2026-12-24: glass, compact, no preview. Return pastes, pictures get 2 GB, and step 8 is in the first
 release; these three were recommended and not objected to.

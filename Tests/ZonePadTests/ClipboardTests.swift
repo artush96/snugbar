@@ -9,7 +9,16 @@ private func newFile() -> URL {
 }
 
 private func clip(_ text: String) -> NewClip {
-    NewClip(text: text, parts: ["public.utf8-plain-text": Data(text.utf8)])
+    .text(text, parts: ["public.utf8-plain-text": Data(text.utf8)])
+}
+
+private func picture(_ width: Int, _ height: Int, type: NSBitmapImageRep.FileType = .png) throws -> Data {
+    let image = try #require(
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    return try #require(image.representation(using: type, properties: [:]))
 }
 
 struct ClipStoreTests {
@@ -20,7 +29,9 @@ struct ClipStoreTests {
 
     @Test func newestComesFirstAndNothingAppearsTwice() async throws {
         let store = ClipStore(file: newFile())
-        for text in ["one", "two", "three", "one"] { try await store.add(clip(text), limit: 100) }
+        for text in ["one", "two", "three", "one"] {
+            try await store.add(clip(text), limits: ClipLimits(count: 100))
+        }
         #expect(try await titles(store) == ["one", "three", "two"])
         let last = try #require(try await store.clips(matching: "two", count: 1).first)
         try await store.moveToTop(last.id)
@@ -29,13 +40,14 @@ struct ClipStoreTests {
 
     @Test func theLimitRemovesTheOldest() async throws {
         let store = ClipStore(file: newFile())
-        for number in 1...60 { try await store.add(clip("copy \(number)"), limit: 50) }
+        for number in 1...60 { try await store.add(clip("copy \(number)"), limits: ClipLimits(count: 50)) }
         #expect(try await store.count() == 50)
         #expect(try await titles(store).last == "copy 11")
-        try await store.trim(to: 3)
+        try await store.trim(to: ClipLimits(count: 3))
         #expect(try await titles(store) == ["copy 60", "copy 59", "copy 58"])
         for number in 1...200 {
-            try await store.add(clip("more \(number)"), limit: ClipboardSettings.unlimited)
+            try await store.add(
+                clip("more \(number)"), limits: ClipLimits(count: ClipboardSettings.unlimited))
         }
         #expect(try await store.count() == 203)
     }
@@ -43,7 +55,7 @@ struct ClipStoreTests {
     @Test func searchNeedsEveryWordInAnyOrder() async throws {
         let store = ClipStore(file: newFile())
         for text in ["Meet at the Café on Friday", "Friday invoice", "100% _done_", "Բարեւ աշխարհ"] {
-            try await store.add(clip(text), limit: 100)
+            try await store.add(clip(text), limits: ClipLimits(count: 100))
         }
         #expect(try await titles(store, "friday CAFE") == ["Meet at the Café on Friday"])
         #expect(try await titles(store, "fri").count == 2)
@@ -55,17 +67,17 @@ struct ClipStoreTests {
     @Test func everyFormatComesBackUnchanged() async throws {
         let file = newFile()
         let parts = ["public.utf8-plain-text": Data("a\u{0}b".utf8), "public.rtf": Data([0, 1, 255])]
-        try await ClipStore(file: file).add(NewClip(text: "a\u{0}b", parts: parts), limit: 100)
+        try await ClipStore(file: file).add(.text("a\u{0}b", parts: parts), limits: ClipLimits(count: 100))
         // A second store is what happens after quitting and opening again.
         let store = ClipStore(file: file)
         let saved = try #require(try await store.clips(matching: "", count: 1).first)
-        #expect(try await store.parts(of: saved.id) == parts)
+        #expect(try await store.contents(of: saved.id) == .text(parts))
     }
 
     @Test func clearingLeavesNoTraceInTheFile() async throws {
         let file = newFile()
         let store = ClipStore(file: file)
-        try await store.add(clip("find-this-secret-text"), limit: 100)
+        try await store.add(clip("find-this-secret-text"), limits: ClipLimits(count: 100))
         #expect(try Data(contentsOf: file).contains(Data("find-this-secret-text".utf8)))
         try await store.clear()
         #expect(try await store.count() == 0)
@@ -75,14 +87,14 @@ struct ClipStoreTests {
     @Test func aCopyRemovedByTheLimitIsErased() async throws {
         let file = newFile()
         let store = ClipStore(file: file)
-        try await store.add(clip("find-this-secret-text"), limit: 1)
-        try await store.add(clip("newer"), limit: 1)
+        try await store.add(clip("find-this-secret-text"), limits: ClipLimits(count: 1))
+        try await store.add(clip("newer"), limits: ClipLimits(count: 1))
         #expect(try !Data(contentsOf: file).contains(Data("find-this-secret-text".utf8)))
     }
 
     @Test func onlyThisUserCanReadTheFile() async throws {
         let file = newFile()
-        try await ClipStore(file: file).add(clip("one"), limit: 100)
+        try await ClipStore(file: file).add(clip("one"), limits: ClipLimits(count: 100))
         func rights(_ url: URL) throws -> Int? {
             try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[
                 .posixPermissions]
@@ -98,15 +110,117 @@ struct ClipStoreTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(repeating: 7, count: 5000).write(to: file)
         let store = ClipStore(file: file)
-        try await store.add(clip("after"), limit: 100)
+        try await store.add(clip("after"), limits: ClipLimits(count: 100))
         #expect(try await titles(store) == ["after"])
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
         #expect(names.contains { $0.hasPrefix("history-unreadable-") })
     }
 
+    @Test func filesAreLinksToWhereTheyAre() async throws {
+        let file = newFile()
+        let folder = file.deletingLastPathComponent().deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let video = folder.appending(path: "Evening hills.mov")
+        let note = folder.appending(path: "note.txt")
+        for url in [video, note] { try Data("content-of-the-file".utf8).write(to: url) }
+        let store = ClipStore(file: file)
+        try await store.add(.files([video, note]), limits: ClipLimits(count: 100))
+        let saved = try #require(try await store.clips(matching: "VIDEO", count: 1).first)
+        #expect(saved.title == "Evening hills.mov and 1 more")
+        #expect(saved.size == 0 && saved.source == video)
+        #expect(try await store.contents(of: saved.id) == .files([video, note]))
+        // Nothing of the file itself was saved.
+        let names = try FileManager.default.subpathsOfDirectory(
+            atPath: file.deletingLastPathComponent().path(percentEncoded: false))
+        #expect(names == ["history.sqlite"])
+        #expect(try !Data(contentsOf: file).contains(Data("content-of-the-file".utf8)))
+        // A changed file is still the same link.
+        try Data("changed".utf8).write(to: note)
+        try await store.add(.files([video, note]), limits: ClipLimits(count: 100))
+        #expect(try await store.count() == 1)
+        try FileManager.default.removeItem(at: note)
+        #expect(try await store.contents(of: saved.id) == .gone)
+    }
+
+    @Test func aPictureWithoutAFileIsStored() async throws {
+        let file = newFile()
+        let store = ClipStore(file: file)
+        let tiff = try picture(64, 40, type: .tiff)
+        for _ in 0..<2 { try await store.add(.image(tiff), limits: ClipLimits(count: 100)) }
+        let saved = try #require(try await store.clips(matching: "image 64", count: 9).first)
+        #expect(try await store.count() == 1)
+        #expect(saved.title == "Image 64 × 40")
+        #expect(saved.size > 0 && saved.size < tiff.count)
+        guard case .image(let data) = try await store.contents(of: saved.id) else {
+            Issue.record("No picture")
+            return
+        }
+        #expect(ClipFiles.type(of: data) == .png)
+        #expect(try #require(ClipFiles.size(of: data)) == (64, 40))
+        try await store.add(.image(Data("no picture".utf8)), limits: ClipLimits(count: 100))
+        #expect(try await store.count() == 1)
+        try await store.clear()
+        #expect(!ClipFiles.exists(try #require(saved.source)))
+    }
+
+    @Test func oldPicturesMakeRoomButTextStays() async throws {
+        let store = ClipStore(file: newFile())
+        try await store.add(clip("old text"), limits: ClipLimits(count: 0))
+        for width in [10, 11, 12] {
+            try await store.add(.image(try picture(width, 10)), limits: ClipLimits(count: 0))
+        }
+        let pictures = try await store.clips(matching: "image", count: 9)
+        let twoNewest = pictures[0].size + pictures[1].size
+        try await store.trim(to: ClipLimits(count: 0, space: twoNewest))
+        #expect(try await titles(store) == ["Image 12 × 10", "Image 11 × 10", "old text"])
+        #expect(!ClipFiles.exists(try #require(pictures[2].source)))
+        #expect(ClipFiles.exists(try #require(pictures[1].source)))
+    }
+
+    @Test func aHistoryFromTheFirstVersionStillOpens() async throws {
+        let file = newFile()
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let old = try Database(file: file)
+        try old.run(
+            """
+            CREATE TABLE item (
+                id INTEGER PRIMARY KEY, title TEXT NOT NULL, search TEXT NOT NULL,
+                hash TEXT NOT NULL UNIQUE, position INTEGER NOT NULL, copied_at REAL NOT NULL)
+            """)
+        try old.run("CREATE INDEX item_position ON item (position DESC)")
+        try old.run(
+            """
+            CREATE TABLE part (
+                item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE, type TEXT NOT NULL,
+                data BLOB NOT NULL, PRIMARY KEY (item_id, type))
+            """)
+        // The hash the first version wrote for "kept".
+        let hash = "79f076abdd19a752db7267bfff2f9022161d120dea919fdaca2ffdfc24ca8c96"
+        try old.run("INSERT INTO item VALUES (1, 'kept', 'kept', ?, 1, 0)", [.text(hash)])
+        try old.run("INSERT INTO part VALUES (1, 'public.utf8-plain-text', ?)", [.data(Data("kept".utf8))])
+        try old.run("PRAGMA user_version = 1")
+        let store = ClipStore(file: file)
+        #expect(try await titles(store) == ["kept"])
+        #expect(try await store.contents(of: 1) == .text(["public.utf8-plain-text": Data("kept".utf8)]))
+        try await store.add(.files([URL(filePath: "/tmp/new.txt")]), limits: ClipLimits(count: 100))
+        #expect(try await titles(store) == ["new.txt", "kept"])
+        try await store.add(clip("kept"), limits: ClipLimits(count: 100))
+        #expect(try await titles(store) == ["kept", "new.txt"])
+    }
+
+    @Test func picturesThatBelongToNothingAreRemoved() async throws {
+        let file = newFile()
+        let files = ClipFiles(root: file.deletingLastPathComponent().appending(path: "files"))
+        let lost = UUID().uuidString
+        try files.write(Data([1]), to: lost)
+        _ = try await ClipStore(file: file).count()
+        #expect(!ClipFiles.exists(files.folder(lost)))
+    }
+
     @Test func aFileFromANewerVersionIsNotTouched() async throws {
         let file = newFile()
-        try await ClipStore(file: file).add(clip("one"), limit: 100)
+        try await ClipStore(file: file).add(clip("one"), limits: ClipLimits(count: 100))
         try Database(file: file).run("PRAGMA user_version = 99")
         let before = try Data(contentsOf: file)
         await #expect(throws: ClipStore.Failure.self) { try await ClipStore(file: file).count() }
@@ -137,7 +251,9 @@ struct ClipStoreTests {
             let time = try await clock.measure { _ = try await store.clips(matching: query, count: 100) }
             print("BENCH '\(query)' \(time)")
         }
-        let adding = try await clock.measure { try await store.add(clip("new"), limit: 0) }
+        let adding = try await clock.measure {
+            try await store.add(clip("new"), limits: ClipLimits(count: 0))
+        }
         print("BENCH add \(adding)")
     }
 }
@@ -164,25 +280,43 @@ struct ClipboardWatcherTests {
             $0.setData(Data("<b>Hello</b>".utf8), forType: .html)
         }
         #expect(found.count == 1)
-        #expect(found.first?.text == "Hello")
-        #expect(found.first?.parts.count == 2)
+        let parts = ["public.utf8-plain-text": Data("Hello".utf8), "public.html": Data("<b>Hello</b>".utf8)]
+        #expect(found.first == .text("Hello", parts: parts))
     }
 
-    @Test func secretsFilesAndEmptyTextAreSkipped() {
+    @Test func secretsAndEmptyTextAreSkipped() {
         #expect(
             copies {
                 $0.setString("password", forType: .string)
                 $0.setString("", forType: .init("org.nspasteboard.ConcealedType"))
             }.isEmpty)
         #expect(copies { $0.setString(" \n ", forType: .string) }.isEmpty)
-        #expect(copies { $0.writeObjects([URL(filePath: "/tmp/a.txt") as NSURL]) }.isEmpty)
-        #expect(copies { $0.setData(Data([1]), forType: .png) }.isEmpty)
+        #expect(
+            copies {
+                $0.writeObjects([URL(filePath: "/tmp/a.txt") as NSURL])
+                $0.setString("", forType: .init("org.nspasteboard.ConcealedType"))
+            }.isEmpty)
+    }
+
+    @Test func filesPicturesAndTextAreToldApart() throws {
+        let image = try picture(4, 3)
+        let files = [URL(filePath: "/tmp/a.txt"), URL(filePath: "/tmp/b c.mov")]
+        #expect(copies { $0.writeObjects(files.map { $0 as NSURL }) } == [.files(files)])
+        #expect(copies { $0.setData(image, forType: .png) } == [.image(image)])
+        // A browser adds the address, a spreadsheet adds the text of its cells.
+        for (text, isPicture) in [("https://example.com/a.png", true), ("Total 41", false)] {
+            let found = copies {
+                $0.setString(text, forType: .string)
+                $0.setData(image, forType: .png)
+            }
+            #expect((found == [.image(image)]) == isPicture)
+        }
     }
 
     @Test func skippingLeavesOutOneCopyOnly() {
         let watcher = ClipboardWatcher(pasteboard: pasteboard)
         var found: [String] = []
-        watcher.onCopy = { found.append($0.text) }
+        watcher.onCopy = { if case .text(let text, _) = $0 { found.append(text) } }
         watcher.skipsNext = true
         for text in ["one", "two"] {
             pasteboard.clearContents()
@@ -214,7 +348,7 @@ struct HistoryTests {
 
     private func filled(_ texts: [String]) async throws -> (ClipStore, HistoryModel) {
         let store = ClipStore(file: newFile())
-        for text in texts { try await store.add(clip(text), limit: 0) }
+        for text in texts { try await store.add(clip(text), limits: ClipLimits(count: 0)) }
         let model = HistoryModel(store: store)
         await model.load()
         return (store, model)
@@ -283,6 +417,37 @@ struct HistoryTests {
         #expect(await history.removedCount(byLimit: 1) == 1)
         #expect(await history.removedCount(byLimit: ClipboardSettings.unlimited) == 0)
         history.stop()
+    }
+
+    @Test func everyKindGoesBackOnTheClipboard() throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let image = try picture(8, 6)
+        pasteboard.write(.image(image))
+        #expect(pasteboard.data(forType: .png) == image)
+        let tiff = try #require(pasteboard.data(forType: .tiff))
+        #expect(try #require(ClipFiles.size(of: tiff)) == (8, 6))
+        let file = URL(filePath: "/tmp/b c.mov")
+        pasteboard.write(.files([file]))
+        #expect(pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] == [file])
+        #expect(pasteboard.data(forType: .png) == nil)
+    }
+
+    @Test func aFileThatIsGoneIsNotPasted() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        pasteboard.setString("untouched", forType: .string)
+        let store = ClipStore(file: newFile())
+        let missing = URL(filePath: "/tmp/zonepad-\(UUID()).png")
+        try await store.add(.files([missing]), limits: ClipLimits(count: 100))
+        let runner = Runner()
+        let history = HistoryController(
+            settings: ConfigStore(file: newFile()), store: store, runner: runner, pasteboard: pasteboard)
+        await history.model.load()
+        let clip = try #require(history.model.clips.first)
+        history.model.use(clip)
+        for _ in 0..<100 where history.model.missing == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(history.model.missing == clip.id)
+        #expect(pasteboard.string(forType: .string) == "untouched")
+        #expect(runner.actions.isEmpty)
     }
 
     @Test func nothingIsSavedWhilePaused() async throws {

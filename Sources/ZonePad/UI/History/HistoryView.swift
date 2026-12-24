@@ -110,12 +110,14 @@ struct HistoryView: View {
             model.use(clip)
         } label: {
             HStack(spacing: Theme.Space.medium) {
-                Image(systemName: "text.alignleft")
-                    .font(Theme.Typeface.smallIcon)
-                    .frame(width: Theme.Size.rowIcon)
-                    .accessibilityHidden(true)
+                ClipPicture(clip: clip)
                 Text(clip.title).font(Theme.Typeface.body).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
+                if clip.size > 0 {
+                    Text(clip.size.formatted(.byteCount(style: .file)))
+                        .font(Theme.Typeface.note.monospacedDigit())
+                        .foregroundStyle(Theme.Palette.glassMuted)
+                }
             }
             .padding(.horizontal, Theme.Space.medium)
             .frame(height: Theme.Size.historyRow)
@@ -158,6 +160,7 @@ struct HistoryView: View {
     }
 
     private var note: String {
+        if model.missing != nil, model.missing == model.selection { return Strings.historyGone }
         if !model.isSaving { return Strings.historyNotSaved }
         if !model.isOn { return Strings.historyOff }
         if model.isPaused { return Strings.historyPaused }
