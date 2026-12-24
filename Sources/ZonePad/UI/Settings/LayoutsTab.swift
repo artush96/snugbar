@@ -1,0 +1,202 @@
+import SwiftUI
+import ZonePadCore
+
+struct LayoutsTab: View {
+    let store: ConfigStore
+    let setSuspended: @MainActor (Bool) -> Void
+    @State private var layoutID: UUID?
+    @State private var zone: Int
+
+    init(
+        store: ConfigStore, startLayout: UUID, zone: Int = 0,
+        setSuspended: @escaping @MainActor (Bool) -> Void
+    ) {
+        self.store = store
+        self.setSuspended = setSuspended
+        _layoutID = State(initialValue: startLayout)
+        _zone = State(initialValue: zone)
+    }
+
+    /// Falls back to the first layout, for example after undoing an added one.
+    private var layout: PadLayout {
+        let layouts = store.configuration.layouts
+        return layouts[store.configuration.index(of: layoutID) ?? 0]
+    }
+
+    private var selectedZone: Int { min(zone, layout.grid.zoneCount - 1) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar.frame(width: Theme.Size.sidebar)
+            ScrollView { editor.padding(Theme.Space.large) }.frame(maxWidth: .infinity)
+            ZoneInspector(
+                store: store, layoutID: layout.id, index: selectedZone, setSuspended: setSuspended
+            )
+            .id("\(layout.id)-\(selectedZone)")
+            .frame(width: Theme.Size.inspector)
+            .background(Theme.Palette.sidebar)
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            // The list's own selection colour can't be themed, so each row draws its own.
+            List {
+                ForEach(store.configuration.layouts) { item in
+                    row(item)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                .onMove { source, target in store.edit { $0.move(from: source, to: target) } }
+            }
+            .listStyle(.plain)
+            .padding(Theme.Space.small)
+            .scrollContentBackground(.hidden)
+            Text(Strings.orderHint)
+                .font(Theme.Typeface.note)
+                .foregroundStyle(Theme.Palette.onWindowMuted)
+                .padding(.horizontal, Theme.Space.medium)
+            FilledButton(title: Strings.addLayout, kind: .primary, fillsWidth: true) {
+                add(PadLayout(name: Strings.newLayout))
+            }
+            .disabled(!store.configuration.canAddLayout)
+            .opacity(store.configuration.canAddLayout ? 1 : 0.4)
+            .padding(Theme.Space.medium)
+        }
+        .background(Theme.Palette.sidebar)
+    }
+
+    private func row(_ item: PadLayout) -> some View {
+        let isSelected = item.id == layout.id
+        return HStack(spacing: Theme.Space.small) {
+            Image(systemName: "line.3.horizontal")
+            Text(item.name).lineLimit(1)
+        }
+        .font(isSelected ? Theme.Typeface.label : Theme.Typeface.body)
+        .foregroundStyle(isSelected ? Theme.Palette.onPad : Theme.Palette.ink)
+        .padding(.horizontal, Theme.Space.medium)
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
+        .background(
+            isSelected ? Theme.Palette.ink : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { layoutID = item.id }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { layoutID = item.id }
+    }
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.large) {
+            HStack(spacing: Theme.Space.small) {
+                TextBox(title: Strings.layoutName, prompt: Strings.layoutName, text: name)
+                FilledButton(title: Strings.duplicate, kind: .plain) {
+                    add(
+                        PadLayout(name: Strings.copyName(layout.name), grid: layout.grid, zones: layout.zones)
+                    )
+                }
+                .disabled(!store.configuration.canAddLayout)
+                FilledButton(title: Strings.delete, kind: .plain) {
+                    let id = layout.id
+                    store.edit { $0.delete(id) }
+                }
+                .disabled(!store.configuration.canDeleteLayout)
+                .opacity(store.configuration.canDeleteLayout ? 1 : 0.4)
+            }
+            HStack(spacing: Theme.Space.small) {
+                Text(Strings.gridSize).font(Theme.Typeface.label)
+                ForEach(PadGrid.choices, id: \.self) { grid in
+                    ChoiceButton(isOn: layout.grid == grid, fill: Theme.Palette.ink) {
+                        let id = layout.id
+                        store.edit { $0.update(id) { $0.grid = grid } }
+                    } content: {
+                        Text("\(grid.columns) × \(grid.rows)")
+                    }
+                }
+            }
+            ZoneBoard(
+                layout: layout, layouts: store.configuration.layouts, selected: selectedZone,
+                select: { zone = $0 },
+                swap: { first, second in
+                    let id = layout.id
+                    store.edit { $0.update(id) { $0.swapZones(first, second) } }
+                    zone = second
+                })
+            Text(Strings.zonesHint).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+        }
+    }
+
+    private var name: Binding<String> {
+        let id = layout.id
+        return Binding(
+            get: { store.configuration.layouts.first { $0.id == id }?.name ?? "" },
+            set: { text in store.edit(group: "layout-\(id)") { $0.update(id) { $0.name = text } } })
+    }
+
+    private func add(_ layout: PadLayout) {
+        let current = self.layout.id
+        store.edit { $0.add(layout, after: current) }
+        layoutID = layout.id
+        zone = 0
+    }
+}
+
+/// The trackpad drawn as a board of zones that can be chosen and swapped.
+private struct ZoneBoard: View {
+    let layout: PadLayout
+    let layouts: [PadLayout]
+    let selected: Int
+    let select: (Int) -> Void
+    let swap: (Int, Int) -> Void
+
+    var body: some View {
+        let columns = Array(
+            repeating: GridItem(.flexible(), spacing: Theme.Space.small), count: layout.grid.columns)
+        LazyVGrid(columns: columns, spacing: Theme.Space.small) {
+            ForEach(0..<layout.grid.zoneCount, id: \.self) { index in
+                cell(index)
+                    .onTapGesture { select(index) }
+                    .draggable(ZoneDrag.text(index))
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let from = items.first.flatMap(ZoneDrag.index), from != index else {
+                            return false
+                        }
+                        swap(from, index)
+                        return true
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(layout.zones[index].title(in: layouts))
+                    .accessibilityAddTraits(index == selected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { select(index) }
+            }
+        }
+        .padding(Theme.Space.medium)
+        .background(Theme.Palette.trackpad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+    }
+
+    private func cell(_ index: Int) -> some View {
+        let zone = layout.zones[index]
+        return VStack(alignment: .leading) {
+            ZoneIcon(zone: zone, size: 24)
+            Spacer(minLength: Theme.Space.small)
+            Text(zone.title(in: layouts)).font(Theme.Typeface.label).lineLimit(2)
+        }
+        .foregroundStyle(zone.action == nil ? Theme.Palette.onWindowMuted : Theme.Palette.ink)
+        .padding(Theme.Space.medium)
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.editorRow, alignment: .topLeading)
+        .background(
+            index == selected ? Theme.Palette.accent : Theme.Palette.quiet,
+            in: RoundedRectangle(cornerRadius: Theme.Radius.zone)
+        )
+        .contentShape(Rectangle())
+    }
+}
+
+enum ZoneDrag {
+    private static let prefix = "zonepad-zone:"
+    static func text(_ index: Int) -> String { prefix + String(index) }
+    static func index(_ text: String) -> Int? {
+        text.hasPrefix(prefix) ? Int(text.dropFirst(prefix.count)) : nil
+    }
+}

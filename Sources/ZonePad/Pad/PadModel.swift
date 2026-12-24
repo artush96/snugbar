@@ -1,7 +1,8 @@
+import Foundation
 import Observation
 import ZonePadCore
 
-/// What the interface shows. Only `PadController` changes it.
+/// What the pad shows. Only `PadController` changes it.
 @MainActor
 @Observable
 final class PadModel {
@@ -12,13 +13,21 @@ final class PadModel {
         case action(ActionFailure, zone: String)
     }
 
-    let layout: PadLayout
+    let store: ConfigStore
+    var layoutID: UUID?
+    /// 1 when the last change went forward, -1 when it went back.
+    var lastStep = 1
     var isEnabled = true
     var isPadVisible = false
     var highlighted: Int?
     var problem: Problem?
 
-    init(layout: PadLayout) {
-        self.layout = layout
+    init(store: ConfigStore) {
+        self.store = store
     }
+
+    /// Falls back to the first layout when the current one was deleted.
+    var layoutIndex: Int { store.configuration.index(of: layoutID) ?? 0 }
+    var layouts: [PadLayout] { store.configuration.layouts }
+    var layout: PadLayout { layouts[layoutIndex] }
 }

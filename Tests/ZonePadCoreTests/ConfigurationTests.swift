@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+
+@testable import ZonePadCore
+
+struct ConfigurationTests {
+    private func configuration(_ names: String...) throws -> Configuration {
+        try Configuration(layouts: names.map { PadLayout(name: $0) })
+    }
+
+    private func decode(_ json: String) throws -> Configuration {
+        try JSONDecoder().decode(Configuration.self, from: Data(json.utf8))
+    }
+
+    @Test func survivesSavingAndLoading() throws {
+        var original = try configuration("A", "B")
+        let actions: [ZoneAction] = [
+            .openApp(bundleID: "a.b", name: "App"), .openFile(path: "/tmp"),
+            .openLink(try #require(WebLink.parse("example.com"))),
+            .shortcut(Shortcut(keyCode: 12, modifiers: [.command, .control])), .media(.mute),
+            .system(.missionControl), .runShortcut(id: "x", name: "Y"), .goToLayout(original.layouts[1].id),
+        ]
+        original.update(original.layouts[0].id) { layout in
+            layout.grid = .medium
+            for (index, action) in actions.enumerated() {
+                layout.setZone(index, Zone(name: "N", symbol: "star", action: action))
+            }
+        }
+        original.settings.holdKey = .function
+        original.settings.swipe.axis = .vertical
+        let copy = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(original))
+        #expect(copy == original)
+    }
+
+    @Test func unknownValuesFallBackWithoutLosingTheRest() throws {
+        let id = UUID().uuidString
+        let result = try decode(
+            """
+            {"version":1,"settings":{"holdKey":"leftElbow","size":"large"},"layouts":[{"id":"\(id)","name":"A",
+            "grid":{"columns":0,"rows":-1},"zones":[{"name":"X","action":{"launchRocket":{}}},
+            {"action":{"openLink":{"_0":"file:///etc/passwd"}}},{"action":{"media":{"_0":"mute"}}}]}]}
+            """)
+        #expect(result.settings.holdKey == .rightCommand)
+        #expect(result.settings.size == .large)
+        #expect(result.layouts[0].grid == .large)
+        #expect(result.layouts[0].zones.count == PadLayout.capacity)
+        #expect(result.layouts[0].zones[0] == Zone(name: "X"))
+        #expect(result.layouts[0].zones[1].action == nil)
+        #expect(result.layouts[0].zones[2].action == .media(.mute))
+    }
+
+    @Test func refusesNewerOrEmptyFiles() {
+        #expect(throws: Configuration.Invalid.newerVersion) { try decode(#"{"version":99,"layouts":[]}"#) }
+        #expect(throws: Configuration.Invalid.noLayouts) { try decode(#"{"version":1,"layouts":[]}"#) }
+    }
+
+    @Test func steppingLoopsOnlyWhenAsked() throws {
+        var config = try configuration("A", "B", "C")
+        let ids = config.layouts.map(\.id)
+        #expect(config.layout(from: ids[0], step: 1)?.id == ids[1])
+        #expect(config.layout(from: ids[2], step: 1)?.id == ids[0])
+        #expect(config.layout(from: ids[0], step: -1)?.id == ids[2])
+        config.settings.swipe.loops = false
+        #expect(config.layout(from: ids[2], step: 1) == nil)
+        #expect(try configuration("Only").layout(from: ids[0], step: 1) == nil)
+    }
+
+    @Test func movingFollowsListRules() throws {
+        var config = try configuration("A", "B", "C", "D")
+        config.move(from: [0], to: 3)
+        #expect(config.layouts.map(\.name) == ["B", "C", "A", "D"])
+        config.move(from: [3], to: 0)
+        #expect(config.layouts.map(\.name) == ["D", "B", "C", "A"])
+        config.move(from: [0, 2], to: 4)
+        #expect(config.layouts.map(\.name) == ["B", "A", "D", "C"])
+        config.move(from: [9], to: 99)
+        #expect(config.layouts.count == 4)
+    }
+
+    @Test func deletingClearsLinksAndKeepsTheLastLayout() throws {
+        var config = try configuration("A", "B")
+        let (first, second) = (config.layouts[0].id, config.layouts[1].id)
+        config.update(first) { $0.setZone(0, Zone(name: "Jump", action: .goToLayout(second))) }
+        config.delete(second)
+        #expect(config.layouts[0].zones[0] == Zone())
+        config.delete(first)
+        #expect(config.layouts.count == 1)
+    }
+
+    @Test func limitsAreEnforced() throws {
+        var config = try configuration("A")
+        for _ in 0..<50 { config.add(PadLayout(name: String(repeating: "x", count: 99))) }
+        #expect(config.layouts.count == Configuration.maxLayouts)
+        #expect(config.layouts[1].name.count == PadLayout.maxNameLength)
+    }
+
+    @Test func aSmallerGridHidesZonesWithoutLosingThem() {
+        var layout = PadLayout(name: "A")
+        layout.setZone(11, Zone(name: "Last"))
+        layout.grid = .small
+        #expect(layout.visibleZones.count == 6)
+        layout.grid = .large
+        #expect(layout.visibleZones.last?.name == "Last")
+    }
+
+    @Test func swipeDirectionsShareOneList() {
+        var swipe = SwipeSettings()
+        #expect(SwipeDirection.allCases.map { swipe.step(for: $0) } == [1, -1, 1, -1])
+        swipe.isReversed = true
+        #expect(swipe.step(for: .left) == -1)
+        swipe.axis = .horizontal
+        #expect(swipe.step(for: .up) == nil)
+        swipe.axis = .vertical
+        #expect(swipe.step(for: .left) == nil)
+        swipe.axis = .off
+        #expect(SwipeDirection.allCases.allSatisfy { swipe.step(for: $0) == nil })
+    }
+
+    @Test func onlyWebLinksAreAccepted() {
+        #expect(WebLink.parse(" example.com/a ")?.absoluteString == "https://example.com/a")
+        #expect(WebLink.parse("http://example.com") != nil)
+        for bad in ["", "   ", "file:///etc", "javascript://x", "https://"] {
+            #expect(WebLink.parse(bad) == nil)
+        }
+    }
+}

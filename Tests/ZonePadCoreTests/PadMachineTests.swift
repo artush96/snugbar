@@ -4,7 +4,7 @@ import Testing
 
 struct PadMachineTests {
     private func machine(held: Bool = true) -> PadMachine {
-        var machine = PadMachine(grid: PadGrid(columns: 4, rows: 3))
+        var machine = PadMachine(grid: .large)
         if held { machine.press() }
         return machine
     }
@@ -69,22 +69,28 @@ struct PadMachineTests {
         #expect(pad.touches([touch(9, .ended)]) == nil)
     }
 
-    @Test func twoFingersYieldToMacOSUntilAllLift() {
+    @Test func twoFingersNeverFireAZone() {
         var pad = machine()
         _ = pad.touches([touch(1, .began)])
         #expect(pad.touches([touch(1, .touching), touch(2, .began)]) == nil)
-        #expect(pad.state == .yielded)
+        #expect(!pad.isTracking)
         #expect(pad.touches([touch(1, .ended), touch(2, .touching)]) == nil)
         #expect(pad.state == .yielded)
         #expect(pad.touches([]) == nil)
         #expect(pad.state == .armed)
     }
 
-    @Test func twoFingersLandingTogetherNeverFire() {
+    @Test func liftingBothFingersWithoutMovingDoesNothing() {
         var pad = machine()
         #expect(pad.touches([touch(1, .began), touch(2, .began)]) == nil)
-        #expect(pad.state == .yielded)
         #expect(pad.touches([]) == nil)
+        #expect(pad.state == .armed)
+    }
+
+    @Test func threeFingersYield() {
+        var pad = machine()
+        #expect(pad.touches([touch(1, .began), touch(2, .began), touch(3, .began)]) == nil)
+        #expect(pad.state == .yielded)
     }
 
     @Test func swappingFingersInOneFrameDoesNotFire() {
@@ -92,6 +98,45 @@ struct PadMachineTests {
         _ = pad.touches([touch(1, .began)])
         #expect(pad.touches([touch(1, .ended), touch(2, .began)]) == nil)
         #expect(pad.state == .yielded)
+    }
+
+    private func pair(_ phase: Touch.Phase, x: Double, y: Double) -> [Touch] {
+        [touch(1, phase, x: x, y: y), touch(2, phase, x: x + 0.15, y: y)]
+    }
+
+    @Test(arguments: [
+        (0.2, 0.5, SwipeDirection.left), (0.6, 0.5, .right), (0.4, 0.8, .up), (0.4, 0.2, .down),
+    ])
+    func swipeIsRecognisedOncePerTouch(x: Double, y: Double, direction: SwipeDirection) {
+        var pad = machine()
+        #expect(pad.touches(pair(.began, x: 0.4, y: 0.5)) == nil)
+        #expect(pad.touches(pair(.touching, x: x, y: y)) == .swiped(direction))
+        #expect(pad.touches(pair(.touching, x: 0.4, y: 0.5)) == nil)
+        #expect(pad.touches([]) == nil)
+        #expect(pad.touches(pair(.began, x: 0.4, y: 0.5)) == nil)
+        #expect(pad.touches(pair(.touching, x: x, y: y)) == .swiped(direction))
+    }
+
+    @Test func smallOrDiagonalMovesAreNotSwipes() {
+        var pad = machine()
+        _ = pad.touches(pair(.began, x: 0.4, y: 0.5))
+        #expect(pad.touches(pair(.touching, x: 0.45, y: 0.5)) == nil)
+        #expect(pad.touches(pair(.touching, x: 0.6, y: 0.83)) == nil)
+    }
+
+    @Test func fingersRestingBeforeTheKeyCanSwipeOnce() {
+        var pad = machine()
+        #expect(pad.touches(pair(.touching, x: 0.4, y: 0.5)) == nil)
+        #expect(pad.touches(pair(.touching, x: 0.2, y: 0.5)) == .swiped(.left))
+        #expect(pad.touches(pair(.touching, x: 0.0, y: 0.5)) == nil)
+    }
+
+    @Test func changingTheGridAbandonsAChoice() {
+        var pad = machine()
+        _ = pad.touches([touch(1, .began)])
+        pad.setGrid(.small)
+        #expect(pad.touches([touch(1, .ended)]) == nil)
+        #expect(pad.touches([touch(2, .began, x: 0.9, y: 0.1)]) == .entered(zone: 5))
     }
 
     @Test func anotherKeyCancelsUntilRelease() {

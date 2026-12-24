@@ -1,5 +1,10 @@
 /// How the trackpad is divided. Zones are numbered left to right, top to bottom.
-public struct PadGrid: Equatable, Sendable {
+public struct PadGrid: Codable, Hashable, Sendable {
+    public static let small = PadGrid(columns: 3, rows: 2)
+    public static let medium = PadGrid(columns: 4, rows: 2)
+    public static let large = PadGrid(columns: 4, rows: 3)
+    public static let choices = [small, medium, large]
+
     public let columns: Int
     public let rows: Int
 
@@ -11,6 +16,17 @@ public struct PadGrid: Equatable, Sendable {
         precondition(columns > 0 && rows > 0, "A grid needs at least one zone")
         self.columns = columns
         self.rows = rows
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let columns = try values.decode(Int.self, forKey: .columns)
+        let rows = try values.decode(Int.self, forKey: .rows)
+        guard let known = Self.choices.first(where: { $0.columns == columns && $0.rows == rows }) else {
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "Unknown grid size"))
+        }
+        self = known
     }
 
     public var zoneCount: Int { columns * rows }

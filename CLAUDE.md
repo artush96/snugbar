@@ -1,6 +1,6 @@
 # ZonePad
 
-macOS menu bar app. Hold Right Command and the trackpad becomes a grid of buttons. An action runs when the
+macOS menu bar app. Hold a key (Right Command by default) and the trackpad becomes a grid of buttons. An action runs when the
 finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Commands
@@ -10,14 +10,16 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Layout
 - `Sources/CMultitouch`: C types for the private MultitouchSupport framework.
-- `Sources/ZonePadCore`: pure rules (grid, state machine, click filter, layout). No AppKit. Test everything here.
-- `Sources/ZonePad`: `Input` (key, touches, pointer), `Actions`, `Pad` (model and controller), `UI`.
+- `Sources/ZonePadCore`: pure rules (grid, state machine, click and scroll filters, configuration). No AppKit. Test everything here.
+- `Sources/ZonePad`: `Input` (key, touches, pointer), `Actions`, `Catalog` (installed apps, Apple Shortcuts), `Config`
+  (saving, undo, starter layouts), `Pad` (model and controller), `UI`.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 
 ## Hard constraints
 - Read the trackpad only while the key is held. Never log or store key codes, touch positions or app names.
-- The event tap is enabled only during a hold and must fail open: a stuck pointer is the worst bug we can ship.
+- The event tap is enabled only during a hold and the glide after a swipe, and must fail open: a stuck pointer is the worst bug we can ship.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
+- Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load MultitouchSupport with `dlopen` and handle missing symbols. Never link it.
 - Reuse one multitouch device. Do not create or register again on every hold.
 - Ask for the permission only from a button (`Permission.request`).

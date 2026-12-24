@@ -14,6 +14,11 @@ enum Theme {
         static let window = Color.white
         static let onWindowMuted = Color(red: 0.290, green: 0.314, blue: 0.345)
         static let quiet = Color(red: 0.925, green: 0.933, blue: 0.941)
+        static let field = Color.white
+        static let fieldEdge = Color(red: 0.553, green: 0.576, blue: 0.608)
+        static let sidebar = Color(red: 0.961, green: 0.961, blue: 0.965)
+        static let trackpad = Color(red: 0.788, green: 0.800, blue: 0.816)
+        static let warning = Color(red: 1.0, green: 0.914, blue: 0.769)
         static let finger = Color(red: 0.851, green: 0.553, blue: 0.424)
         static let fingernail = Color(red: 0.965, green: 0.804, blue: 0.714)
     }
@@ -34,12 +39,23 @@ enum Theme {
     enum Size {
         /// The pad keeps the built-in trackpad's proportions, about 143 by 85 mm.
         static let pad = CGSize(width: 640, height: 381)
+        static let padHeader: CGFloat = 34
+        static let padPointerGap: CGFloat = 28
+        static let dot: CGFloat = 7
         static let padBottomMargin: CGFloat = 56
         static let shadowRoom: CGFloat = 40
         static let menuWidth: CGFloat = 340
         static let menuPad: CGFloat = 176
         static let permissionWidth: CGFloat = 640
         static let permissionPicture: CGFloat = 180
+        static let settingsWindow = CGSize(width: 1160, height: 740)
+        static let settingsMinimum = CGSize(width: 1000, height: 620)
+        static let sidebar: CGFloat = 220
+        static let inspector: CGFloat = 330
+        static let editorRow: CGFloat = 118
+        static let generalWidth: CGFloat = 780
+        static let picker = CGSize(width: 420, height: 520)
+        static let rowIcon: CGFloat = 28
         static let hitTarget: CGFloat = 44
     }
 

@@ -5,6 +5,7 @@ struct MenuView: View {
     let setEnabled: @MainActor (Bool) -> Void
     let allowAccess: () -> Void
     let retry: () -> Void
+    let openSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.large) {
@@ -24,18 +25,18 @@ struct MenuView: View {
                     .frame(minWidth: Theme.Size.hitTarget, minHeight: Theme.Size.hitTarget)
             }
             fixButton
-            PadView(layout: model.layout, highlighted: nil, style: .preview)
-                .frame(height: Theme.Size.menuPad)
-                .opacity(model.isEnabled ? 1 : 0.4)
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Text(Strings.quit)
-                    .font(Theme.Typeface.label)
-                    .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
+            VStack(spacing: Theme.Space.small) {
+                if model.layouts.count > 1 { LayoutHeader(layouts: model.layouts, index: model.layoutIndex) }
+                PadView(layout: model.layout, layouts: model.layouts, highlighted: nil, style: .preview)
+                    .frame(height: Theme.Size.menuPad)
             }
-            .buttonStyle(.plain)
+            .padding(Theme.Space.small)
+            .background(Theme.Palette.zone, in: RoundedRectangle(cornerRadius: Theme.Radius.zone))
+            .opacity(model.isEnabled ? 1 : 0.4)
+            VStack(spacing: 0) {
+                MenuRow(title: Strings.settings, action: openSettings)
+                MenuRow(title: Strings.quit) { NSApplication.shared.terminate(nil) }
+            }
         }
         .padding(Theme.Space.large)
         .frame(width: Theme.Size.menuWidth)
@@ -45,7 +46,8 @@ struct MenuView: View {
 
     private var status: String {
         guard model.isEnabled else { return Strings.paused }
-        return model.problem.map(Strings.problem) ?? Strings.ready
+        return model.problem.map(Strings.problem)
+            ?? Strings.ready(model.store.settings.holdKey.title.lowercased())
     }
 
     @ViewBuilder private var fixButton: some View {
@@ -61,36 +63,15 @@ struct MenuView: View {
     }
 }
 
-struct FilledButton: View {
-    enum Kind {
-        case accent, primary, plain
-
-        var fill: Color {
-            switch self {
-            case .accent: Theme.Palette.accent
-            case .primary: Theme.Palette.ink
-            case .plain: Theme.Palette.quiet
-            }
-        }
-
-        var text: Color { self == .primary ? Theme.Palette.onPad : Theme.Palette.ink }
-    }
-
+private struct MenuRow: View {
     let title: String
-    let kind: Kind
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(Theme.Typeface.label)
-                .padding(.horizontal, Theme.Space.large)
-                .frame(minHeight: Theme.Size.hitTarget)
-                .foregroundStyle(kind.text)
-                .background(
-                    kind.fill,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.control)
-                )
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

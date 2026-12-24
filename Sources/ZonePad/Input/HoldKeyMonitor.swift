@@ -1,6 +1,7 @@
 import AppKit
+import ZonePadCore
 
-/// Reports when Right Command alone is held, and when any other key interrupts it.
+/// Reports when the activation key alone is held, and when any other key interrupts it.
 ///
 /// It learns only that *a* key was pressed. Which key is never read or stored.
 @MainActor
@@ -12,6 +13,9 @@ final class HoldKeyMonitor {
     /// Marks events ZonePad sends itself, so its own shortcuts don't count as another key.
     static let ownEventMark: Int64 = 0x5A50_4144
 
+    var key = HoldKey.rightCommand {
+        didSet { if key != oldValue { endHold() } }
+    }
     var onSignal: ((Signal) -> Void)?
 
     private var monitors: [Any] = []
@@ -58,8 +62,8 @@ final class HoldKeyMonitor {
             if isHeld { onSignal?(.interrupted) }
             return
         }
-        let keys = ModifierKeys(flags: event.modifierFlags.rawValue)
-        switch (isHeld, keys.rightCommand, keys.others) {
+        let keys = ModifierKeys(flags: event.modifierFlags.rawValue, holdKey: key)
+        switch (isHeld, keys.isHeld, keys.others) {
         case (false, true, false): beginHold()
         case (true, false, _): endHold()
         case (true, true, true): onSignal?(.interrupted)
@@ -69,10 +73,11 @@ final class HoldKeyMonitor {
 
     private func beginHold() {
         isHeld = true
+        let flag = key.eventFlag
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 let flags = CGEventSource.flagsState(.combinedSessionState)
-                if !flags.contains(.maskCommand) { self?.endHold() }
+                if !flags.contains(flag) { self?.endHold() }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -83,12 +88,34 @@ final class HoldKeyMonitor {
 
 /// Left and right modifiers, from the device bits in IOLLEvent.h.
 struct ModifierKeys: Equatable {
-    let rightCommand: Bool
+    let isHeld: Bool
     let others: Bool
 
-    init(flags: UInt) {
-        rightCommand = flags & 0x10 != 0
-        // Left and right Control, Shift, Option, plus left Command.
-        others = flags & (0x01 | 0x2000 | 0x02 | 0x04 | 0x20 | 0x40 | 0x08) != 0
+    /// Left and right Control, Shift, Option and Command, then fn.
+    private static let all: UInt = 0x01 | 0x2000 | 0x02 | 0x04 | 0x20 | 0x40 | 0x08 | 0x10 | 0x80_0000
+
+    init(flags: UInt, holdKey: HoldKey) {
+        isHeld = flags & holdKey.deviceBit != 0
+        others = flags & Self.all & ~holdKey.deviceBit != 0
+    }
+}
+
+extension HoldKey {
+    var deviceBit: UInt {
+        switch self {
+        case .rightCommand: 0x10
+        case .rightOption: 0x40
+        case .leftControl: 0x01
+        case .function: 0x80_0000
+        }
+    }
+
+    var eventFlag: CGEventFlags {
+        switch self {
+        case .rightCommand: .maskCommand
+        case .rightOption: .maskAlternate
+        case .leftControl: .maskControl
+        case .function: .maskSecondaryFn
+        }
     }
 }

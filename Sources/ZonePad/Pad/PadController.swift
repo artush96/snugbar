@@ -7,6 +7,7 @@ final class PadController {
     /// Quick shortcuts such as Right Command-C finish before this, so the pad doesn't flash.
     private static let revealDelay = Duration.milliseconds(140)
     private static let enabledKey = "isEnabled"
+    private static let lastLayoutKey = "lastLayout"
 
     let model: PadModel
 
@@ -15,17 +16,23 @@ final class PadController {
     private let pointer = PointerGuard()
     private let runner: any ActionRunning
     private let defaults: UserDefaults
-    private var machine: PadMachine
+    private var machine = PadMachine(grid: .large)
     private var reveal: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
+
+    /// True while the settings window records a shortcut, so the hold key can be part of it.
+    var isSuspended = false {
+        didSet { if isSuspended { keys.endHold() } }
+    }
 
     init(model: PadModel, runner: any ActionRunning, defaults: UserDefaults = .standard) {
         self.model = model
         self.runner = runner
         self.defaults = defaults
-        machine = PadMachine(grid: model.layout.grid)
         model.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        model.layoutID = defaults.string(forKey: Self.lastLayoutKey).flatMap(UUID.init)
         keys.onSignal = { [weak self] in self?.handle($0) }
+        followSettings()
         endHoldWhenSessionPauses()
     }
 
@@ -58,9 +65,20 @@ final class PadController {
         pointer.uninstall()
     }
 
+    private func followSettings() {
+        let settings = withObservationTracking {
+            model.store.settings
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followSettings() }
+        }
+        keys.key = settings.holdKey
+        pointer.swipeAxis = settings.swipe.axis
+    }
+
     private func handle(_ signal: HoldKeyMonitor.Signal) {
         switch signal {
-        case .pressed: beginHold()
+        case .pressed:
+            if !isSuspended { beginHold() }
         case .released:
             machine.release()
             endHold()
@@ -79,6 +97,8 @@ final class PadController {
             return
         }
         model.problem = nil
+        if model.store.settings.startLayout == .first { model.layoutID = model.layouts.first?.id }
+        machine.setGrid(model.layout.grid)
         machine.press()
         pointer.begin()
         reveal = Task { [weak self] in
@@ -108,26 +128,53 @@ final class PadController {
         switch event {
         case .entered(let zone):
             showPad()
-            model.highlighted = zone
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            let hasAction = model.layout.zones[zone].action != nil
+            model.highlighted = hasAction ? zone : nil
+            if hasAction { tick(.alignment) }
         case .fired(let zone):
             model.highlighted = nil
             fire(model.layout.zones[zone])
+        case .swiped(let direction):
+            guard let step = model.store.settings.swipe.step(for: direction),
+                let target = model.store.configuration.layout(from: model.layout.id, step: step)
+            else { return }
+            show(target, step: step)
         case nil:
             if !machine.isTracking { model.highlighted = nil }
         }
     }
 
+    private func show(_ layout: PadLayout, step: Int) {
+        model.lastStep = step
+        model.layoutID = layout.id
+        defaults.set(layout.id.uuidString, forKey: Self.lastLayoutKey)
+        machine.setGrid(layout.grid)
+        showPad()
+        tick(.levelChange)
+    }
+
     private func fire(_ zone: Zone) {
+        guard let action = zone.action else { return }
+        if case .goToLayout(let id) = action {
+            guard let index = model.store.configuration.index(of: id) else { return }
+            show(model.layouts[index], step: index < model.layoutIndex ? -1 : 1)
+            return
+        }
+        let title = zone.title(in: model.layouts)
         Task {
             do throws(ActionFailure) {
-                try await runner.run(zone.action)
+                try await runner.run(action)
                 model.problem = nil
             } catch {
-                model.problem = .action(error, zone: zone.name)
+                model.problem = .action(error, zone: title)
                 NSSound.beep()
             }
         }
+    }
+
+    private func tick(_ pattern: NSHapticFeedbackManager.FeedbackPattern) {
+        guard model.store.settings.tapFeedback else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
 
     private func endHoldWhenSessionPauses() {

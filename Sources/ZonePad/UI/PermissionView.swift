@@ -38,8 +38,10 @@ struct PermissionView: View {
     private var picture: some View {
         ZStack(alignment: .top) {
             Theme.Palette.accent
-            PadView(layout: .starter, highlighted: 2)
+            PadView(layout: .everyday, layouts: [], highlighted: 2)
+                .padding(Theme.Space.medium)
                 .frame(width: Theme.Size.pad.width * 0.75, height: Theme.Size.pad.height * 0.75)
+                .background(Theme.Palette.pad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
                 .padding(.top, Theme.Space.large)
             Capsule()
                 .fill(Theme.Palette.finger)

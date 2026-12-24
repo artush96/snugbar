@@ -1,0 +1,121 @@
+import SwiftUI
+import ZonePadCore
+
+/// How a zone presents itself when the user hasn't chosen a name or icon.
+extension Zone {
+    func title(in layouts: [PadLayout]) -> String {
+        if let name, !name.isEmpty { return name }
+        return automaticTitle(in: layouts)
+    }
+
+    func automaticTitle(in layouts: [PadLayout]) -> String {
+        guard let action else { return Strings.empty }
+        switch action {
+        case .openApp(_, let name), .runShortcut(_, let name): return name
+        case .openFile(let path): return FileManager.default.displayName(atPath: path)
+        case .openLink(let url): return url.host() ?? url.absoluteString
+        case .shortcut(let shortcut): return MainActor.assumeIsolated { KeyNames.describe(shortcut) }
+        case .media(let key): return key.title
+        case .system(let action): return action.title
+        case .goToLayout(let id): return layouts.first { $0.id == id }?.name ?? Strings.missingLayout
+        }
+    }
+
+    var automaticSymbol: String {
+        switch action {
+        case nil: "plus"
+        case .openApp: "app"
+        case .openFile: "doc"
+        case .openLink: "globe"
+        case .shortcut: "keyboard"
+        case .media(let key): key.symbol
+        case .system(let action): action.symbol
+        case .runShortcut: "square.stack.3d.up"
+        case .goToLayout: "rectangle.grid.3x2"
+        }
+    }
+}
+
+extension MediaKey {
+    var title: String {
+        switch self {
+        case .previous: Strings.previous
+        case .playPause: Strings.playPause
+        case .next: Strings.next
+        case .volumeDown: Strings.volumeDown
+        case .volumeUp: Strings.volumeUp
+        case .mute: Strings.mute
+        case .brightnessDown: Strings.brightnessDown
+        case .brightnessUp: Strings.brightnessUp
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .previous: "backward.end"
+        case .playPause: "playpause"
+        case .next: "forward.end"
+        case .volumeDown: "speaker.minus"
+        case .volumeUp: "speaker.plus"
+        case .mute: "speaker.slash"
+        case .brightnessDown: "sun.min"
+        case .brightnessUp: "sun.max"
+        }
+    }
+}
+
+extension SystemAction {
+    var title: String {
+        switch self {
+        case .missionControl: Strings.missionControl
+        case .appWindows: Strings.appWindows
+        case .showDesktop: Strings.showDesktop
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .missionControl: "rectangle.3.group"
+        case .appWindows: "macwindow.on.rectangle"
+        case .showDesktop: "menubar.dock.rectangle"
+        }
+    }
+}
+
+extension HoldKey {
+    var title: String {
+        switch self {
+        case .rightCommand: Strings.rightCommand
+        case .rightOption: Strings.rightOption
+        case .leftControl: Strings.leftControl
+        case .function: Strings.function
+        }
+    }
+
+    var mark: String {
+        switch self {
+        case .rightCommand: "⌘"
+        case .rightOption: "⌥"
+        case .leftControl: "⌃"
+        case .function: "fn"
+        }
+    }
+}
+
+/// The app's real icon, or a symbol.
+struct ZoneIcon: View {
+    let zone: Zone
+    let size: CGFloat
+
+    var body: some View {
+        if zone.symbol == nil, case .openApp(let bundleID, _) = zone.action,
+            let icon = AppIcons.icon(bundleID: bundleID)
+        {
+            Image(nsImage: icon).resizable().frame(width: size * 1.3, height: size * 1.3)
+        } else {
+            Image(systemName: zone.symbol ?? zone.automaticSymbol)
+                .font(.system(size: size))
+                .frame(height: size * 1.3)
+        }
+    }
+}

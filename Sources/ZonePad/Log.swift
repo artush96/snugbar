@@ -6,4 +6,5 @@ enum Log {
     private static let subsystem = Bundle.main.bundleIdentifier ?? "ZonePad"
     static let input = Logger(subsystem: subsystem, category: "input")
     static let actions = Logger(subsystem: subsystem, category: "actions")
+    static let config = Logger(subsystem: subsystem, category: "config")
 }

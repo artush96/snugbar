@@ -7,34 +7,49 @@ protocol ActionRunning {
 }
 
 enum ActionFailure: Error, Equatable {
-    case appNotFound
-    case appDidNotOpen
+    case notFound
+    case didNotOpen
     case eventNotCreated
+    case shortcutFailed
 }
 
+/// Runs every action except `goToLayout`, which belongs to `PadController`.
 struct ActionRunner: ActionRunning {
     func run(_ action: ZoneAction) async throws(ActionFailure) {
         switch action {
-        case .openApp(let bundleID): try await openApp(bundleID)
+        case .openApp(let bundleID, _):
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+                throw .notFound
+            }
+            try await openApp(url)
+        case .openFile(let path):
+            guard FileManager.default.fileExists(atPath: path) else { throw .notFound }
+            guard NSWorkspace.shared.open(URL(filePath: path)) else { throw .didNotOpen }
+        case .openLink(let url):
+            guard WebLink.isAllowed(url), NSWorkspace.shared.open(url) else { throw .didNotOpen }
         case .shortcut(let shortcut): try press(shortcut)
         case .media(let key): try press(key)
+        case .system(let action):
+            let url = URL(filePath: "/System/Applications/Mission Control.app")
+            try await openApp(url, arguments: action.arguments)
+        case .runShortcut(let id, _): try await ShortcutsCatalog.run(id)
+        case .goToLayout: assertionFailure("PadController handles layout changes")
         }
     }
 
-    private func openApp(_ bundleID: String) async throws(ActionFailure) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            throw .appNotFound
-        }
+    private func openApp(_ url: URL, arguments: [String] = []) async throws(ActionFailure) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = arguments
         do {
-            _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            _ = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
         } catch {
-            Log.actions.error("Could not open an app: \(error.localizedDescription, privacy: .public)")
-            throw .appDidNotOpen
+            Log.actions.error("Could not open an app: \(error.localizedDescription, privacy: .private)")
+            throw .didNotOpen
         }
     }
 
     private func press(_ shortcut: Shortcut) throws(ActionFailure) {
-        // A private source, so the Command key being held is not mixed into the shortcut.
+        // A private source, so the key being held is not mixed into the shortcut.
         let source = CGEventSource(stateID: .privateState)
         for isDown in [true, false] {
             guard
@@ -61,12 +76,25 @@ struct ActionRunner: ActionRunning {
     }
 }
 
+extension SystemAction {
+    /// What Mission Control's own app understands.
+    var arguments: [String] {
+        switch self {
+        case .missionControl: []
+        case .showDesktop: ["1"]
+        case .appWindows: ["2"]
+        }
+    }
+}
+
 extension MediaKey {
     /// NX_KEYTYPE_* values from ev_keymap.h.
     var systemCode: Int {
         switch self {
         case .volumeUp: 0
         case .volumeDown: 1
+        case .brightnessUp: 2
+        case .brightnessDown: 3
         case .mute: 7
         case .playPause: 16
         case .next: 17

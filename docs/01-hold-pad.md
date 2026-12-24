@@ -4,16 +4,17 @@
 
 **In scope:** a fixed 4 × 3 starter layout, the on-screen pad, pointer hold, app, shortcut, media and volume actions,
 the permission window, the menu with on and off.
-**Out of scope:** editing the layout, other keys, sliders, layouts per app, Magic Trackpad.
+**Out of scope:** sliders, layouts per app, Magic Trackpad. Editing and other keys came with `02`.
 
 ## States (`PadMachine`)
-| State | Key released | Other key | One new finger | Second finger | Finger lifts |
-|---|---|---|---|---|---|
-| idle | – | – | – | – | – |
-| armed | idle | cancelled | tracking | yielded | – |
-| tracking | idle, nothing runs | cancelled | – | yielded | **runs the zone**, armed |
-| yielded | idle | cancelled | – | – | armed once all are up |
-| cancelled | idle | – | – | – | – |
+| State | Key released | Other key | One new finger | Two fingers | Third finger | Finger lifts |
+|---|---|---|---|---|---|---|
+| idle | – | – | – | – | – | – |
+| armed | idle | cancelled | tracking | swiping | yielded | – |
+| tracking | idle, nothing runs | cancelled | – | swiping | yielded | **runs the zone**, armed |
+| swiping | idle | cancelled | – | after 14 mm: **changes layout**, yielded | yielded | yielded, or armed if both lift |
+| yielded | idle | cancelled | – | – | – | armed once all are up |
+| cancelled | idle | – | – | – | – | – |
 
 - Pressing Right Command moves idle to armed, unless another modifier is already down.
 - Fingers resting before the key was pressed are ignored until they lift.
@@ -21,7 +22,9 @@ the permission window, the menu with on and off.
 
 ## Pointer
 The pointer is held and clicks are swallowed only in `tracking`. A mouse, scrolling and two-finger gestures keep
-working. A timer ends the hold if macOS never reports the key release; sleep and user switching end it too.
+working, except where `02` uses them. A timer ends the hold if macOS never reports the key release; sleep and user switching end it too.
+macOS reports a tap as disabled even when ZonePad turned it off itself. Answering that report by turning it off again
+loops forever and burns CPU, so `PointerGuard` only acts when the state really differs.
 
 ## Interface states
 Ready, paused, needs permission, trackpad unavailable, pointer hold refused, action failed. Nothing is loaded from a
@@ -31,16 +34,12 @@ network, so loading and offline are N/A.
 Nothing leaves the Mac and nothing is stored except the on/off switch. ZonePad learns that another key was pressed,
 never which one.
 
-## Known limits
-- Shortcuts use key positions, so ⌃⌘Q can land on another letter on non-QWERTY keyboards. Fix with the editor (2a).
-
 ## Hands-on check
-- [ ] Holding Right Command shows the pad; releasing hides it
-- [ ] Each of the 12 zones does its job
-- [ ] The pointer stays still while a finger is on the pad, and moves normally afterwards
+- [x] Holding Right Command shows the pad; releasing hides it
+- [x] Each of the 12 zones does its job
+- [x] The pointer stays still while a finger is on the pad, and moves normally afterwards
 - [ ] Pressing the trackpad on a zone does not click what is under the pointer
 - [ ] Right Command-C and other shortcuts still work
-- [ ] Two-finger scrolling still works during a hold
 - [ ] A light tick is felt when entering a zone
 - [ ] Works over a full-screen app
 - [ ] Works after sleep
