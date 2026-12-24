@@ -1,0 +1,164 @@
+# 05: Clipboard history
+
+**Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
+Screens and keys: `clipboard/ux-upgrade-spec.md`.
+
+**Status:** plan, waiting for the owner. No app code has been written.
+
+## Scope
+| Group | Features |
+|---|---|
+| Asked for | Double ⌘, Spotlight-like panel with search, 100 items by default or any number up to unlimited, images, videos, screenshots to the clipboard (on by default), icon click opens the history, gear beside the search, two-finger tap for Settings and Quit |
+| Recommended | Pins with names, type filter, preview, plain paste, ⌘1 to ⌘9, delete with undo, delete by time, pause and skip next, excluded apps, words in images, paste several, sound |
+| Only in ZonePad | Clips as trackpad buttons, an "Open clipboard history" action for any button |
+| Later | Pin groups, edit before pasting, drag out of the panel, Apple Shortcuts actions, import from Maccy |
+| Not planned | Sync, link previews, AI, encrypted history (reasons in the UX spec) |
+
+## Settings and defaults
+| Setting | Choices | Default |
+|---|---|---|
+| Save clipboard history | On, off | On, after the first-run screen explains it |
+| Open with | Double ⌘, double ⌥, double ⌃, or a recorded shortcut | Double ⌘ |
+| Keep | 50, 100, 500, 1,000, 5,000, another number, unlimited | 100 |
+| Remove after | Never, 1 day, 1 week, 1 month, 1 year | Never |
+| Save | Text, images, videos and files, each on or off | All on |
+| Largest file to keep | 100 MB, 500 MB, 2 GB, no limit | 500 MB. Above it only the file's place is kept |
+| Space for pictures and files | 1, 2, 5, 10 GB, no limit | 2 GB, oldest first. Shows what is used |
+| Copy new screenshots | On, off | On |
+| Save screen recordings | On, off | On, in the history only |
+| Return | Pastes, only copies | Pastes |
+| Paste as plain text | Always, only with ⇧ | Only with ⇧ |
+| Find words in images | On, off | On |
+| Excluded apps | A list | Passwords, Keychain Access and common password managers |
+| Clear when quitting | On, off | Off |
+
+Pinned items never count and are never removed by a limit.
+
+## Rules
+- **Double ⌘:** two taps, each under 0.25 s and at most 0.3 s apart, with no other key, click or scroll between them.
+  It opens on the second release. ⌘C twice therefore never opens it, and holding Right ⌘ still opens the trackpad pad.
+  Only modifier keys are looked at.
+- **Saving:** never when marked concealed, transient or auto-generated, from an excluded app, or while paused. The same
+  content again moves to the top.
+- **Our own paste** is marked, so it isn't saved as a new copy.
+- **Screenshot:** a new file in the screenshot folder that macOS marked as a screenshot. It goes on the clipboard and
+  becomes the first item. If the user copied something after taking it, it only joins the history, so it never replaces
+  a newer copy.
+- **Pasting:** the panel closes, the item goes on the clipboard, then ⌘V is sent to the app that was in front. Without
+  permission it only copies.
+
+## Steps
+Each step ends with something the owner can try. The next one starts after that check.
+
+### Step 0: Answer the open risks with small tests
+1. Double ⌘ while Siri uses it: does Siri open as well, and where is the setting on macOS 27?
+2. Screenshots: does watching the Desktop show a folder permission, and how long does the floating thumbnail delay the
+   file? About 5 s is expected.
+3. Clipboard set to "ask" for ZonePad: which text appears, and does the watcher stay quiet after "never"?
+4. A panel that takes typing over a full screen app without activating ZonePad.
+5. Full text search in the SQLite of macOS 14, the oldest version we support.
+
+**Done when:** each answer is written here with its evidence, and changes the plan if it must.
+
+### Step 1: Text, from copy to paste
+1. Store: database, unique hash, limit of 100, damaged file kept aside.
+2. Watcher: 4 checks a second, ignore rules, formats kept together.
+3. Double ⌘ detector.
+4. Panel: search, list, arrows, Return, Esc, empty and nothing-found states.
+5. Paste into the app in front, or copy without permission.
+
+**Done when:** copied text in 5 apps comes back with ⌘⌘ Return. Tests cover every rule above. A copied password from
+Passwords is not saved.
+
+### Step 2: The menu bar icon
+1. `NSStatusItem`: click opens the panel, two-finger tap or right click opens the menu.
+2. Menu: Pause, Skip next copy, Trackpad pad, Settings, Quit. The icon shows a pause.
+3. Gear beside the search. Today's pad problems and permission button get their new place.
+
+**Done when:** everything the old menu could do is still reachable, and VoiceOver reads the icon and menu.
+
+### Step 3: Images, videos and files
+1. Pictures as files on disk, thumbnails made at display size, a capped cache.
+2. Copied files and videos: a copy that shares disk space, a first frame as picture, length and size.
+3. Preview beside the list, with video playing on request.
+4. Limits for one file and for all space, and removal of files nothing uses.
+
+**Done when:** a picture, 3 files at once and a 200 MB video come back after their originals are deleted. Pasting a
+picture always gives the copied one.
+
+### Step 4: Screenshots
+1. Watch the folder macOS uses, also after the user changes it.
+2. Put the picture on the clipboard and first in the list, with the newer-copy rule.
+3. First-run explanation before macOS asks for the folder. Declining leaves everything else working.
+4. Recordings join the history.
+
+**Done when:** ⌘⇧4, then ⌘V pastes it, and the file is still on the Desktop.
+
+### Step 5: Settings and privacy
+1. The Clipboard tab with everything in the table above.
+2. Excluded apps, type switches, clear now, clear by time, clear when quitting.
+3. First-run screen: what is saved, where, and the Siri setting if step 0 needs it.
+4. `PRIVACY.md`, `SECURITY.md`, `README.md` and `CLAUDE.md`. The rule "never store app names" changes: the history
+   stores which app a copy came from.
+
+**Done when:** each setting has a test or a hands-on check, and lowering the limit says how many items it removes first.
+
+### Step 6: Everyday actions
+1. Pins with names, folded section.
+2. Type filter, ⌘1 to ⌘9, plain paste, copy only, delete with undo, ⌘K menu.
+3. Links, email addresses and colours recognised, with Open link and a colour sample.
+4. Select several and paste them in order.
+
+**Done when:** every action works with the keyboard alone and appears in ⌘K with its key.
+
+### Step 7: Words in images
+1. Read text in the background at low priority, one picture at a time. The first run loads a model for about 40 s.
+2. Search it, and Copy text from image.
+
+**Done when:** a screenshot is found by a word in it, and the app stays responsive during the first run.
+
+### Step 8: Clips on the trackpad
+1. An "Open clipboard history" action for any button.
+2. A "Recent clips" layout whose buttons are the last copies. Lift to paste.
+3. Secret-looking or excluded copies never show, as they are never saved.
+
+**Done when:** hold Right ⌘, lift on a clip, and it is pasted.
+
+### Step 9: Audit
+| Measure | Goal |
+|---|---|
+| Panel visible after double ⌘ | Under 100 ms |
+| Search per letter, 100,000 items | Under 50 ms |
+| CPU while idle | Under 0.5% |
+| Memory after 24 hours and 2,000 copies | Under 120 MB, not growing |
+| Copies lost in 500 quick ones | 0 at 0.3 s apart |
+| Pointer and trackpad behaviour | Same as before |
+
+Also: a numbered list of findings, an old settings file, a full disk, quitting during a save, large text, VoiceOver,
+Intel and macOS 14 where a machine is available.
+
+**Done when:** no serious finding is open, and accepted risks are written in `00-plan.md`.
+
+### Step 10: Release
+1. README with pictures, the one official download address and a warning about copies.
+2. Version, change list, release zip, clean clone check.
+3. The owner uploads. Notarization stays optional.
+
+**Done when:** a person without the project installs it from GitHub and pastes an old copy.
+
+## Risks
+| Risk | What we do |
+|---|---|
+| Siri also uses double ⌘ | Explain the setting, offer double ⌥ or a shortcut |
+| Apple starts asking before apps read the clipboard | Handle "ask" and "never", explain what to choose |
+| Floating thumbnail delays the screenshot file | Say so. The user can turn it off, or ⌃ with the shortcut copies at once |
+| Private things in the history | Marked copies never saved, excluded apps, pause, clear. An app that doesn't mark a secret can't be recognised |
+| The history isn't encrypted by ZonePad | Readable only by the user's account; FileVault protects the disk; said plainly |
+| A copy replaced within 0.25 s is missed | Accepted, as in other apps that check on a timer |
+| Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
+
+## Decisions for the owner
+1. Panel: list, list with preview (recommended), or cards.
+2. Return pastes at once (recommended), or only copies.
+3. Space for pictures and files: 2 GB by default (recommended), or no limit.
+4. The order of the steps, and whether step 8 belongs in the first release.

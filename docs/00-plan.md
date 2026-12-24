@@ -18,6 +18,7 @@
 | 2f | Control pad and always on (`04-control-pad.md`) | Built, waiting for the hands-on check |
 | 2g | Sliders or buttons at all four edges, keyboard light, media time (`04-control-pad.md`) | Built, waiting for the hands-on check |
 | 2h | Later: ready-made layout templates, zones taller than one row | Not started |
+| 6 | Clipboard history (`05-clipboard-history.md`, research in `clipboard/`) | Planned, waiting for the owner's decisions |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
