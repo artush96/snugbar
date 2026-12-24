@@ -26,10 +26,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: model, runner: ActionRunner(copies: history), copies: history)
     private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
     private(set) lazy var permissionWindow = PermissionWindow { [weak self] in self?.start() }
-    private(set) lazy var settingsWindow = SettingsWindow(model: model, history: history) { [weak self] in
-        self?.controller.isSuspended = $0
-        self?.history.isSuspended = $0
-    }
+    private(set) lazy var settingsWindow = SettingsWindow(
+        model: model, history: history,
+        actions: SettingsView.Actions(
+            setSuspended: { [weak self] in
+                self?.controller.isSuspended = $0
+                self?.history.isSuspended = $0
+            },
+            setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
+            allowAccess: { [weak self] in self?.permissionWindow.show() }))
     private var overlay: OverlayPanel?
     private var statusItem: StatusItem?
     private var hasReplied = false
@@ -37,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
         overlay = OverlayPanel(model: model)
-        history.openSettings = { [weak self] in self?.settingsWindow.show(.clipboard) }
+        history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
         history.allowAccess = { [weak self] in self?.permissionWindow.show() }
         statusItem = StatusItem(
             model: model, history: history,

@@ -41,7 +41,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - **Skip next copy** also counts for a screenshot.
 - A screenshot never replaces something copied after it was taken. It still joins the history.
 - An old screenshot that is moved or renamed is not a new one.
-- If macOS refuses the folder, the Clipboard settings say so, with buttons to allow it and to try again.
+- If macOS refuses the folder, What to save says so, with buttons to allow it and to try again.
 - No recording was found on the owner's Mac, so it is not confirmed that macOS marks recordings in the same way.
 
 ## Notes on step 5
@@ -82,7 +82,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - Two new actions for any button: **Open clipboard history** and **Paste copy** 1 to 16. They also work as one of
   several actions, on a control pad, and in imported layouts, where the review shows them like any other action.
 - The **Clips** layout has the last 11 copies and the history in the corner. It is an ordinary layout, added with a
-  button in the Clipboard settings, because the history is off for new users.
+  button under Open and paste, because the history is off for new users.
 - The copies are read once when the key goes down. A button pastes what it shows, also when something new is copied
   during the hold. An always-on pad has no such moment, so it pastes the newest at that time.
 - Pasting from a button doesn't move the copy to the top, so every button keeps its place.

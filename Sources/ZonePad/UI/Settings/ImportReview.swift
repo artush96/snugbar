@@ -33,7 +33,7 @@ struct ImportReview: View {
                 }
             }
         }
-        .foregroundStyle(Theme.Palette.ink)
+        .foregroundStyle(Theme.Palette.onWindow)
         .padding(Theme.Space.large)
         .frame(width: Theme.Size.stepPicker.width, height: Theme.Size.stepPicker.height)
         .background(Theme.Palette.window)

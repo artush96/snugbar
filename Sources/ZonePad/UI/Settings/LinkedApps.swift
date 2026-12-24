@@ -10,11 +10,9 @@ struct LinkedApps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             HStack {
-                Text(Strings.autoTitle).font(Theme.Typeface.heading)
+                Text(Strings.autoTitle).font(Theme.Typeface.label)
                 Spacer()
-                FilledButton(title: Strings.addApp, kind: .plain) { isChoosing = true }
-                    .disabled(!canAdd)
-                    .opacity(canAdd ? 1 : 0.4)
+                Button(Strings.addApp) { isChoosing = true }.disabled(!canAdd)
             }
             if !layout.apps.isEmpty {
                 AppChips(apps: layout.apps) { app in store.edit { $0.unlink(app.bundleID) } }
@@ -71,7 +69,7 @@ struct AppChips: View {
             .help(Strings.removeApp(app.name))
         }
         .padding(.leading, Theme.Space.small)
-        .background(Theme.Palette.quiet, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .background(Theme.Palette.control, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
     }
 }
 

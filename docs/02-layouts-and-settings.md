@@ -28,8 +28,23 @@ Apple Shortcut, go to layout.
 - Opening a linked layout doesn't count as "last used"; swiping or jumping to one does.
 - The front app is never logged or stored. Only the apps the user links are saved.
 
-## Settings
-Key, swipe directions, reverse, loop, first or last used layout, pad position and size, tap feedback, open at login.
+## Settings window
+| Group | Page | What is there |
+|---|---|---|
+| Trackpad | Layouts | Layouts in swiping order, the chosen one, and a panel for one button or edge, or the whole layout. Import and export |
+| | Pad | On or off, hold key, always on, start layout, position, size |
+| | Gestures | Two-finger swipe, sliding along an edge, tap feedback |
+| Clipboard history | What to save | On or off, kinds, screenshots, words in images |
+| | Open and paste | Double key press, shortcut, Return, formatting, the Clips layout |
+| | Storage and privacy | What is stored, limits, apps to leave out, clearing |
+| App | General | Open at login, menu bar icon, permission, version |
+
+- One place for each setting. Always on is under Pad, because only one layout can have it; the layout shows a label.
+- The window reopens on the last page, kept in user defaults.
+- Search covers the titles of the settings and pages (`SettingsSearch`). Add a title there with every new setting.
+- Glass only on the two floating panels and the undo buttons, as Apple advises. It is solid with Reduce transparency.
+- macOS 27 draws its own sidebars edge to edge, so the floating panels are ours (`Glass`).
+- The window follows light and dark mode. The pad itself is always dark.
 
 ## Known limits
 - Shortcuts that macOS catches first, such as ⌘Space, can't be recorded. The common list covers them.

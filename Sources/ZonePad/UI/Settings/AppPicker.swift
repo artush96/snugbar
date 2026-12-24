@@ -42,7 +42,7 @@ struct AppPicker: View {
             }
         }
         .font(Theme.Typeface.body)
-        .foregroundStyle(Theme.Palette.ink)
+        .foregroundStyle(Theme.Palette.onWindow)
         .padding(Theme.Space.large)
         .frame(width: Theme.Size.picker.width, height: Theme.Size.picker.height)
         .background(Theme.Palette.window)

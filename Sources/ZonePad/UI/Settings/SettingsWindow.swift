@@ -5,38 +5,51 @@ import SwiftUI
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private let model: PadModel
     private let history: HistoryController
-    private let place = SettingsPlace()
-    private let setSuspended: @MainActor (Bool) -> Void
+    private let place: SettingsPlace
+    private let actions: SettingsView.Actions
     private var window: NSWindow?
 
-    init(model: PadModel, history: HistoryController, setSuspended: @escaping @MainActor (Bool) -> Void) {
+    init(
+        model: PadModel, history: HistoryController,
+        place: SettingsPlace = SettingsPlace(defaults: .standard),
+        actions: SettingsView.Actions
+    ) {
+        self.place = place
         self.model = model
         self.history = history
-        self.setSuspended = setSuspended
+        self.actions = actions
     }
 
-    /// - Parameter tab: nil keeps the one used last.
-    func show(_ tab: SettingsPlace.Tab? = nil) {
-        if let tab { place.tab = tab }
+    /// - Parameter pane: nil keeps the one used last.
+    func show(_ pane: SettingsPane? = nil) {
+        if let pane { place.pane = pane }
         let window = window ?? makeWindow()
         self.window = window
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
+        // Otherwise macOS marks the first button it finds, as if the user had chosen it.
+        window.makeFirstResponder(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
-        setSuspended(false)
+        actions.setSuspended(false)
         window = nil
     }
 
     private func makeWindow() -> NSWindow {
-        let view = SettingsView(
-            store: model.store, startLayout: model.layout.id, setSuspended: setSuspended, history: history,
-            place: place)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = Strings.appName
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.appearance = NSAppearance(named: .aqua)
+        let host = NSHostingController(
+            rootView: SettingsView(model: model, history: history, place: place, actions: actions))
+        // Without this, scrolling areas reach up behind the title bar and catch clicks meant for the panel's tabs.
+        host.safeAreaRegions = []
+        let window = NSWindow(contentViewController: host)
+        window.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
+        window.title = Strings.settings
+        // The pages reach the top of the window. An empty toolbar gives its three buttons room in the sidebar.
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unified
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setContentSize(Theme.Size.settingsWindow)

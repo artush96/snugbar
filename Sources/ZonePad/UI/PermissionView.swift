@@ -30,7 +30,7 @@ struct PermissionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: Theme.Size.permissionWidth)
-        .foregroundStyle(Theme.Palette.ink)
+        .foregroundStyle(Theme.Palette.onWindow)
         .background(Theme.Palette.window)
     }
 

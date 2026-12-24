@@ -7,13 +7,20 @@ import ZonePadCore
 struct ShortcutRecorder: View {
     let shortcut: Shortcut?
     let setSuspended: @MainActor (Bool) -> Void
+    /// An ordinary button, for a form.
+    var isSmall = false
     let record: (Shortcut) -> Void
 
     @State private var monitor: Any?
 
     var body: some View {
-        FilledButton(title: title, kind: monitor == nil ? .primary : .accent, fillsWidth: true) {
-            monitor == nil ? start() : stop()
+        Group {
+            if isSmall {
+                Button(title, action: toggle)
+            } else {
+                FilledButton(
+                    title: title, kind: monitor == nil ? .primary : .accent, fillsWidth: true, action: toggle)
+            }
         }
         .onDisappear(perform: stop)
     }
@@ -22,6 +29,8 @@ struct ShortcutRecorder: View {
         if monitor != nil { return Strings.recording }
         return shortcut.map(KeyNames.describe) ?? Strings.record
     }
+
+    private func toggle() { monitor == nil ? start() : stop() }
 
     private func start() {
         setSuspended(true)

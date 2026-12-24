@@ -17,6 +17,7 @@
 | 2e | Edge sliders, several actions, wide zones, import and export, Magic Trackpad (`03-sliders-steps-sharing.md`) | Built, waiting for the hands-on check |
 | 2f | Control pad and always on (`04-control-pad.md`) | Built, waiting for the hands-on check |
 | 2g | Sliders or buttons at all four edges, keyboard light, media time (`04-control-pad.md`) | Built, waiting for the hands-on check |
+| 2i | Settings window with seven pages, search, dark mode and glass (`02-layouts-and-settings.md`) | Built, waiting for the hands-on check |
 | 2h | Later: ready-made layout templates, zones taller than one row | Not started |
 | 6 | Clipboard history (`05-clipboard-history.md`, research in `clipboard/`) | Steps 1 to 8 of 10 built (text, menu bar icon, images and files, screenshots, settings, everyday actions, words in images, clips on the trackpad). Step 8 is waiting for the hands-on check |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |

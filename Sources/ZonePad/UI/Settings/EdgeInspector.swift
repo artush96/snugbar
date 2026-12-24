@@ -13,14 +13,10 @@ struct EdgeInspector: View {
 
     var body: some View {
         InspectorSection(title: Strings.placeTitle(edge.title)) {
-            HStack(spacing: Theme.Space.small) {
-                ForEach(EdgePart.Kind.allCases, id: \.self) { kind in
-                    ChoiceButton(isOn: part.kind == kind, fill: Theme.Palette.ink) {
-                        change { $0.kind = kind }
-                    } content: {
-                        Text(kind.title)
-                    }
-                }
+            Segments(
+                title: Strings.placeKind, values: EdgePart.Kind.allCases, selection: binding(\.kind)
+            ) {
+                Text($0.title)
             }
             if part.kind == .off { note(Strings.offNote) }
         }
@@ -28,40 +24,32 @@ struct EdgeInspector: View {
         case .off: EmptyView()
         case .slider:
             InspectorSection(title: Strings.slides) {
-                ForEach(EdgeSlider.functions, id: \.self) { slider in
-                    ChoiceButton(isOn: part.slider == slider, fill: Theme.Palette.ink) {
-                        change { $0.slider = slider }
-                    } content: {
-                        Label(slider.title, systemImage: slider.symbol)
+                Picker(Strings.slides, selection: binding(\.slider)) {
+                    ForEach(EdgeSlider.functions, id: \.self) {
+                        Label($0.title, systemImage: $0.symbol).tag($0)
                     }
                 }
+                .labelsHidden()
                 if part.slider == .media { note(Strings.mediaNote) }
                 note(Strings.cancelNote)
             }
             if part.slider == .media {
                 InspectorSection(title: Strings.skipButtons) {
-                    HStack(spacing: Theme.Space.small) {
-                        ForEach(EdgePart.skips, id: \.self) { seconds in
-                            ChoiceButton(isOn: part.skip == seconds, fill: Theme.Palette.ink) {
-                                change { $0.skip = seconds }
-                            } content: {
-                                Text(seconds == 0 ? Strings.off : Strings.seconds(seconds))
-                            }
-                        }
+                    Segments(
+                        title: Strings.skipButtons, values: EdgePart.skips, selection: binding(\.skip)
+                    ) {
+                        Text($0 == 0 ? Strings.off : Strings.seconds($0))
                     }
                     if part.skip > 0 { note(Strings.skipNote) }
                 }
             }
         case .buttons:
             InspectorSection(title: Strings.buttonCount) {
-                HStack(spacing: Theme.Space.small) {
-                    ForEach(1...PadEdge.maxButtons, id: \.self) { count in
-                        ChoiceButton(isOn: part.buttons == count, fill: Theme.Palette.ink) {
-                            change { $0.buttons = count }
-                        } content: {
-                            Text("\(count)")
-                        }
-                    }
+                Segments(
+                    title: Strings.buttonCount, values: Array(1...PadEdge.maxButtons),
+                    selection: binding(\.buttons)
+                ) {
+                    Text("\($0)")
                 }
             }
         }
@@ -72,6 +60,10 @@ struct EdgeInspector: View {
             .font(Theme.Typeface.note)
             .foregroundStyle(Theme.Palette.onWindowMuted)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<EdgePart, Value> & Sendable) -> Binding<Value> {
+        Binding(get: { part[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
     }
 
     private func change(_ edit: (inout EdgePart) -> Void) {

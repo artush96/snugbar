@@ -7,12 +7,18 @@ struct FilledButton: View {
         var fill: Color {
             switch self {
             case .accent: Theme.Palette.accent
-            case .primary: Theme.Palette.ink
-            case .plain: Theme.Palette.quiet
+            case .primary: Theme.Palette.emphasis
+            case .plain: Theme.Palette.control
             }
         }
 
-        var text: Color { self == .primary ? Theme.Palette.onPad : Theme.Palette.ink }
+        var text: Color {
+            switch self {
+            case .accent: Theme.Palette.ink
+            case .primary: Theme.Palette.onEmphasis
+            case .plain: Theme.Palette.onWindow
+            }
+        }
     }
 
     let title: String
@@ -40,7 +46,6 @@ struct FilledButton: View {
 /// One choice out of several, shown side by side.
 struct ChoiceButton<Content: View>: View {
     let isOn: Bool
-    var fill = Theme.Palette.accent
     let action: () -> Void
     @ViewBuilder let content: Content
 
@@ -49,9 +54,9 @@ struct ChoiceButton<Content: View>: View {
             content
                 .font(Theme.Typeface.label)
                 .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget)
-                .foregroundStyle(isOn && fill == Theme.Palette.ink ? Theme.Palette.onPad : Theme.Palette.ink)
+                .foregroundStyle(isOn ? Theme.Palette.ink : Theme.Palette.onWindow)
                 .background(
-                    isOn ? fill : Theme.Palette.quiet,
+                    isOn ? Theme.Palette.accent : Theme.Palette.control,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.control)
                 )
                 .contentShape(Rectangle())
@@ -78,6 +83,7 @@ struct OptionRow<Icon: View>: View {
                 Text(detail).foregroundStyle(isOn ? Theme.Palette.ink : Theme.Palette.onWindowMuted)
             }
             .font(Theme.Typeface.body)
+            .foregroundStyle(isOn ? Theme.Palette.ink : Theme.Palette.onWindow)
             .padding(.horizontal, Theme.Space.medium)
             .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
             .background(isOn ? Theme.Palette.accent : .clear)

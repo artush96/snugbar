@@ -38,7 +38,7 @@ struct SymbolPicker: View {
             }
             .frame(height: 300)
         }
-        .foregroundStyle(Theme.Palette.ink)
+        .foregroundStyle(Theme.Palette.onWindow)
         .padding(Theme.Space.large)
         .background(Theme.Palette.window)
     }

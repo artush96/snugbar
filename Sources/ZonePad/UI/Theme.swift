@@ -13,14 +13,29 @@ enum Theme {
         static let ink = Color(red: 0.086, green: 0.094, blue: 0.106)
         static let onPad = Color(red: 0.953, green: 0.957, blue: 0.961)
         static let onPadMuted = Color(red: 0.765, green: 0.784, blue: 0.808)
-        static let window = Color.white
-        static let onWindowMuted = Color(red: 0.290, green: 0.314, blue: 0.345)
-        static let quiet = Color(red: 0.925, green: 0.933, blue: 0.941)
-        static let field = Color.white
-        static let fieldEdge = Color(red: 0.553, green: 0.576, blue: 0.608)
-        static let sidebar = Color(red: 0.961, green: 0.961, blue: 0.965)
-        static let trackpad = Color(red: 0.788, green: 0.800, blue: 0.816)
-        static let warning = Color(red: 1.0, green: 0.914, blue: 0.769)
+        // Windows follow light and dark mode. `ink` and the pad's colours never change.
+        static let onWindow = adaptive(0x16181B, dark: 0xF3F4F5)
+        static let onWindowMuted = adaptive(0x4A5058, dark: 0xB9BEC7)
+        static let window = adaptive(0xFFFFFF, dark: 0x1E2126)
+        /// Over the blurred desktop, so text stays readable on any wallpaper.
+        static let windowTint = adaptive(0xF3F5F8, dark: 0x1E2126).opacity(0.8)
+        static let field = adaptive(0xFFFFFF, dark: 0x2B2F35)
+        static let fieldEdge = adaptive(0x8D939B, dark: 0x7D838C)
+        static let sidebar = adaptive(0xF5F5F6, dark: 0x25282D)
+        static let trackpad = adaptive(0xC9CCD0, dark: 0x4A4F57)
+        static let zoneOnWindow = adaptive(0xF7F8F9, dark: 0x2B2F35)
+        static let warning = adaptive(0xFFE9C4, dark: 0x5A4216)
+        /// A chosen option or the main button.
+        static let emphasis = adaptive(0x16181B, dark: 0xD5F24A)
+        static let onEmphasis = adaptive(0xF3F4F5, dark: 0x16181B)
+        /// A switch that is on. Its white knob needs a darker green than `accent`.
+        static let switchOn = adaptive(0x16181B, dark: 0x6F8A12)
+        /// The track behind side-by-side choices, and the raised part on the chosen one.
+        static let control = Color.primary.opacity(0.09)
+        static let segment = adaptive(0xFFFFFF, dark: 0xD5F24A)
+        static let onSegment = ink
+        static let granted = adaptive(0x1D7A34, dark: 0x8BE28F)
+        static let desktop = adaptive(0x3F8CC4, dark: 0x1F5D78)
         static let finger = Color(red: 0.851, green: 0.553, blue: 0.424)
         static let fingernail = Color(red: 0.965, green: 0.804, blue: 0.714)
         /// Behind text on glass, so it stays readable over any wallpaper. Follows light and dark mode.
@@ -29,6 +44,17 @@ enum Theme {
         static let glassSelection = Color.primary.opacity(0.14)
         static let glassHover = Color.primary.opacity(0.07)
         static let glassMuted = Color.primary.opacity(0.8)
+
+        private static func adaptive(_ light: Int, dark: Int) -> Color {
+            Color(
+                nsColor: NSColor(name: nil) { appearance in
+                    let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    let value = isDark ? dark : light
+                    return NSColor(
+                        srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
+                        blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+                })
+        }
     }
 
     enum Space {
@@ -42,6 +68,7 @@ enum Theme {
         static let control: CGFloat = 12
         static let zone: CGFloat = 15
         static let pad: CGFloat = 28
+        static let panel: CGFloat = 18
         static let history: CGFloat = 32
         static let historyRow: CGFloat = 24
         static let historyPicture: CGFloat = 6
@@ -65,12 +92,25 @@ enum Theme {
         static let permissionWidth: CGFloat = 640
         static let permissionPicture: CGFloat = 180
         static let settingsWindow = CGSize(width: 1160, height: 740)
-        static let settingsMinimum = CGSize(width: 1000, height: 620)
-        static let sidebar: CGFloat = 220
-        static let inspector: CGFloat = 330
+        static let settingsMinimum = CGSize(width: 1060, height: 620)
+        static let sidebar: CGFloat = 226
+        static let sidebarRow: CGFloat = 34
+        static let segment: CGFloat = 28
+        static let undoHeight: CGFloat = 36
+        /// Between a floating panel and the edge of the window.
+        static let panelMargin: CGFloat = 10
+        /// Room for the window's three buttons.
+        static let titleBar: CGFloat = 40
+        static let inspector: CGFloat = 300
         static let editorRow: CGFloat = 118
         static let controlsEditor: CGFloat = 440
-        static let generalWidth: CGFloat = 780
+        static let formWidth: CGFloat = 680
+        static let shortcutField: CGFloat = 220
+        static let limitField: CGFloat = 90
+        static let layoutPicture = CGSize(width: 76, height: 46)
+        static let layoutTile: CGFloat = 122
+        /// The small pictures at the top of a page.
+        static let preview: CGFloat = 130
         static let picker = CGSize(width: 420, height: 520)
         static let stepPicker = CGSize(width: 420, height: 640)
         static let rowIcon: CGFloat = 28
@@ -99,6 +139,10 @@ enum Theme {
         static let body = Font.system(size: 15)
         static let label = Font.system(size: 14, weight: .semibold)
         static let note = Font.system(size: 13)
+        static let pageTitle = Font.system(size: 22, weight: .bold)
+        static let row = Font.system(size: 13)
+        static let rowChosen = Font.system(size: 13, weight: .semibold)
+        static let caption = Font.system(size: 11, weight: .medium)
         static let zoneIcon = Font.system(size: 26)
         static let smallIcon = Font.system(size: 16)
         static let search = Font.system(size: 24)

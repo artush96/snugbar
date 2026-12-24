@@ -32,17 +32,11 @@ struct ActionPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.large) {
             InspectorSection(title: Strings.action) {
-                LazyVGrid(
-                    columns: [GridItem(spacing: Theme.Space.small), GridItem()], spacing: Theme.Space.small
-                ) {
-                    ForEach(kinds, id: \.self) { item in
-                        ChoiceButton(isOn: item == kind, fill: Theme.Palette.ink) {
-                            draft = item
-                        } content: {
-                            Text(item.title)
-                        }
-                    }
+                Picker(Strings.action, selection: Binding(get: { kind }, set: { draft = $0 })) {
+                    if kind == nil { Text(Strings.chooseAction).tag(ActionKind?.none) }
+                    ForEach(kinds, id: \.self) { Text($0.title).tag(ActionKind?.some($0)) }
                 }
+                .labelsHidden()
             }
             if let kind { options(for: kind) }
         }
@@ -241,7 +235,7 @@ extension ActionKind {
         case .link: Strings.kindLink
         case .appleShortcut: Strings.kindAppleShortcut
         case .layout: Strings.kindLayout
-        case .clipboard: Strings.clipboardTab
+        case .clipboard: Strings.historyTitle
         case .sequence: Strings.kindSequence
         }
     }

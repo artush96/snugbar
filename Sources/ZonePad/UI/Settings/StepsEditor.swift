@@ -100,7 +100,7 @@ private struct StepPicker: View {
             }
             .padding(Theme.Space.large)
         }
-        .foregroundStyle(Theme.Palette.ink)
+        .foregroundStyle(Theme.Palette.onWindow)
         .frame(width: Theme.Size.stepPicker.width, height: Theme.Size.stepPicker.height)
         .background(Theme.Palette.sidebar)
     }

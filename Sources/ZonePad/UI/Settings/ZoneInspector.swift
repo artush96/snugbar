@@ -81,16 +81,12 @@ struct ZoneInspector: View {
     @ViewBuilder private var widthChoice: some View {
         if let layout, layout.maxColumns(at: index) > 1 {
             InspectorSection(title: Strings.width) {
-                HStack(spacing: Theme.Space.small) {
-                    ForEach(1...layout.maxColumns(at: index), id: \.self) { width in
-                        ChoiceButton(isOn: layout.columns(of: index) == width, fill: Theme.Palette.ink) {
-                            change { $0.width = width }
-                        } content: {
-                            Text("\(width)")
-                        }
-                        .accessibilityLabel(Strings.columns(width))
-                        .help(Strings.columns(width))
-                    }
+                Segments(
+                    title: Strings.width, values: Array(1...layout.maxColumns(at: index)),
+                    selection: Binding(
+                        get: { layout.columns(of: index) }, set: { width in change { $0.width = width } })
+                ) {
+                    Text("\($0)").accessibilityLabel(Strings.columns($0))
                 }
                 if layout.columns(of: index) > 1 {
                     Text(Strings.widthNote)

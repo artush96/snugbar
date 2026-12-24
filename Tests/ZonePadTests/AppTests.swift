@@ -178,6 +178,33 @@ struct AppTests {
         #expect(relay.isCurrent(second))
     }
 
+    @Test func everySettingCanBeFound() {
+        for pane in SettingsPane.allCases {
+            #expect(SettingsSearch.all.contains { $0.pane == pane })
+        }
+        #expect(Set(SettingsPane.Group.allCases.flatMap(\.panes)) == Set(SettingsPane.allCases))
+        #expect(SettingsSearch.results(for: " ").isEmpty)
+        #expect(SettingsSearch.results(for: "nothing like this").isEmpty)
+        #expect(SettingsSearch.results(for: "SCREENSHOT").map(\.pane) == [.saving])
+        // Words match the setting or its page, in any order.
+        #expect(
+            SettingsSearch.results(for: "size pad")
+                == [SettingsSearch.Result(title: Strings.sizeTitle, pane: .pad)])
+        // The sidebar tells results apart by their titles.
+        #expect(Set(SettingsSearch.all.map(\.title)).count == SettingsSearch.all.count)
+    }
+
+    @Test func settingsReopenOnTheLastPage() throws {
+        let name = "zonepad-tests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(SettingsPlace(defaults: defaults).pane == .layouts)
+        SettingsPlace(defaults: defaults).pane = .storage
+        #expect(SettingsPlace(defaults: defaults).pane == .storage)
+        defaults.set("removed page", forKey: "settingsPane")
+        #expect(SettingsPlace(defaults: defaults).pane == .layouts)
+    }
+
     /// Writes the screens as images when ZONEPAD_SNAPSHOTS names a folder, to compare with the mockup.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ZONEPAD_SNAPSHOTS"] != nil))
     func snapshots() throws {
@@ -275,20 +302,20 @@ struct AppTests {
         }
         for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
             try save(
-                LayoutsTab(
+                LayoutsPane(
                     store: everywhere.store, startLayout: everywhere.layout.id, zone: zone,
-                    setSuspended: { _ in }
+                    place: SettingsPlace(), setSuspended: { _ in }
                 )
                 .frame(width: Theme.Size.settingsWindow.width, height: 1000)
                 .background(Theme.Palette.window),
                 to: folder.appending(path: "\(name).png"))
         }
         try save(
-            SettingsView(
-                store: store, startLayout: pad, setSuspended: { _ in }, history: history,
-                place: SettingsPlace(.layouts)
+            LayoutsPane(
+                store: store, startLayout: pad, place: SettingsPlace(), setSuspended: { _ in }
             )
-            .frame(width: Theme.Size.settingsWindow.width, height: 1180),
+            .frame(width: Theme.Size.settingsWindow.width, height: 1000)
+            .background(Theme.Palette.window),
             to: folder.appending(path: "controls-editor.png"))
         try save(
             PermissionView(era: .protectionOverride, openSettings: {}, dismiss: {}),
@@ -296,29 +323,31 @@ struct AppTests {
         try save(
             ImportReview(layouts: store.configuration.layouts, add: {}),
             to: folder.appending(path: "import.png"))
-        for (name, tab, height) in [
-            ("layouts", SettingsPlace.Tab.layouts, 940.0), ("general", .general, 1400),
-            ("clipboard", .clipboard, 1900),
-        ] {
+        let actions = SettingsView.Actions(
+            setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {})
+        for pane in SettingsPane.allCases {
             let view = SettingsView(
-                store: store, startLayout: model.layout.id, setSuspended: { _ in }, history: history,
-                place: SettingsPlace(tab))
-            try save(
-                view.frame(width: Theme.Size.settingsWindow.width, height: height),
-                to: folder.appending(path: "\(name).png"))
+                model: model, history: history, place: SettingsPlace(pane), actions: actions)
+            for isDark in [false, true] {
+                try save(
+                    view.frame(width: Theme.Size.settingsWindow.width, height: 900),
+                    to: folder.appending(path: "\(pane.rawValue)\(isDark ? "-dark" : "").png"),
+                    isDark: isDark)
+            }
         }
         try save(
-            LayoutsTab(
-                store: clips.store, startLayout: clips.layout.id, zone: 11, setSuspended: { _ in }
+            LayoutsPane(
+                store: clips.store, startLayout: clips.layout.id, zone: 11, place: SettingsPlace(),
+                setSuspended: { _ in }
             )
             .frame(width: Theme.Size.settingsWindow.width, height: 1300)
             .background(Theme.Palette.window),
             to: folder.appending(path: "clips-editor.png"))
     }
 
-    private func save(_ view: some View, to url: URL) throws {
+    private func save(_ view: some View, to url: URL, isDark: Bool = false) throws {
         let host = NSHostingView(rootView: view)
-        host.appearance = NSAppearance(named: .aqua)
+        host.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         host.frame.size = host.fittingSize
         // Lists draw their rows only inside a window. This one is never shown.
         let window = NSWindow(
