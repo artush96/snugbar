@@ -43,3 +43,11 @@ Invented property lists: broken, binary, huge, missing keys, odd characters. Nam
 - [ ] The list agrees with LaunchControl on this Mac
 - [ ] An item turned off stays off after a restart
 - [ ] An installer that adds an item causes one message
+
+## State, 2026-12-25
+Built: steps 1 to 3 and 5. The list of the owner's Mac (25 items) loads in 0.1 second.
+Different from the plan: items for the whole Mac are shown but not changed, so no password is ever asked. An item can be removed only
+when it is the user's own and its program is gone or its file is damaged.
+Found on the way: waiting for a command line tool could hang for good. Fixed in `CommandTool`, with a test.
+Not built: start and stop by hand, the form for simple jobs, leftovers through the finder of tool 7.
+Not tested by hand: turning a real item off and on.

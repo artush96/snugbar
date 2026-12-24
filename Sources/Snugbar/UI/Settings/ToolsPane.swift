@@ -56,6 +56,11 @@ extension ToolID {
         case .watch: Strings.toolWatchNote
         case .mirror: Strings.toolMirrorNote
         case .mouse: Strings.toolMouseNote
+        case .keys: Strings.toolKeysNote
+        case .uninstaller: Strings.toolUninstallerNote
+        case .cleaner: Strings.toolCleanerNote
+        case .stats: Strings.toolStatsNote
+        case .background: Strings.toolBackgroundNote
         }
     }
 
@@ -66,6 +71,11 @@ extension ToolID {
         case .watch: \.watch.isOn
         case .mirror: \.mirror.isOn
         case .mouse: \.mouse.isOn
+        case .keys: \.keys.isOn
+        case .uninstaller: \.uninstaller.isOn
+        case .cleaner: \.cleaner.isOn
+        case .stats: \.stats.isOn
+        case .background: \.background.isOn
         }
     }
 }

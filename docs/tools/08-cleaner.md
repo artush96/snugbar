@@ -60,3 +60,9 @@ during the scan; stopping in the middle; a full disk; cloud files that are not o
 - [ ] Cleaning Safari and Xcode caches, then both still work
 - [ ] Undo returns a large file
 - [ ] After closing the page no second process is left
+
+## State, 2026-12-25
+Built: steps 1 to 4, and the reminder. A scan of the owner's Mac took 16 seconds in its own process.
+Different from the plan: caches also go to the Trash, never away at once. No command of another tool is run. macOS' own caches stay.
+Not built: map of the disk, duplicates, Docker, unused apps, plug-ins, broken links, Android and JetBrains, simulators.
+Not tested by hand: everything in the list above. Nothing on the owner's Mac was removed.

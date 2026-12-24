@@ -27,6 +27,8 @@ final class ToolHost {
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let make: (@MainActor (ToolID, ConfigStore) -> any Tool)?
     @ObservationIgnored private var isRunning = false
+    /// Shows the page of a tool, when a message of it was clicked.
+    @ObservationIgnored var openPage: ((ToolID) -> Void)?
 
     @ObservationIgnored var isSuspended = false {
         didSet { for tool in tools.values { tool.isSuspended = isSuspended } }
@@ -47,6 +49,13 @@ final class ToolHost {
             DeviceWatch(settings: settings, isOwnCamera: { [weak self] in self?.mirror?.isOpen == true })
         case .mirror: Mirror(settings: settings)
         case .mouse: Mouse(settings: settings)
+        case .keys: ShowKeys(settings: settings)
+        case .uninstaller:
+            Uninstaller(settings: settings, openPage: { [weak self] in self?.openPage?(.uninstaller) })
+        case .cleaner: Cleaner(settings: settings, openPage: { [weak self] in self?.openPage?(.cleaner) })
+        case .stats: Stats(settings: settings)
+        case .background:
+            BackgroundItems(settings: settings, openPage: { [weak self] in self?.openPage?(.background) })
         }
     }
 
@@ -55,6 +64,11 @@ final class ToolHost {
     var watch: DeviceWatch? { tools[.watch] as? DeviceWatch }
     var mirror: Mirror? { tools[.mirror] as? Mirror }
     var mouse: Mouse? { tools[.mouse] as? Mouse }
+    var keys: ShowKeys? { tools[.keys] as? ShowKeys }
+    var uninstaller: Uninstaller? { tools[.uninstaller] as? Uninstaller }
+    var cleaner: Cleaner? { tools[.cleaner] as? Cleaner }
+    var stats: Stats? { tools[.stats] as? Stats }
+    var background: BackgroundItems? { tools[.background] as? BackgroundItems }
 
     /// Again after the permission was given, so a tool that needs it can go on.
     func start() {

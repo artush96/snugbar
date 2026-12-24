@@ -69,3 +69,11 @@ update inside 60 s; link to a protected folder; file changed after the scan; und
 - [ ] Updating an app gives no offer
 - [ ] Put back returns app and settings
 - [ ] No file of another app is ever in "surely"
+
+## State, 2026-12-25
+Built: steps 1 to 5. Files are only moved to the Trash, by `RemovedFiles`, which checks each one with `SafePaths` just before.
+Different from the plan: files that need the password are shown but never changed. "Never touch" is a list of apps that aren't
+offered. Turning the tool off also deletes the undo list; the files stay in the Trash.
+Not built: orphans (step 6), size and last use in the list, plug-ins, package receipts, Homebrew's own leftovers.
+Limit: an app outside of the two Applications folders isn't known, so a folder it shares can look unshared.
+Not tested by hand: everything in the list above. The tests use invented apps only.

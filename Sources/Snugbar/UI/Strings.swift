@@ -518,6 +518,7 @@ enum Strings {
         case .action(.toolOff, let zone): "\(zone) needs a tool that is off. See Settings, Tools"
         case .action(.awake(let stop), _): awakeStopped(stop)
         case .action(.micRefused, _): micFailed
+        case .action(.keysRefused, _): keysRefused
         }
     }
 
@@ -525,7 +526,7 @@ enum Strings {
     static let toolsPane = "All tools"
     static let toolsPaneNote = "Turn on only what you use"
     static let toolsSearch = "Turn tools on or off"
-    static let toolsFooter = "The last five are loaded only while their switch is on."
+    static let toolsFooter = "Everything below Clipboard history is loaded only while its switch is on."
     static let toolSettings = "Settings"
     static func settings(of tool: String) -> String { "Settings of \(tool)" }
     static let toolPadNote = "Buttons and sliders on your trackpad"

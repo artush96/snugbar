@@ -70,8 +70,21 @@ final class FakeTap: MouseTapping {
 }
 
 func temporaryDefaults() -> UserDefaults {
-    // Never saved to disk by these tests for longer than they run.
-    UserDefaults(suiteName: "snugbar-tests-\(UUID())") ?? UserDefaults()
+    MemoryDefaults()
+}
+
+/// Keeps values in memory. A suite with a name of its own leaves a file in the user's Preferences folder for every test.
+private final class MemoryDefaults: UserDefaults {
+    private var values: [String: Any] = [:]
+
+    init() { super.init(suiteName: nil)! }
+
+    override func object(forKey name: String) -> Any? { values[name] }
+    override func string(forKey name: String) -> String? { values[name] as? String }
+    override func dictionary(forKey name: String) -> [String: Any]? { values[name] as? [String: Any] }
+    override func set(_ value: Any?, forKey name: String) { values[name] = value }
+    override func set(_ value: Bool, forKey name: String) { values[name] = value }
+    override func removeObject(forKey name: String) { values[name] = nil }
 }
 
 extension ToolHost {
@@ -98,7 +111,163 @@ extension ToolHost {
                             path: "snugbar-watch-\(UUID())/uses.json"), isAway: { false }, say: { _ in })
                 case .mirror: return Mirror(settings: settings, camera: FakeCamera(), showsWindow: false)
                 case .mouse: return Mouse(settings: settings, devices: FakeMice(), tap: FakeTap())
+                case .keys:
+                    return ShowKeys(
+                        settings: settings, tap: FakeKeyTap(), readsSecret: { false }, showsWindow: false)
+                case .uninstaller:
+                    return Uninstaller(settings: settings, around: TemporaryMac().uninstaller())
+                case .cleaner:
+                    let mac = TemporaryMac()
+                    return Cleaner(
+                        settings: settings, scanner: FakeScanner(), folder: mac.data, home: mac.home,
+                        trash: mac.trash, readsFree: { 48_000_000_000 }, remind: { _ in })
+                case .stats:
+                    return Stats(
+                        settings: settings, reader: FakeStats(), power: FakePower(),
+                        readsFree: { 48_000_000_000 }, showsItem: false, say: { _ in })
+                case .background:
+                    return BackgroundItems(settings: settings, around: TemporaryMac().background())
                 }
             })
     }
+}
+
+final class FakeKeyTap: KeyTapping {
+    var isAllowed = true
+    var seesClicks = false
+    var onKey: (@MainActor (KeyFacts) -> Void)?
+    var onClick: (@MainActor () -> Void)?
+    func start(
+        seesClicks: Bool, onKey: @escaping @MainActor (KeyFacts) -> Void,
+        onClick: @escaping @MainActor () -> Void
+    ) -> Bool {
+        self.seesClicks = seesClicks
+        self.onKey = isAllowed ? onKey : nil
+        self.onClick = isAllowed ? onClick : nil
+        return isAllowed
+    }
+    func stop() {
+        onKey = nil
+        onClick = nil
+    }
+}
+
+final class FakeScanner: CleanScanning {
+    var items: [CleanFound] = []
+    var isComplete = true
+    var isStopped = false
+    func scan(_ options: CleanOptions, found: @escaping @MainActor (CleanFound) -> Void) async -> Bool {
+        for item in items { found(item) }
+        return isComplete
+    }
+    func stop() { isStopped = true }
+}
+
+final class FakePower: PowerReading {
+    var battery: Battery? = Battery(percent: 64, isPluggedIn: true)
+    var onChange: (@MainActor () -> Void)?
+    func listen(_ onChange: @escaping @MainActor () -> Void) { self.onChange = onChange }
+    func stop() { onChange = nil }
+}
+
+final class FakeStats: StatsReading {
+    private(set) var count = 0
+    func sample() -> StatsSample {
+        count += 1
+        let time = Double(count)
+        return StatsSample(
+            date: Date(timeIntervalSince1970: 1_800_000_000 + time * 2),
+            ticks: ProcessorTicks(
+                busy: [UInt32(count * 100 + Int(60 * sin(time / 4)))], idle: UInt32(count * 200)),
+            memory: 0.6 + 0.05 * sin(time / 9),
+            network: NetworkBytes([
+                "en0": .init(received: UInt64(count * 2_400_000), sent: UInt64(count * 90_000))
+            ]))
+    }
+    func busiest() async -> [BusyApp] {
+        [BusyApp(id: 1, name: "Xcode", load: 1.4), BusyApp(id: 2, name: "Safari", load: 0.2)]
+    }
+}
+
+/// A home, an app folder and a Trash of our own, so tests never touch the user's.
+struct TemporaryMac: Sendable {
+    let base: String
+    var home: String { base + "/home" }
+    var root: String { base + "/root" }
+    var trashFolder: String { base + "/trash" }
+    /// Apps must be in the home folder: the rules allow nothing else outside of /Applications.
+    var apps: String { home + "/Applications" }
+    var data: URL { URL(filePath: base + "/data") }
+
+    init() {
+        let path = FileManager.default.temporaryDirectory.appending(path: "snugbar-mac-\(UUID())")
+            .path(percentEncoded: false)
+        try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        base = Files.realPath(path) ?? path
+        for folder in [home, root, trashFolder, apps] {
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        }
+    }
+
+    var trash: RemovedFiles.Trash {
+        { [trashFolder] url in
+            let target = URL(filePath: "\(trashFolder)/\(UUID())-\(url.lastPathComponent)")
+            try FileManager.default.moveItem(at: url, to: target)
+            return target
+        }
+    }
+
+    func write(_ path: String, _ data: Data = Data("text".utf8)) throws {
+        let folder = (path as NSString).deletingLastPathComponent
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try data.write(to: URL(filePath: path))
+    }
+
+    func addApp(_ name: String, _ id: String) throws {
+        let info = try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleIdentifier": id, "CFBundleName": name], format: .xml, options: 0)
+        try write("\(apps)/\(name).app/Contents/Info.plist", info)
+    }
+
+    func exists(_ path: String) -> Bool { FileMark(path) != nil }
+
+    func uninstaller() -> Uninstaller.Surroundings {
+        var around = Uninstaller.Surroundings()
+        around.folders = [apps]
+        around.home = home
+        around.root = root
+        around.patience = .milliseconds(150)
+        around.hasFullAccess = { true }
+        around.isElsewhere = { _ in false }
+        around.quit = { _ in true }
+        around.launchctl = Launchctl { _ in nil }
+        around.trash = trash
+        around.folder = data
+        around.offer = { _, _, _ in }
+        return around
+    }
+
+    func background() -> BackgroundItems.Surroundings {
+        var around = BackgroundItems.Surroundings()
+        around.home = home
+        around.root = root
+        around.launchctl = Launchctl { _ in nil }
+        around.trash = trash
+        around.folder = data
+        around.tell = { _ in }
+        return around
+    }
+}
+
+/// The tests that count what is left in the whole process would count each other's work, so they take turns.
+@MainActor
+enum CountingTurn {
+    private static var isTaken = false
+
+    static func take() async {
+        while isTaken { try? await Task.sleep(for: .milliseconds(20)) }
+        isTaken = true
+    }
+
+    static func give() { isTaken = false }
 }

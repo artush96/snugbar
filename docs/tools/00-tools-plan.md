@@ -1,6 +1,6 @@
 # Tools: one app instead of sixteen
 
-Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 5 are built. Each plan says what is still open.
+Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 10 are built. Each plan says what is still open.
 Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
@@ -132,7 +132,7 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 | Never store key codes | One exception: the file of Show keys, only while the user records | 6 |
 | No third-party dependencies | One exception: the Transmission engine as a separate program | 15 |
 | No script action | Stays, also in folder rules | 12 |
-| New | Only `SafeDelete` removes user files, always to the Trash first | 7, 8, 12 |
+| New | Only `RemovedFiles` removes user files, always to the Trash | 7, 8, 10, 12 |
 
 ## Foundation: state, 2026-12-24
 Built: steps 1 to 4 and 6. `ToolHost` creates and releases tools. The page All tools has the switches. The pad and the

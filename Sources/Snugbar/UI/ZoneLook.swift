@@ -50,6 +50,7 @@ extension ToolAction {
         case .toggleAwake: Strings.keepAwake
         case .toggleMic: Strings.micMutePane
         case .toggleMirror: Strings.mirror
+        case .toggleKeys: Strings.showKeys
         }
     }
 

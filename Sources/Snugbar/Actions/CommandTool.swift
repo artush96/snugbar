@@ -11,6 +11,7 @@ enum CommandTool {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
+        let end = ProcessEnd(of: process)
         do {
             try process.run()
         } catch {
@@ -29,7 +30,27 @@ enum CommandTool {
             (try? output.fileHandleForReading.readToEnd()) ?? Data()
         }.value
         limit?.cancel()
-        process.waitUntilExit()
+        await end.wait()
         return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
+    }
+}
+
+/// Waits for a process without holding a thread. `waitUntilExit` can miss the end when it is called from a task, and then
+/// waits forever.
+struct ProcessEnd: Sendable {
+    private let stream: AsyncStream<Never>
+
+    /// Before the process is started.
+    init(of process: Process) {
+        let (stream, continuation) = AsyncStream<Never>.makeStream()
+        self.stream = stream
+        process.terminationHandler = { _ in continuation.finish() }
+    }
+
+    func wait() async {
+        // In a task of its own, so a cancelled caller doesn't go on while the process still runs.
+        await Task.detached { [stream] in
+            for await _ in stream {}
+        }.value
     }
 }

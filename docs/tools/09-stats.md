@@ -43,3 +43,13 @@ Counter restart, sleep gap, a network adapter that vanishes. Measure 10 minutes:
 - [ ] Numbers agree with Activity Monitor
 - [ ] Nothing jumps sideways in the menu bar when numbers change
 - [ ] Its own cost in Activity Monitor is within the budget
+
+## State, 2026-12-25
+Built: steps 1 to 5. Network counts Wi-Fi and cables only, because a VPN would count the same bytes twice.
+Programs of the system refuse to be measured without administrator rights, so they are missing in "Busiest programs".
+Not built: temperature, memory pressure (it shows the used share), the 10 minute measurement.
+Measured on an M2, on battery: 23 ms of processor time for each update, of which 1 ms is ours. The rest is macOS showing the new
+picture. So every 5 seconds costs about 0.45 %, inside the budget, and is the default. Every 2 seconds would cost about 1.2 %
+(calculated, not measured). Memory about 21 MB for the whole app.
+Not tested by hand: agreement with Activity Monitor.
+Found on the way: the battery reader, shared with Keep awake, left one system port behind each time it was ended. Fixed, with a test.

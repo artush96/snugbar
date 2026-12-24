@@ -8,6 +8,10 @@ enum SnugbarApp {
     private static let delegate = AppDelegate()
 
     static func main() {
+        let arguments = CommandLine.arguments
+        if arguments.count == 3, arguments[1] == CleanScan.argument {
+            exit(CleanScan.runAsProcess(arguments[2]))
+        }
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = MainMenu.make { delegate.settingsWindow.show() }
@@ -43,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.setActivationPolicy(.accessory)
         overlay = OverlayPanel(model: model)
         history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
+        tools.openPage = { [weak self] in self?.settingsWindow.show(SettingsPane($0)) }
+        controller.onUse = { [weak self] in self?.tools.keys?.zoneUsed($0) }
         history.allowAccess = { [weak self] in self?.permissionWindow.show() }
         statusItem = StatusItem(
             model: model, history: history, tools: tools,

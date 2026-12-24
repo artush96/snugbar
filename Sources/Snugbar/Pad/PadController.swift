@@ -36,6 +36,8 @@ final class PadController {
     }
 
     let model: PadModel
+    /// Told the name of each button that was used.
+    var onUse: ((String) -> Void)?
 
     private let touches = TouchReader()
     private let keys = HoldKeyMonitor()
@@ -429,7 +431,9 @@ final class PadController {
             show(model.layouts[index], step: index < model.layoutIndex ? -1 : 1)
             return
         }
-        run([action], title: zone.title(in: model.layouts))
+        let title = zone.title(in: model.layouts)
+        onUse?(title)
+        run([action], title: title)
     }
 
     /// Always on can only move to another control pad: a grid would leave no room for the normal trackpad.

@@ -284,6 +284,8 @@ struct MoreToolTests {
 
     /// The real listeners, which only read. The microphone is never muted and the camera never started.
     @Test func onAndOffAHundredTimesLeavesNothing() async {
+        await CountingTurn.take()
+        defer { CountingTurn.give() }
         let relays = Relays.count
         let file = newFile()
         let host = ToolHost(
@@ -295,6 +297,8 @@ struct MoreToolTests {
                 case .watch: DeviceWatch(settings: settings, file: file, say: { _ in })
                 case .mirror: Mirror(settings: settings, showsWindow: false)
                 case .mouse: Mouse(settings: settings, tap: FakeTap())
+                // These have their own test.
+                default: fatalError("Not turned on here")
                 }
             })
         func turn(_ isOn: Bool) {
@@ -327,6 +331,22 @@ struct MoreToolTests {
     }
 
     /// The connections of this process to the system.
+    /// Apple's own function for this left one port behind each time.
+    @Test func theBatteryReaderLeavesNoPorts() async {
+        await CountingTurn.take()
+        defer { CountingTurn.give() }
+        let reader = PowerReader()
+        reader.listen {}
+        reader.stop()
+        let before = Self.ports()
+        for _ in 0..<500 {
+            reader.listen {}
+            reader.stop()
+        }
+        // Other tests may open some at the same time.
+        #expect(Self.ports() < before + 250)
+    }
+
     private static func ports() -> Int {
         var names: mach_port_name_array_t?
         var types: mach_port_type_array_t?

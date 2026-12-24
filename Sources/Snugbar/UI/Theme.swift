@@ -137,6 +137,13 @@ enum Theme {
         }
 
         static let appChip: CGFloat = 170
+        /// A small window with a question or the stats.
+        static let offer: CGFloat = 320
+        static let clickRing: CGFloat = 44
+        static let statsGraph: CGFloat = 44
+        static let statsList: CGFloat = 112
+        /// A list inside a page, with its own scrolling.
+        static let toolList: CGFloat = 320
         static let hitTarget: CGFloat = 44
         static let historyBar: CGFloat = 64
         static let historyRow: CGFloat = 48

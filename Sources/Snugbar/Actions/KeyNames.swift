@@ -21,6 +21,13 @@ enum KeyNames {
         return text + name(of: shortcut.keyCode)
     }
 
+    /// A key without a character of its own.
+    static func isSpecial(_ keyCode: UInt16) -> Bool { special[Int(keyCode)] != nil }
+
+    static func isFunctionKey(_ keyCode: UInt16) -> Bool {
+        special[Int(keyCode)].map { $0.count > 1 && $0.hasPrefix("F") } ?? false
+    }
+
     static func name(of keyCode: UInt16) -> String {
         if let name = special[Int(keyCode)] { return name }
         return character(for: keyCode)?.uppercased() ?? "#\(keyCode)"

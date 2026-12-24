@@ -55,6 +55,14 @@ struct SettingsView: View {
         case .watch: WatchPane(store: store, tools: tools)
         case .mirror: MirrorPane(store: store, tools: tools, setSuspended: actions.setSuspended)
         case .mouse: MousePane(store: store, tools: tools, allowAccess: actions.allowAccess)
+        case .keys:
+            KeysPane(
+                store: store, tools: tools, setSuspended: actions.setSuspended,
+                allowAccess: actions.allowAccess)
+        case .uninstaller: UninstallerPane(store: store, tools: tools)
+        case .cleaner: CleanerPane(store: store, tools: tools)
+        case .stats: StatsPane(store: store, tools: tools)
+        case .background: BackgroundPane(store: store, tools: tools)
         case .general: GeneralPane(store: store, allowAccess: actions.allowAccess)
         }
     }

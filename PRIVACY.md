@@ -5,7 +5,8 @@ Snugbar collects nothing and has no code that connects to the internet. A websit
 | What | How Snugbar uses it |
 |---|---|
 | Finger positions | Read while you hold the key, or all the time if you turn on **Always on**. Never stored. |
-| Key presses | Snugbar notices that a key was pressed, to end a hold and to ignore touches while you type. It never looks at which one, except for modifier keys such as Command. When you record a shortcut in Snugbar's own window, it saves the keys you press. |
+| Key presses | Snugbar notices that a key was pressed, to end a hold and to ignore touches while you type. It never looks at which one, except for modifier keys such as Command. When you record a shortcut in Snugbar's own window, it saves the keys you press. **Show keys** is the exception, see below. |
+| Keys while Show keys is running | Only after you start **Show keys**, and with a red sign in the menu bar. Keys stay in memory until they leave the screen. If you start a recording, shortcuts, or every key if you choose that, are written with the time to `Snugbar keys.txt` in the folder you chose, as plain text. Only your Mac account can read it, but it isn't encrypted. Text you type can hold passwords in fields that aren't marked as password fields. Marked ones are never shown or written. It ends by itself after at most 4 hours, and when your Mac sleeps or is locked. |
 | What is playing | Only the position and length, when you use a media time slider. Never the title. Never stored. |
 | The app in front | Checked once when you press the key, to choose the layout. Never stored. |
 | What you copy | Only after you turn on **clipboard history**: text with its formatting, and pictures that have no file. Copied files are saved only as links: their names and places. Their content is not saved, except the words found in images. Small pictures of images and videos are made from the original files and kept in memory only. Everything stays until your limit removes it or you delete it. Pinned copies stay until you delete them. A deleted copy can be brought back until the history window closes. When you open a picture that has no file, a temporary copy is made for the other app and removed when Snugbar quits. Copies marked as secret, and copies made in common password apps or in apps you choose, are never saved. With each copy, the name of the app in front and the time are saved, so the preview can show them. They are deleted together with the copy. |
@@ -16,6 +17,11 @@ Snugbar collects nothing and has no code that connects to the internet. A websit
 | Your camera | Only while **Mirror** is open. The picture goes straight to the screen. Nothing is saved. |
 | Your mouse | Only while **Mouse** is on and a mouse is connected: wheel turns and extra buttons, to change them. Never stored. |
 | Your installed apps | Listed on your Mac when you choose an app. Only the ones you pick are saved. |
+| Apps and their files | Only while **Uninstaller** is on: the names, IDs and places of your installed apps are kept in `Uninstaller/apps.json`, so files of a deleted app can be found. Turning the tool off deletes it. |
+| Files on your disk | Only when you start a search in **Cleaner**: names, sizes and dates in the places you chose. What was found is kept in memory only. Contents are never read. |
+| Files you move to the Trash with Snugbar | Their names and places, so you can put them back. The last 20 times for each tool. Turning the tool off deletes this list. |
+| Your Mac's load | Only while **Stats** is on: processor, memory, network speed, free space, battery, and the busiest programs while you look at them. Never which websites or servers. Never stored. |
+| Background items | Only while **Background items** is on: the files that describe what starts by itself. The places of known ones are kept to notice new ones. Turning the tool off deletes them. |
 | Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
 
 The clipboard history is saved in `~/Library/Application Support/app.snugbar.mac/Clipboard`. Only your Mac account can read

@@ -42,16 +42,29 @@ final class StatusItem: NSObject {
                 isMuted: isMuted && model.store.settings.mic.showsSign)
             let paused = history.model.isPaused ? Strings.historyPaused : nil
             let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake(until: $0.end) : nil }
-            item.button?.image = Self.image(
-                symbol, hasSign: awake != nil && model.store.settings.awake.showsSign)
+            let keys = tools.keys.flatMap { keys in
+                keys.isRecording ? Strings.keysRecording : keys.isShowing ? Strings.keysShowing : nil
+            }
+            item.button?.image =
+                keys != nil
+                ? Self.redImage
+                : Self.image(symbol, hasSign: awake != nil && model.store.settings.awake.showsSign)
             let muted = isMuted ? Strings.micMuted : nil
-            let facts = [muted, awake].compactMap(\.self)
+            let facts = [keys, muted, awake].compactMap(\.self)
             item.button?.toolTip = facts.isEmpty ? Strings.appName : facts.joined(separator: ", ")
             item.button?.setAccessibilityLabel(
                 ([Strings.appName] + [paused].compactMap(\.self) + facts).joined(separator: ", "))
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+    }
+
+    /// While keys are read. It can't be turned off.
+    static var redImage: NSImage? {
+        let icon = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: Strings.appName)?
+            .withSymbolConfiguration(.init(paletteColors: [.white, .systemRed]))
+        icon?.isTemplate = false
+        return icon
     }
 
     /// - Parameter hasSign: adds a dot at the lower right.
@@ -140,6 +153,12 @@ final class StatusItem: NSObject {
         }
         if let mirror = tools.mirror {
             menu.addItem(ActionItem(Strings.mirror, isOn: mirror.isOpen) { mirror.toggle() })
+        }
+        if let keys = tools.keys {
+            menu.addItem(ActionItem(Strings.showKeys, isOn: keys.isShowing) { keys.toggle() })
+            if keys.isRecording {
+                menu.addItem(ActionItem(Strings.keysStopRecording) { keys.stopRecording() })
+            }
         }
         for use in tools.watch?.current ?? [] {
             let line = NSMenuItem(title: Strings.uses(use.user), action: nil, keyEquivalent: "")

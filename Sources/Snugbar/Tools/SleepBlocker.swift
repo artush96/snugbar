@@ -2,6 +2,7 @@ import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
 import SnugbarCore
+import notify
 
 @MainActor
 protocol SleepBlocking: AnyObject {
@@ -49,7 +50,7 @@ final class SleepBlocker: SleepBlocking {
 
 final class PowerReader: PowerReading {
     private var onChange: (@MainActor () -> Void)?
-    private var source: CFRunLoopSource?
+    private var token: Int32?
 
     var battery: Battery? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -70,23 +71,21 @@ final class PowerReader: PowerReading {
         return nil
     }
 
+    /// Not `IOPSNotificationCreateRunLoopSource`: it leaves a port behind each time it is ended.
     func listen(_ onChange: @escaping @MainActor () -> Void) {
         stop()
         self.onChange = onChange
-        source = IOPSNotificationCreateRunLoopSource(
-            { info in
-                guard let info else { return }
-                MainActor.assumeIsolated {
-                    Unmanaged<PowerReader>.fromOpaque(info).takeUnretainedValue().onChange?()
-                }
-            }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue()
-        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+        var token = NOTIFY_TOKEN_INVALID
+        let result = notify_register_dispatch(kIOPSNotifyTimeRemaining, &token, .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onChange?() }
+        }
+        if result == NOTIFY_STATUS_OK { self.token = token }
     }
 
     /// Must be called before letting go of this object, after `listen`.
     func stop() {
-        if let source { CFRunLoopSourceInvalidate(source) }
-        source = nil
+        if let token { notify_cancel(token) }
+        token = nil
         onChange = nil
     }
 }

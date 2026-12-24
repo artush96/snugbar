@@ -5,7 +5,7 @@ import SnugbarCore
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
     case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, micMute, watch, mirror, mouse,
-        general
+        keys, uninstaller, cleaner, stats, background, general
 
     enum Group: CaseIterable {
         case trackpad, clipboard, tools, app
@@ -36,6 +36,11 @@ enum SettingsPane: String, CaseIterable {
             case .watch: .watch
             case .mirror: .mirror
             case .mouse: .mouse
+            case .keys: .keys
+            case .uninstaller: .uninstaller
+            case .cleaner: .cleaner
+            case .stats: .stats
+            case .background: .background
             }
     }
 }
@@ -143,6 +148,32 @@ enum SettingsSearch {
                 Strings.mouseUse, Strings.mouseReverse, Strings.mouseSideways, Strings.mouseLines,
                 Strings.mouseMiddle, Strings.mouseFourth, Strings.mouseFifth, Strings.mouseExcluded,
             ]
+        case .keys:
+            [
+                Strings.keysUse, Strings.keysShortcut, Strings.keysTurnOff, Strings.keysAll,
+                Strings.keysClicks, Strings.keysZones, Strings.keysSpot, Strings.keysSize, Strings.keysStay,
+                Strings.keysRecordTitle, Strings.keysRecordAll,
+            ]
+        case .uninstaller:
+            [
+                Strings.uninstallerUse, Strings.uninstallerNotice, Strings.uninstallerExcluded,
+                Strings.findApp,
+            ]
+        case .cleaner:
+            [
+                Strings.cleanerUse, Strings.cleanerScan, Strings.cleanerProjects, Strings.cleanerLarge,
+                Strings.cleanerOld, Strings.cleanerRemind, Strings.cleanerExcluded,
+            ]
+        case .stats:
+            [
+                Strings.statsUse, Strings.statsShown, Strings.statsLook, Strings.statsInterval,
+                Strings.statsTellProcessor, Strings.statsTellDisk, Strings.statsTellBattery,
+            ]
+        case .background:
+            [
+                Strings.backgroundUse, Strings.backgroundTell, Strings.backgroundTechnical,
+                Strings.backgroundApple, Strings.backgroundMore,
+            ]
         case .general:
             [Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version]
         }
@@ -164,6 +195,11 @@ extension SettingsPane {
         case .watch: Strings.watchPane
         case .mirror: Strings.mirror
         case .mouse: Strings.mouse
+        case .keys: Strings.showKeys
+        case .uninstaller: Strings.uninstaller
+        case .cleaner: Strings.cleaner
+        case .stats: Strings.stats
+        case .background: Strings.background
         case .general: Strings.generalPane
         }
     }
@@ -182,6 +218,11 @@ extension SettingsPane {
         case .watch: Strings.watchPaneNote
         case .mirror: Strings.mirrorPaneNote
         case .mouse: Strings.mousePaneNote
+        case .keys: Strings.keysPaneNote
+        case .uninstaller: Strings.uninstallerPaneNote
+        case .cleaner: Strings.cleanerPaneNote
+        case .stats: Strings.statsPaneNote
+        case .background: Strings.backgroundPaneNote
         case .general: Strings.generalPaneNote
         }
     }
@@ -200,6 +241,11 @@ extension SettingsPane {
         case .watch: "eye"
         case .mirror: "person.crop.square"
         case .mouse: "computermouse"
+        case .keys: "keyboard"
+        case .uninstaller: "shippingbox"
+        case .cleaner: "paintbrush"
+        case .stats: "gauge.with.dots.needle.67percent"
+        case .background: "bolt.badge.clock"
         case .general: "gearshape"
         }
     }

@@ -18,9 +18,16 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 
 ## Hard constraints
-- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names
-  (two exceptions: the clipboard history keeps the app a copy came from, and `DeviceWatch` keeps which apps used the
-  microphone or camera, in its own file that is deleted when the tool goes off).
+- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
+  Exceptions, each in a file of its own: the app a clipboard copy came from; `DeviceWatch` (who used the microphone or camera)
+  and `Uninstaller` (installed apps), both deleted when the tool goes off; and the recording of `ShowKeys`.
+- `ShowKeys` reads keys only while it shows or records. That starts only by hand, always ends by itself, never survives a restart,
+  and always has the red sign in the menu bar. Recording starts only from its settings page. Nothing while secure input is on.
+- Only `RemovedFiles` removes files of the user: to the Trash, after `SafePaths` agreed, and only what the user chose. Never make
+  `SafePaths` wider without a test. Tests use `TemporaryMac`, never the user's folders or Trash. The two exceptions are our
+  own data, and the key recording, which the user deletes for good.
+- The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
+- Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides
   first. Never log clipboard content. Copied files are saved as links, never duplicated;
   only the words `WordReader` finds in images are kept. Tests use their own pasteboard and file, never the user's.

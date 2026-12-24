@@ -26,6 +26,8 @@ enum ActionFailure: Error, Equatable {
     /// Keep awake refused.
     case awake(AwakeStop)
     case micRefused
+    /// macOS didn't let Show keys listen.
+    case keysRefused
 }
 
 /// Runs every action except `goToLayout`, which belongs to `PadController`.

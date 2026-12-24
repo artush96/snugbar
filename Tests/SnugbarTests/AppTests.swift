@@ -194,10 +194,8 @@ struct AppTests {
         #expect(Set(SettingsSearch.all.map(\.title)).count == SettingsSearch.all.count)
     }
 
-    @Test func settingsReopenOnTheLastPage() throws {
-        let name = "snugbar-tests-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+    @Test func settingsReopenOnTheLastPage() {
+        let defaults = temporaryDefaults()
         #expect(SettingsPlace(defaults: defaults).pane == .layouts)
         SettingsPlace(defaults: defaults).pane = .storage
         #expect(SettingsPlace(defaults: defaults).pane == .storage)
@@ -222,10 +220,6 @@ struct AppTests {
                 $0.setZone(0, Zone(name: "Start work", action: .sequence(Array(apps)), width: 2))
             }
         }
-        let history = HistoryController(
-            settings: store, store: ClipStore(file: folder.appending(path: "none/history.sqlite")),
-            runner: ActionRunner(), pasteboard: .withUniqueName(),
-            screenshots: ScreenshotWatcher { folder })
         store.edit {
             $0.settings.clipboard.isOn = true
             $0.settings.clipboard.exclude(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"))
@@ -324,18 +318,6 @@ struct AppTests {
         try save(
             ImportReview(layouts: store.configuration.layouts, add: {}),
             to: folder.appending(path: "import.png"))
-        let actions = SettingsView.Actions(
-            setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {})
-        store.edit {
-            $0.settings.awake.isOn = true
-            $0.settings.mic.isOn = true
-            $0.settings.watch.isOn = true
-            $0.settings.mirror.isOn = true
-            $0.settings.mouse.isOn = true
-        }
-        let tools = ToolHost.standIns(settings: store)
-        tools.start()
-        defer { tools.stop() }
         for size in MirrorSettings.Size.allCases {
             store.edit {
                 $0.settings.mirror.size = size
@@ -353,16 +335,6 @@ struct AppTests {
         try save(
             MessageView(text: Strings.micMuted, symbol: "mic.slash.fill"),
             to: folder.appending(path: "message.png"))
-        for pane in SettingsPane.allCases {
-            let view = SettingsView(
-                model: model, history: history, tools: tools, place: SettingsPlace(pane), actions: actions)
-            for isDark in [false, true] {
-                try save(
-                    view.frame(width: Theme.Size.settingsWindow.width, height: 900),
-                    to: folder.appending(path: "\(pane.rawValue)\(isDark ? "-dark" : "").png"),
-                    isDark: isDark)
-            }
-        }
         try save(
             LayoutsPane(
                 store: clips.store, startLayout: clips.layout.id, zone: 11, place: SettingsPlace(),
@@ -371,6 +343,167 @@ struct AppTests {
             .frame(width: Theme.Size.settingsWindow.width, height: 1300)
             .background(Theme.Palette.window),
             to: folder.appending(path: "clips-editor.png"))
+    }
+
+    // Two tests, because drawing every page takes long and these can run side by side.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"] != nil))
+    func lightPages() throws { try savePages(isDark: false) }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"] != nil))
+    func darkPages() throws { try savePages(isDark: true) }
+
+    private func savePages(isDark: Bool) throws {
+        let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"]))
+        let store = ConfigStore(file: folder.appending(path: "none.json"))
+        store.edit {
+            $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: $0.layouts[1].id)
+            $0.settings.clipboard.isOn = true
+            $0.settings.clipboard.exclude(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"))
+            $0.settings.awake.isOn = true
+            $0.settings.mic.isOn = true
+            $0.settings.watch.isOn = true
+            $0.settings.mirror.isOn = true
+            $0.settings.mouse.isOn = true
+            $0.settings.keys.isOn = true
+            $0.settings.uninstaller.isOn = true
+            $0.settings.cleaner.isOn = true
+            $0.settings.stats.isOn = true
+            $0.settings.stats.look = .both
+            $0.settings.background.isOn = true
+        }
+        let model = PadModel(store: store)
+        let history = HistoryController(
+            settings: store, store: ClipStore(file: folder.appending(path: "none/history.sqlite")),
+            runner: ActionRunner(), pasteboard: .withUniqueName(),
+            screenshots: ScreenshotWatcher { folder })
+        let tools = ToolHost.standIns(settings: store)
+        tools.start()
+        defer { tools.stop() }
+        for pane in SettingsPane.allCases {
+            let view = SettingsView(
+                model: model, history: history, tools: tools, place: SettingsPlace(pane),
+                actions: SettingsView.Actions(
+                    setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {}))
+            try save(
+                view.frame(width: Theme.Size.settingsWindow.width, height: 900),
+                to: folder.appending(path: "\(pane.rawValue)\(isDark ? "-dark" : "").png"), isDark: isDark)
+        }
+    }
+
+    /// The tools that find and remove things, with invented files.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"] != nil))
+    func toolSnapshots() async throws {
+        let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"]))
+        let mac = TemporaryMac()
+        let store = ConfigStore(file: mac.data.appending(path: "config.json"))
+        store.edit {
+            $0.settings.uninstaller.isOn = true
+            $0.settings.cleaner.isOn = true
+            $0.settings.background.isOn = true
+            $0.settings.keys.isOn = true
+        }
+        let library = mac.home + "/Library"
+        for (name, id) in [
+            ("Draw", "com.maker.draw"), ("Write", "com.maker.write"), ("Notes Plus", "org.plus.notes"),
+        ] {
+            try mac.addApp(name, id)
+        }
+        for path in [
+            "Preferences/com.maker.draw.plist", "Caches/com.maker.draw/a", "Application Support/Draw/a",
+            "Application Support/Maker/a", "LaunchAgents/com.maker.draw.helper.plist",
+            "LaunchAgents/empty.plist",
+        ] {
+            try mac.write(library + "/" + path, Data(count: 40_000))
+        }
+        try mac.write(mac.root + "/Library/LaunchDaemons/com.maker.draw.plist")
+        for (label, program) in [
+            ("com.maker.sync", "/bin/ls"), ("com.gone.updater", "/nothing"),
+            ("homebrew.mxcl.redis", "/bin/ls"),
+        ] {
+            let data = try PropertyListSerialization.data(
+                fromPropertyList: ["Label": label, "Program": program, "KeepAlive": true], format: .xml,
+                options: 0)
+            try mac.write("\(library)/LaunchAgents/\(label).plist", data)
+        }
+        let scanner = FakeScanner()
+        let mark = try #require(FileMark(library + "/Caches/com.maker.draw"))
+        for (index, item) in [
+            (CleanKind.appCaches, "com.apple.Safari"), (.appCaches, "com.maker.draw"), (.logs, "Draw"),
+            (.projectBuilds, "website/node_modules"), (.largeFiles, "holiday.mov"),
+        ].enumerated() {
+            scanner.items.append(
+                CleanFound(
+                    mark: mark, kind: item.0, name: item.1, size: Int64(900 - index * 150) * 1_000_000,
+                    changed: .now, owner: index == 0 ? "com.apple.finder" : nil))
+        }
+        var background = mac.background()
+        background.launchctl = Launchctl { $0.first == "print" ? "\tstate = running\n" : "" }
+        let cleaner = Cleaner(
+            settings: store, scanner: scanner, folder: mac.data.appending(path: "Cleaner"), home: mac.home,
+            trash: mac.trash, readsFree: { 48_000_000_000 }, remind: { _ in })
+        let uninstaller = Uninstaller(settings: store, around: mac.uninstaller())
+        let items = BackgroundItems(settings: store, around: background)
+        let tap = FakeKeyTap()
+        let keys = ShowKeys(settings: store, tap: tap, readsSecret: { false }, showsWindow: false)
+        let tools = ToolHost(
+            settings: store,
+            make: { id, _ in
+                switch id {
+                case .cleaner: cleaner
+                case .uninstaller: uninstaller
+                case .background: items
+                default: keys
+                }
+            })
+        tools.start()
+        store.edit { $0.settings.cleaner.hasLooked = true }
+        await cleaner.scan()
+        await items.refresh()
+        uninstaller.look()
+        for _ in 0..<200 where uninstaller.apps.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        uninstaller.open(try #require(uninstaller.apps.first))
+        for _ in 0..<200 where uninstaller.review == nil { try await Task.sleep(for: .milliseconds(5)) }
+        func page(_ content: some View, _ name: String) throws {
+            for isDark in [false, true] {
+                try save(
+                    content.frame(width: 900, height: 900).foregroundStyle(Theme.Palette.onWindow)
+                        .background(Theme.Palette.window),
+                    to: folder.appending(path: "tool-\(name)\(isDark ? "-dark" : "").png"), isDark: isDark)
+            }
+        }
+        try page(CleanerPane(store: store, tools: tools), "cleaner")
+        try page(UninstallerPane(store: store, tools: tools), "uninstaller")
+        try page(BackgroundPane(store: store, tools: tools), "background")
+        keys.toggle()
+        store.edit { $0.settings.keys.showsZones = true }
+        keys.zoneUsed("Start work")
+        for _ in 0..<3 {
+            tap.onKey?(KeyFacts(keyCode: 36, modifiers: [.command, .shift], characters: "\r"))
+        }
+        try save(
+            KeysView(tool: keys).frame(width: 700, height: 200).background(Theme.Palette.desktop),
+            to: folder.appending(path: "keys-screen.png"))
+        try save(ClickRing().frame(width: 44, height: 44), to: folder.appending(path: "keys-ring.png"))
+        try save(
+            OfferView(
+                title: Strings.appWasRemoved("Draw"), note: Strings.filesStayed(5, 1_200_000_000),
+                symbol: "shippingbox", button: Strings.look, accept: {}, dismiss: {}),
+            to: folder.appending(path: "offer.png"))
+        let stats = Stats(settings: store, reader: FakeStats(), power: FakePower(), showsItem: false)
+        for _ in 0..<70 { stats.look() }
+        stats.setOpen(true)
+        try await Task.sleep(for: .milliseconds(100))
+        try save(
+            StatsCards(stats: stats).background(Theme.Palette.window),
+            to: folder.appending(path: "stats-cards.png"))
+        for look in StatsSettings.Look.allCases {
+            let parts = StatKind.allCases.map { StatPart($0, stats: stats) }
+            try save(
+                Image(nsImage: StatPart.image(parts, look: look)).padding(4),
+                to: folder.appending(path: "stats-bar-\(look.rawValue).png"))
+        }
+        stats.stop()
+        tools.stop()
     }
 
     private func save(_ view: some View, to url: URL, isDark: Bool = false) throws {

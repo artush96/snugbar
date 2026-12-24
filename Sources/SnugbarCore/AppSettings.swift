@@ -96,6 +96,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var watch = WatchSettings()
     public var mirror = MirrorSettings()
     public var mouse = MouseSettings()
+    public var keys = KeysSettings()
+    public var uninstaller = UninstallerSettings()
+    public var cleaner = CleanerSettings()
+    public var stats = StatsSettings()
+    public var background = BackgroundSettings()
 
     public init() {}
 
@@ -118,6 +123,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         watch = (try? values.decode(WatchSettings.self, forKey: .watch)) ?? watch
         mirror = (try? values.decode(MirrorSettings.self, forKey: .mirror)) ?? mirror
         mouse = (try? values.decode(MouseSettings.self, forKey: .mouse)) ?? mouse
+        keys = (try? values.decode(KeysSettings.self, forKey: .keys)) ?? keys
+        uninstaller = (try? values.decode(UninstallerSettings.self, forKey: .uninstaller)) ?? uninstaller
+        cleaner = (try? values.decode(CleanerSettings.self, forKey: .cleaner)) ?? cleaner
+        stats = (try? values.decode(StatsSettings.self, forKey: .stats)) ?? stats
+        background = (try? values.decode(BackgroundSettings.self, forKey: .background)) ?? background
     }
 
     /// The sliders of a grid. A control pad brings its own.

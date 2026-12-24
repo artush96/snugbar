@@ -69,3 +69,10 @@ the log for key names.
 
 ## Decision
 2026-12-24: wanted, with recording to a file as an option.
+
+## State, 2026-12-25
+Built: steps 1 to 6. The tap only listens. Keys that another program presses are ignored, because password managers type that way.
+The trackpad button and the shortcut only show keys. Recording starts only from the page, and asks every time.
+The user chooses a folder and the file is always `Snugbar keys.txt`, so another file is never written to.
+Not built: choosing another screen than the main one.
+Not tested by hand: everything in the list above.
