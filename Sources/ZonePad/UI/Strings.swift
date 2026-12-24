@@ -376,6 +376,7 @@ enum Strings {
         let time = formatter.string(from: date)
         return isExact ? time : "Last used: \(time)"
     }
+    static func previewFiles(_ count: Int) -> String { "\(count.formatted()) files" }
     static func previewLength(_ count: Int) -> String {
         count == 1 ? "1 character" : "\(count.formatted()) characters"
     }

@@ -16,6 +16,7 @@ final class PreviewPanel {
     /// How far the pointer must move before a row counts as pointed at.
     private static let movement: CGFloat = 3
     private static let measuredLength = 5000
+    private static let fade = 0.12
 
     private let model: HistoryModel
     private let delays: Delays
@@ -41,7 +42,8 @@ final class PreviewPanel {
         )
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = true
+        // `ClipPreview` draws it around the glass.
+        window.hasShadow = false
         // Above the history window, which stays the one with the keyboard.
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         window.hidesOnDeactivate = false
@@ -110,6 +112,7 @@ final class PreviewPanel {
         shown = nil
         isInside = false
         window.orderOut(nil)
+        window.alphaValue = 1
         // Gives back the memory of a long text or a large picture.
         window.contentView = nil
     }
@@ -123,16 +126,28 @@ final class PreviewPanel {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(place) }) ?? .main else {
             return
         }
-        let size = Self.size(for: details, picture: picture)
+        let size = Self.size(for: details, picture: picture, isColor: ClipPreview.color(of: clip) != nil)
+        let frame = Self.frame(for: size, pointer: place, area: screen.visibleFrame)
+        // From one row to the next it only changes. That is calmer than closing and opening.
+        let isFirst = shown == nil
         let content = HoverView(
-            rootView: ClipPreview(clip: clip, details: details, picture: picture, size: size))
+            rootView: ClipPreview(
+                clip: clip, details: details, picture: picture, size: size))
         content.onHover = { [weak self] in self?.hover($0) }
         window.contentView = content
-        window.setFrame(
-            Self.frame(for: size, pointer: place, area: screen.visibleFrame), display: true)
+        let room = Theme.Size.previewRoom
+        window.setFrame(frame.insetBy(dx: -room, dy: -room), display: true)
+        window.alphaValue = isFirst ? 0 : 1
         window.orderFrontRegardless()
-        window.invalidateShadow()
         shown = clip.id
+        if isFirst { fadeIn() }
+    }
+
+    private func fadeIn() {
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = Self.fade
+            window.animator().alphaValue = 1
+        }
     }
 
     private func hover(_ isInside: Bool) {
@@ -155,19 +170,21 @@ final class PreviewPanel {
     // MARK: Size and place
 
     /// As small as the copy allows.
-    static func size(for details: ClipDetails, picture: CGImage?) -> CGSize {
+    static func size(for details: ClipDetails, picture: CGImage?, isColor: Bool = false) -> CGSize {
+        if isColor { return Theme.Size.previewColor }
         let largest = Theme.Size.previewLargest
         let smallest = Theme.Size.previewSmallest
-        let footer = Theme.Size.previewFooter
+        let header = Theme.Size.previewHeader
         if let picture {
-            let margin = 2 * Theme.Space.medium
-            let room = CGSize(width: largest.width - margin, height: largest.height - footer - margin)
+            let margin = Theme.Space.small
+            let room = CGSize(
+                width: largest.width - 2 * margin, height: largest.height - header - margin)
             let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
             // Never larger than it is on a sharp screen.
             let scale = min(room.width / width, room.height / height, 0.5)
             return CGSize(
-                width: max(width * scale + margin, smallest.width),
-                height: max(height * scale + margin + footer, smallest.height))
+                width: max(width * scale + 2 * margin, smallest.width),
+                height: max(height * scale + margin + header, smallest.height))
         }
         let text = ClipPreview.text(of: details) ?? ""
         let start = String(text.prefix(measuredLength))
@@ -181,7 +198,7 @@ final class PreviewPanel {
         return CGSize(
             width: min(max(bounds.width.rounded(.up) + 2 * inset.width + 2, smallest.width), largest.width),
             height: min(
-                max(bounds.height.rounded(.up) + 2 * inset.height + footer + 4, smallest.height),
+                max(bounds.height.rounded(.up) + 2 * inset.height + header + 4, smallest.height),
                 largest.height))
     }
 
@@ -206,8 +223,10 @@ final class PreviewPanel {
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             if let area { removeTrackingArea(area) }
+            let room = Theme.Size.previewRoom
             let area = NSTrackingArea(
-                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+                rect: bounds.insetBy(dx: room, dy: room), options: [.mouseEnteredAndExited, .activeAlways],
+                owner: self)
             addTrackingArea(area)
             self.area = area
         }

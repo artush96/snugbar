@@ -97,7 +97,11 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - Any key, click, scrolling in the list or a new search closes it. When the history opens under a resting pointer, nothing
   shows until the pointer moves.
 - The keyboard stays in the search field. VoiceOver hears the app and time with the row.
-- Opaque on purpose: glass over the glass list is hard to read.
+- Liquid Glass, like the history (changed on 2026-12-24, it was opaque first). A light veil on the glass keeps the text
+  readable over the list, and a shadow lifts it off. Solid when Reduce transparency is on.
+- On top: the app's icon and name, the time, and the length as a small label. Below: the copy. Pictures fill the width,
+  colours show a large sample, and long text fades at the edges as a sign that there is more.
+- It fades in. A growing window looked nice, but scaling moved long text away from its first line.
 - Only visible lines are laid out. 9 MB without a single line break opens in 0.3 s in a debug build. Such lines get extra
   breaks in the preview only; pasting is unchanged.
 - **App and time** are saved from now on (file version 6). For older copies the app is unknown, and the time is shown as

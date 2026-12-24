@@ -40,6 +40,13 @@ enum Theme {
         static let fingernail = Color(red: 0.965, green: 0.804, blue: 0.714)
         /// Behind text on glass, so it stays readable over any wallpaper. Follows light and dark mode.
         static let glassTint = Color(nsColor: .windowBackgroundColor).opacity(0.35)
+        /// On the glass of the preview. That window never has the keyboard, so macOS shows its glass grey and dull, and
+        /// it lies over the text of the list.
+        static let previewVeil = Color(
+            nsColor: NSColor(name: nil) {
+                $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    ? NSColor(white: 0.1, alpha: 0.5) : NSColor(white: 1, alpha: 0.62)
+            })
         static let glassSolid = Color(nsColor: .windowBackgroundColor)
         static let glassSelection = Color.primary.opacity(0.14)
         static let glassHover = Color.primary.opacity(0.07)
@@ -70,6 +77,7 @@ enum Theme {
         static let pad: CGFloat = 28
         static let panel: CGFloat = 18
         static let history: CGFloat = 32
+        static let preview: CGFloat = 22
         static let historyRow: CGFloat = 24
         static let historyPicture: CGFloat = 6
     }
@@ -128,9 +136,13 @@ enum Theme {
         /// Nine rows, one for each of ⌘1 to ⌘9.
         static let historyList: CGFloat = 448
         static let previewLargest = CGSize(width: 480, height: 420)
-        static let previewSmallest = CGSize(width: 300, height: 84)
-        static let previewFooter: CGFloat = 36
-        static let previewInset = NSSize(width: 14, height: 12)
+        static let previewSmallest = CGSize(width: 300, height: 96)
+        static let previewColor = CGSize(width: 300, height: 190)
+        static let previewHeader: CGFloat = 52
+        static let previewChip: CGFloat = 22
+        static let previewInset = NSSize(width: 16, height: 8)
+        /// For the shadow. No more than the gap, so this window never lies under the resting pointer.
+        static let previewRoom = previewGap
         /// Between the pointer and the preview.
         static let previewGap: CGFloat = 14
         /// With room for the shadow on every side.

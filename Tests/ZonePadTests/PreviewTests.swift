@@ -178,6 +178,7 @@ struct PreviewPanelTests {
             PreviewPanel.size(for: .text(shown: text, count: text.count), picture: nil)
         }
         #expect(size("Hi") == Theme.Size.previewSmallest)
+        #expect(Theme.Size.previewRoom <= Theme.Size.previewGap, "The window must not lie under the pointer")
         let some = size(String(repeating: "Some words here. ", count: 30))
         #expect(some.height > Theme.Size.previewSmallest.height)
         #expect(some.height < Theme.Size.previewLargest.height)
@@ -206,6 +207,31 @@ struct PreviewPanelTests {
         #expect(scroll.contentView.bounds.maxY > 3000 * 13)
         #expect(!(view.window?.canBecomeKey ?? true), "The search field must keep the keyboard")
         panel.close()
+    }
+
+    @Test func aLongTextAlwaysStartsAtItsTop() async throws {
+        let store = ClipStore(file: newFile())
+        let paragraph =
+            "Some words that need more than one line in the preview, so the height is a guess at first.\n\n"
+        for count in [30, 300, 3000] {
+            try await store.add(text(String(repeating: paragraph, count: count)), limits: everything)
+        }
+        let model = HistoryModel(store: store)
+        await model.load()
+        func find(_ view: NSView) -> NSScrollView? {
+            view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first
+        }
+        for round in 0..<6 {
+            let panel = PreviewPanel(model: model, delays: .init(opening: .zero)) { CGPoint(x: 400, y: 500) }
+            panel.point(at: model.clips[round % 3])
+            try await waitUntil { panel.isVisible }
+            for _ in 0..<6 {
+                try await Task.sleep(for: .milliseconds(20))
+                let scroll = try #require(panel.contentView.flatMap(find))
+                #expect(scroll.contentView.bounds.minY == 0, "Round \(round)")
+            }
+            panel.close()
+        }
     }
 
     @Test func aHugeTextOpensQuickly() async throws {

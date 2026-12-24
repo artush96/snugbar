@@ -4,6 +4,8 @@ import SwiftUI
 struct Glass<Outline: InsettableShape>: ViewModifier {
     let shape: Outline
     var isInteractive = false
+    /// Only for the older material. Liquid Glass brings its own.
+    var hasShadow = true
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -19,7 +21,9 @@ struct Glass<Outline: InsettableShape>: ViewModifier {
             content
                 .background(.regularMaterial, in: shape)
                 .overlay(shape.strokeBorder(.white.opacity(0.25)))
-                .shadow(color: .black.opacity(0.25), radius: Theme.Space.large, y: Theme.Space.small)
+                .shadow(
+                    color: .black.opacity(hasShadow ? 0.25 : 0), radius: Theme.Space.large,
+                    y: Theme.Space.small)
         }
     }
 }
