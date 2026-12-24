@@ -31,15 +31,15 @@ Key, swipe directions, reverse, loop, first or last used layout, pad position an
 - Open at login should be turned on from the app's final location.
 
 ## Hands-on check
-- [ ] Swiping left, right, up and down changes layout, one per swipe
-- [ ] The page underneath doesn't scroll during or after a swipe, and scrolls normally afterwards
-- [ ] Reordering layouts changes the swipe order
-- [ ] Choosing an app and pressing its zone opens it
-- [ ] Recording a shortcut works, also with the hold key in it
-- [ ] Dragging a zone onto another swaps them; undo brings it back
-- [ ] Changes are still there after quitting and reopening
-- [ ] Each hold key works, and fn doesn't get in the way
-- [ ] Pad beside the pointer, hidden, and all three sizes
-- [ ] Brightness, app windows and show desktop work
-- [ ] An Apple Shortcut runs
-- [ ] Open at login works after a restart
+- [x] Swiping left, right, up and down changes layout, one per swipe
+- [x] The page underneath doesn't scroll during or after a swipe, and scrolls normally afterwards
+- [ ] Dragging a layout onto another reorders them, and swiping follows the new order
+- [x] Choosing an app and pressing its zone opens it
+- [x] Recording a shortcut works, also with the hold key in it
+- [x] Dragging a zone onto another swaps them; undo brings it back
+- [x] Changes are still there after quitting and reopening
+- [x] Each hold key works, and fn doesn't get in the way
+- [x] Pad beside the pointer, hidden, and all three sizes
+- [x] Brightness, app windows and show desktop work
+- [x] An Apple Shortcut runs
+- [x] Open at login works after a restart

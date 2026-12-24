@@ -49,6 +49,8 @@ enum Strings {
     static let delete = "Delete"
     static let layoutName = "Layout name"
     static let gridSize = "Grid size"
+    static let moveUp = "Move up"
+    static let moveDown = "Move down"
     static let orderHint = "Drag to reorder. Swiping follows this order."
     static let zonesHint = "Click a zone to change it. Drag one onto another to swap them."
     static let restoredStarter =

@@ -111,6 +111,15 @@ struct AppTests {
         }
     }
 
+    @Test func draggedItemsKeepTheirKind() {
+        let id = UUID()
+        #expect(DragItem(DragItem.zone(3).text) == .zone(3))
+        #expect(DragItem(DragItem.layout(id).text) == .layout(id))
+        for other in ["", "hello", "zonepad-zone:x", "zonepad-layout:3", "https://example.com"] {
+            #expect(DragItem(other) == nil)
+        }
+    }
+
     @Test func framesFromAnEndedSessionAreNotCurrent() {
         let relay = FrameRelay()
         let first = relay.open { _, _ in }

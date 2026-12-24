@@ -40,19 +40,20 @@ struct LayoutsTab: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: Theme.Space.small) {
-            // The list's own selection colour can't be themed, so each row draws its own.
-            List {
-                ForEach(store.configuration.layouts) { item in
-                    row(item)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+            ScrollView {
+                VStack(spacing: Theme.Space.small / 2) {
+                    ForEach(store.configuration.layouts) { item in
+                        LayoutRow(
+                            name: item.name, isSelected: item.id == layout.id, select: { layoutID = item.id }
+                        )
+                        .draggable(DragItem.layout(item.id).text)
+                        .modifier(LayoutDrop { move($0, toPlaceOf: item.id) })
+                        .contextMenu { moveButtons(for: item.id) }
+                        .accessibilityActions { moveButtons(for: item.id) }
+                    }
                 }
-                .onMove { source, target in store.edit { $0.move(from: source, to: target) } }
+                .padding(Theme.Space.medium)
             }
-            .listStyle(.plain)
-            .padding(Theme.Space.small)
-            .scrollContentBackground(.hidden)
             Text(Strings.orderHint)
                 .font(Theme.Typeface.note)
                 .foregroundStyle(Theme.Palette.onWindowMuted)
@@ -67,24 +68,18 @@ struct LayoutsTab: View {
         .background(Theme.Palette.sidebar)
     }
 
-    private func row(_ item: PadLayout) -> some View {
-        let isSelected = item.id == layout.id
-        return HStack(spacing: Theme.Space.small) {
-            Image(systemName: "line.3.horizontal")
-            Text(item.name).lineLimit(1)
+    @ViewBuilder private func moveButtons(for id: UUID) -> some View {
+        let layouts = store.configuration.layouts
+        if let index = store.configuration.index(of: id) {
+            if index > 0 { Button(Strings.moveUp) { move(id, toPlaceOf: layouts[index - 1].id) } }
+            if index < layouts.count - 1 {
+                Button(Strings.moveDown) { move(id, toPlaceOf: layouts[index + 1].id) }
+            }
         }
-        .font(isSelected ? Theme.Typeface.label : Theme.Typeface.body)
-        .foregroundStyle(isSelected ? Theme.Palette.onPad : Theme.Palette.ink)
-        .padding(.horizontal, Theme.Space.medium)
-        .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
-        .background(
-            isSelected ? Theme.Palette.ink : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { layoutID = item.id }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { layoutID = item.id }
+    }
+
+    private func move(_ id: UUID, toPlaceOf target: UUID) {
+        withAnimation(.snappy(duration: 0.2)) { store.edit { $0.move(id, toPlaceOf: target) } }
     }
 
     private var editor: some View {
@@ -157,9 +152,9 @@ private struct ZoneBoard: View {
             ForEach(0..<layout.grid.zoneCount, id: \.self) { index in
                 cell(index)
                     .onTapGesture { select(index) }
-                    .draggable(ZoneDrag.text(index))
+                    .draggable(DragItem.zone(index).text)
                     .dropDestination(for: String.self) { items, _ in
-                        guard let from = items.first.flatMap(ZoneDrag.index), from != index else {
+                        guard case .zone(let from) = items.first.flatMap(DragItem.init), from != index else {
                             return false
                         }
                         swap(from, index)
@@ -193,10 +188,77 @@ private struct ZoneBoard: View {
     }
 }
 
-enum ZoneDrag {
-    private static let prefix = "zonepad-zone:"
-    static func text(_ index: Int) -> String { prefix + String(index) }
-    static func index(_ text: String) -> Int? {
-        text.hasPrefix(prefix) ? Int(text.dropFirst(prefix.count)) : nil
+private struct LayoutRow: View {
+    let name: String
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.small) {
+            Image(systemName: "line.3.horizontal")
+            Text(name).lineLimit(1)
+        }
+        .font(isSelected ? Theme.Typeface.label : Theme.Typeface.body)
+        .foregroundStyle(isSelected ? Theme.Palette.onPad : Theme.Palette.ink)
+        .padding(.horizontal, Theme.Space.medium)
+        .frame(maxWidth: .infinity, minHeight: Theme.Size.hitTarget, alignment: .leading)
+        .background(
+            isSelected ? Theme.Palette.ink : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: select)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, select)
+    }
+}
+
+/// Accepts a dragged layout and outlines the row it would land on.
+private struct LayoutDrop: ViewModifier {
+    let accept: (UUID) -> Void
+    @State private var isTargeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isTargeted {
+                    RoundedRectangle(cornerRadius: Theme.Radius.control)
+                        .strokeBorder(Theme.Palette.accent, lineWidth: 3)
+                }
+            }
+            .dropDestination(for: String.self) { items, _ in
+                guard case .layout(let id) = items.first.flatMap(DragItem.init) else { return false }
+                accept(id)
+                return true
+            } isTargeted: {
+                isTargeted = $0
+            }
+    }
+}
+
+/// What is being dragged, written as text so a zone can't be dropped on a layout or the reverse.
+enum DragItem: Equatable {
+    case zone(Int)
+    case layout(UUID)
+
+    var text: String {
+        switch self {
+        case .zone(let index): "zonepad-zone:\(index)"
+        case .layout(let id): "zonepad-layout:\(id.uuidString)"
+        }
+    }
+
+    init?(_ text: String) {
+        let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        switch parts[0] {
+        case "zonepad-zone":
+            guard let index = Int(parts[1]) else { return nil }
+            self = .zone(index)
+        case "zonepad-layout":
+            guard let id = UUID(uuidString: parts[1]) else { return nil }
+            self = .layout(id)
+        default: return nil
+        }
     }
 }

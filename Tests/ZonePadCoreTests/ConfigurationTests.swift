@@ -65,16 +65,19 @@ struct ConfigurationTests {
         #expect(try configuration("Only").layout(from: ids[0], step: 1) == nil)
     }
 
-    @Test func movingFollowsListRules() throws {
+    @Test func aMovedLayoutTakesTheTargetsPlace() throws {
         var config = try configuration("A", "B", "C", "D")
-        config.move(from: [0], to: 3)
+        let ids = config.layouts.map(\.id)
+        config.move(ids[0], toPlaceOf: ids[2])
         #expect(config.layouts.map(\.name) == ["B", "C", "A", "D"])
-        config.move(from: [3], to: 0)
+        config.move(ids[3], toPlaceOf: ids[1])
         #expect(config.layouts.map(\.name) == ["D", "B", "C", "A"])
-        config.move(from: [0, 2], to: 4)
-        #expect(config.layouts.map(\.name) == ["B", "A", "D", "C"])
-        config.move(from: [9], to: 99)
-        #expect(config.layouts.count == 4)
+        config.move(ids[3], toPlaceOf: ids[0])
+        #expect(config.layouts.map(\.name) == ["B", "C", "A", "D"])
+        config.move(ids[0], toPlaceOf: ids[0])
+        config.move(UUID(), toPlaceOf: ids[0])
+        #expect(config.layouts.map(\.name) == ["B", "C", "A", "D"])
+        #expect(config.layout(from: ids[1], step: 1)?.id == ids[2])
     }
 
     @Test func deletingClearsLinksAndKeepsTheLastLayout() throws {

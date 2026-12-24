@@ -67,13 +67,10 @@ public struct Configuration: Codable, Equatable, Sendable {
         dropBrokenLinks()
     }
 
-    /// Moves layouts the way a reorderable list reports it: `destination` is counted before removal.
-    public mutating func move(from source: IndexSet, to destination: Int) {
-        let valid = source.filter { layouts.indices.contains($0) }
-        let moving = valid.map { layouts[$0] }
-        let target = min(max(destination, 0), layouts.count) - valid.filter { $0 < destination }.count
-        for index in valid.sorted(by: >) { layouts.remove(at: index) }
-        layouts.insert(contentsOf: moving, at: target)
+    /// Puts one layout where another is now; the ones in between shift by one.
+    public mutating func move(_ id: UUID, toPlaceOf target: UUID) {
+        guard let from = index(of: id), let to = index(of: target), from != to else { return }
+        layouts.insert(layouts.remove(at: from), at: to)
     }
 
     private mutating func dropBrokenLinks() {
