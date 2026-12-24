@@ -346,6 +346,12 @@ struct HistoryTests {
         func run(_ action: ZoneAction) async throws(ActionFailure) { actions.append(action) }
     }
 
+    /// The tests never look at the user's own folders.
+    private var noScreenshots: ScreenshotWatcher {
+        let empty = FileManager.default.temporaryDirectory.appending(path: "zonepad-none")
+        return ScreenshotWatcher { empty }
+    }
+
     private func filled(_ texts: [String]) async throws -> (ClipStore, HistoryModel) {
         let store = ClipStore(file: newFile())
         for text in texts { try await store.add(clip(text), limits: ClipLimits(count: 0)) }
@@ -398,7 +404,8 @@ struct HistoryTests {
         let store = ClipStore(file: newFile())
         let runner = Runner()
         let history = HistoryController(
-            settings: settings, store: store, runner: runner, pasteboard: pasteboard)
+            settings: settings, store: store, runner: runner, pasteboard: pasteboard,
+            screenshots: noScreenshots)
         for text in ["first", "second"] {
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
@@ -440,7 +447,8 @@ struct HistoryTests {
         try await store.add(.files([missing]), limits: ClipLimits(count: 100))
         let runner = Runner()
         let history = HistoryController(
-            settings: ConfigStore(file: newFile()), store: store, runner: runner, pasteboard: pasteboard)
+            settings: ConfigStore(file: newFile()), store: store, runner: runner, pasteboard: pasteboard,
+            screenshots: noScreenshots)
         await history.model.load()
         let clip = try #require(history.model.clips.first)
         history.model.use(clip)
@@ -450,13 +458,96 @@ struct HistoryTests {
         #expect(runner.actions.isEmpty)
     }
 
+    /// Writes a file the way macOS does: first with a hidden name, then marked and renamed.
+    private func takeScreenshot(_ name: String, in folder: URL, marked: Bool = true) throws -> URL {
+        let hidden = folder.appending(path: ".\(name)")
+        let file = folder.appending(path: name)
+        try picture(20, 10).write(to: hidden)
+        if marked {
+            let mark = "com.apple.metadata:kMDItemIsScreenCapture"
+            #expect(setxattr(hidden.path(percentEncoded: false), mark, [1], 1, 0, 0) == 0)
+        }
+        try FileManager.default.moveItem(at: hidden, to: file)
+        return file
+    }
+
+    @Test func aScreenshotIsReadyToPasteAndFirstInTheList() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "zonepad-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = try takeScreenshot("Old.png", in: folder)
+        let pasteboard = NSPasteboard.withUniqueName()
+        let settings = ConfigStore(file: newFile())
+        settings.edit { $0.settings.clipboard.isOn = true }
+        let history = HistoryController(
+            settings: settings, store: ClipStore(file: newFile()), runner: Runner(), pasteboard: pasteboard,
+            screenshots: ScreenshotWatcher { folder })
+        func titles() async throws -> [String] {
+            try await Task.sleep(for: .milliseconds(700))
+            await history.model.load()
+            return history.model.clips.map(\.title)
+        }
+        pasteboard.clearContents()
+        pasteboard.setString("before", forType: .string)
+        #expect(try await titles() == ["before"])
+
+        let file = try takeScreenshot("Shot é 1.png", in: folder)
+        #expect(try await titles() == ["Shot é 1.png", "before"])
+        #expect(pasteboard.data(forType: .png) == (try Data(contentsOf: file)))
+        let copied = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]
+        #expect(copied?.first?.lastPathComponent == "Shot é 1.png")
+        #expect(history.model.clips[0].size == 0)
+
+        // Neither an ordinary picture nor an old screenshot that is renamed.
+        _ = try takeScreenshot("Holiday.png", in: folder, marked: false)
+        try FileManager.default.moveItem(at: old, to: folder.appending(path: "Older.png"))
+        #expect(try await titles().count == 2)
+
+        // A copy made after the screenshot, while macOS still shows its small preview, is not replaced.
+        let hidden = folder.appending(path: ".Shot 2.png")
+        try picture(20, 10).write(to: hidden)
+        try await Task.sleep(for: .milliseconds(50))
+        pasteboard.clearContents()
+        pasteboard.setString("newer", forType: .string)
+        try await Task.sleep(for: .milliseconds(400))
+        setxattr(
+            hidden.path(percentEncoded: false), "com.apple.metadata:kMDItemIsScreenCapture", [1], 1, 0, 0)
+        try FileManager.default.moveItem(at: hidden, to: folder.appending(path: "Shot 2.png"))
+        #expect(try await titles().first == "Shot 2.png")
+        #expect(pasteboard.string(forType: .string) == "newer")
+
+        settings.edit { $0.settings.clipboard.copiesScreenshots = false }
+        try await Task.sleep(for: .milliseconds(100))
+        _ = try takeScreenshot("Shot 3.png", in: folder)
+        #expect(try await titles().count == 4)
+        history.stop()
+    }
+
+    @Test func aFolderThatIsRefusedIsReported() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "zonepad-\(UUID())")
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0])
+        let watcher = ScreenshotWatcher { folder }
+        var answers: [Bool] = []
+        watcher.onAccessChanged = { answers.append($0) }
+        watcher.start()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(answers == [false])
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
+        watcher.retry()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(answers == [false, true])
+        watcher.stop()
+    }
+
     @Test func nothingIsSavedWhilePaused() async throws {
         let pasteboard = NSPasteboard.withUniqueName()
         let settings = ConfigStore(file: newFile())
         settings.edit { $0.settings.clipboard.isOn = true }
         let store = ClipStore(file: newFile())
         let history = HistoryController(
-            settings: settings, store: store, runner: Runner(), pasteboard: pasteboard)
+            settings: settings, store: store, runner: Runner(), pasteboard: pasteboard,
+            screenshots: noScreenshots)
         for (text, isPaused) in [("before", false), ("during", true), ("after", false)] {
             history.setPaused(isPaused)
             try await Task.sleep(for: .milliseconds(100))
@@ -474,7 +565,7 @@ struct HistoryTests {
         let pad = PadModel(store: settings)
         let history = HistoryController(
             settings: settings, store: ClipStore(file: newFile()), runner: Runner(),
-            pasteboard: .withUniqueName())
+            pasteboard: .withUniqueName(), screenshots: noScreenshots)
         var padStates: [Bool] = []
         let item = StatusItem(
             model: pad, history: history,

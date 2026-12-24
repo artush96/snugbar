@@ -3,7 +3,8 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Step 3 is built and waits for the hands-on check. The owner chose glass, compact, without a preview.
+**Status:** steps 1 and 2 are built and checked by the owner. Step 3 too. Step 4 is built and waits for the
+hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
 | Question | Answer |
@@ -12,7 +13,9 @@ Screens and keys: `clipboard/ux-upgrade-spec.md`.
 | macOS 14 and 15 | Written with the system's blurred material, not seen on a real Mac yet |
 | Full text search | Not used. macOS's own folds only Latin capitals when matching short words, so ZonePad stores a folded copy of the text and looks through it. In 100,000 copies the slowest search took 51 ms in a debug build |
 | Siri on double ⌘ | The owner tried it and it works. ⌥ and ⌃ can be chosen instead |
-| Desktop permission and thumbnail delay | Open, tested at the start of step 4 |
+| Noticing screenshots | macOS marks the file and gives it its real name at the end. ZonePad gets the message about 0.1 s after that |
+| Floating thumbnail | macOS writes the file when the thumbnail goes away, so the copy is late by that time. Not measured by hand yet |
+| Desktop permission | The app asks by opening the folder once. Needs the owner to see macOS's question |
 
 ## Limits
 The app a copy came from is only checked against the password apps, not saved.
@@ -33,6 +36,14 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
   ZonePad may do that. After a no, the row shows an icon and pasting still works.
 - Files in iCloud that aren't downloaded, and files on servers, show an icon and are never opened.
 
+## Notes on step 4
+- One switch, **Copy new screenshots**, on by default. It works only while the history is on and not paused.
+- **Skip next copy** also counts for a screenshot.
+- A screenshot never replaces something copied after it was taken. It still joins the history.
+- An old screenshot that is moved or renamed is not a new one.
+- If macOS refuses the folder, the Clipboard settings say so, with buttons to allow it and to try again.
+- No recording was found on the owner's Mac, so it is not confirmed that macOS marks recordings in the same way.
+
 ## Scope
 | Group | Features |
 |---|---|
@@ -52,7 +63,6 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 | Save | Text, images, videos and files, each on or off | All on |
 | Space for pictures without a file | 1, 2, 5, 10 GB, no limit | 2 GB, oldest first. Shows what is used |
 | Copy new screenshots | On, off | On |
-| Save screen recordings | On, off | On, in the history only |
 | Return | Pastes, only copies | Pastes |
 | Paste as plain text | Always, only with ⇧ | Only with ⇧ |
 | Find words in images | On, off | On |
@@ -115,9 +125,9 @@ Passwords is not saved.
 
 ### Step 4: Screenshots
 1. Watch the folder macOS uses, also after the user changes it.
-2. Put the picture on the clipboard and first in the list, with the newer-copy rule.
-3. First-run explanation before macOS asks for the folder. Declining leaves everything else working.
-4. Recordings join the history.
+2. Link in the history, and the file with its picture on the clipboard, with the newer-copy rule.
+3. The first-run text says that macOS may ask about the Desktop. Declining leaves everything else working.
+4. Recordings join the history only.
 
 **Done when:** ⌘⇧4, then ⌘V pastes it, and the file is still on the Desktop.
 

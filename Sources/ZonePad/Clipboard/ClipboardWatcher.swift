@@ -22,6 +22,8 @@ final class ClipboardWatcher {
     private let pasteboard: NSPasteboard
     private var timer: Timer?
     private var seenChange = 0
+    /// When something was last put on the clipboard.
+    private(set) var lastChange = Date.distantPast
     private var hasAccess = true
 
     init(pasteboard: NSPasteboard = .general) {
@@ -31,7 +33,7 @@ final class ClipboardWatcher {
     /// Only copies made from now on count.
     func start() {
         guard timer == nil else { return }
-        skipCurrent()
+        skipCurrent(at: lastChange)
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
@@ -48,12 +50,16 @@ final class ClipboardWatcher {
     }
 
     /// Ignores what is on the clipboard now, such as something ZonePad put there.
-    func skipCurrent() { seenChange = pasteboard.changeCount }
+    func skipCurrent(at time: Date = .now) {
+        seenChange = pasteboard.changeCount
+        lastChange = time
+    }
 
     func check() {
         let change = pasteboard.changeCount
         guard change != seenChange else { return }
         seenChange = change
+        lastChange = .now
         updateAccess()
         if skipsNext {
             skipsNext = false

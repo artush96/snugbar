@@ -27,6 +27,7 @@ final class HistoryModel {
     var key = HistoryKey.command
     /// macOS is set to ask before, or forbid, reading the clipboard.
     var isDenied = false
+    var isScreenshotFolderDenied = false
     /// False when the last copy could not be written to disk.
     var isSaving = true
     var canPaste = true

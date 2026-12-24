@@ -227,7 +227,7 @@ enum Strings {
     static let historyTitle = "Clipboard history"
     static let historyIntroTitle = "Keep what you copy?"
     static let historyIntro =
-        "ZonePad can remember what you copy, so you can find and paste it later. Files are remembered as links to where they are. The history stays on this Mac and is not encrypted. Copies marked as secret, such as from password apps, are never saved."
+        "ZonePad can remember what you copy, so you can find and paste it later. Files are remembered as links to where they are. New screenshots are added and ready to paste, so macOS may ask about your Desktop. The history stays on this Mac and is not encrypted. Copies marked as secret, such as from password apps, are never saved."
     static let historyTurnOn = "Turn on"
     static let historyEmptyTitle = "Nothing copied yet"
     static func historyEmpty(_ key: HistoryKey) -> String {
@@ -268,6 +268,11 @@ enum Strings {
     static let historySave = "Save what I copy"
     static let historySaveNote =
         "Files are saved as links. Everything stays on this Mac. Copies marked as secret are never saved"
+    static let screenshotsCopy = "Copy new screenshots"
+    static let screenshotsCopyNote =
+        "The file stays where it is, and the picture is ready to paste. Screen recordings only join the history"
+    static let screenshotsDenied =
+        "macOS doesn't let ZonePad see the folder with your screenshots. Allow it under Files & Folders"
     static let historyLimit = "How many to keep"
     static let historyUnlimited = "Unlimited"
     static let historyClear = "Clear history"

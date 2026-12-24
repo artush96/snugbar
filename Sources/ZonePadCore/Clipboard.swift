@@ -16,8 +16,11 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var isPaused = false
     public var key = HistoryKey.command
     public var limit = 100
+    /// New screenshots go on the clipboard and join the history.
+    public var copiesScreenshots = true
 
     public var savesCopies: Bool { isOn && !isPaused }
+    public var savesScreenshots: Bool { savesCopies && copiesScreenshots }
 
     public init() {}
 
@@ -26,6 +29,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         isOn = (try? values.decode(Bool.self, forKey: .isOn)) ?? isOn
         isPaused = (try? values.decode(Bool.self, forKey: .isPaused)) ?? isPaused
         key = (try? values.decode(HistoryKey.self, forKey: .key)) ?? key
+        copiesScreenshots =
+            (try? values.decode(Bool.self, forKey: .copiesScreenshots)) ?? copiesScreenshots
         let saved = (try? values.decode(Int.self, forKey: .limit)) ?? limit
         limit = saved >= 0 ? saved : limit
     }

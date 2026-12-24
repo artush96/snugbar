@@ -6,6 +6,7 @@ import ZonePadCore
 final class HistoryController {
     /// Gives the app in front a moment to get the keyboard back before ⌘V.
     private static let pasteDelay = Duration.milliseconds(80)
+    private nonisolated static let largestScreenshot = 200_000_000
 
     let model: HistoryModel
     var openSettings: (() -> Void)?
@@ -20,6 +21,7 @@ final class HistoryController {
     private let runner: any ActionRunning
     private let pasteboard: NSPasteboard
     private let watcher: ClipboardWatcher
+    private let screenshots: ScreenshotWatcher
     private let taps = DoubleTapMonitor()
     private lazy var panel = HistoryPanel(model: model)
     /// Copies are saved one after another, in the order they were made.
@@ -30,16 +32,19 @@ final class HistoryController {
 
     init(
         settings: ConfigStore, store: ClipStore = ClipStore(), runner: any ActionRunning,
-        pasteboard: NSPasteboard = .general
+        pasteboard: NSPasteboard = .general, screenshots: ScreenshotWatcher = ScreenshotWatcher()
     ) {
         self.settings = settings
         self.store = store
         self.runner = runner
         self.pasteboard = pasteboard
+        self.screenshots = screenshots
         watcher = ClipboardWatcher(pasteboard: pasteboard)
         model = HistoryModel(store: store)
         watcher.onCopy = { [weak self] in self?.save($0) }
         watcher.onAccessChanged = { [weak self] in self?.model.isDenied = !$0 }
+        screenshots.onShot = { [weak self] shot in Task { await self?.add(shot) } }
+        screenshots.onAccessChanged = { [weak self] in self?.model.isScreenshotFolderDenied = !$0 }
         taps.onDoubleTap = { [weak self] in
             guard let self, !self.isSuspended else { return }
             self.toggle()
@@ -57,7 +62,11 @@ final class HistoryController {
     func stop() {
         taps.stop()
         watcher.stop()
+        screenshots.stop()
     }
+
+    /// Looks at the screenshot folder again after macOS refused it.
+    func retryScreenshots() { screenshots.retry() }
 
     /// - Parameter icon: the menu bar icon, when that was clicked.
     func toggle(below icon: CGRect? = nil) {
@@ -111,6 +120,7 @@ final class HistoryController {
         }
         taps.key = clipboard.key
         clipboard.savesCopies ? watcher.start() : watcher.stop()
+        clipboard.savesScreenshots ? screenshots.start() : screenshots.stop()
         model.isOn = clipboard.isOn
         model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
@@ -125,6 +135,31 @@ final class HistoryController {
             await saving?.value
             await reload()
         }
+    }
+
+    /// The history gets a link to the file. A picture also goes on the clipboard, a recording doesn't.
+    private func add(_ shot: ScreenshotWatcher.Shot) async {
+        watcher.check()
+        if watcher.skipsNext {
+            watcher.skipsNext = false
+            return
+        }
+        save(.files([shot.file]))
+        guard shot.taken > watcher.lastChange, let picture = await Self.picture(shot.file) else { return }
+        // Something may have been copied while the file was read. The newest copy stays.
+        watcher.check()
+        guard shot.taken > watcher.lastChange else { return }
+        pasteboard.write(picture, from: shot.file)
+        // As old as the screenshot, so a second one taken before this moment still replaces it.
+        watcher.skipCurrent(at: shot.taken)
+    }
+
+    private nonisolated static func picture(_ file: URL) async -> Data? {
+        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+            size <= largestScreenshot,
+            let data = try? Data(contentsOf: file), ClipFiles.size(of: data) != nil
+        else { return nil }
+        return data
     }
 
     /// Shows what is new, if anyone is looking.

@@ -14,9 +14,9 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSDesktopFolderUsageDescription</key><string>ZonePad shows small pictures of the images and videos you copied in its clipboard history. They stay on this Mac.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>ZonePad shows small pictures of the images and videos you copied in its clipboard history. They stay on this Mac.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>ZonePad shows small pictures of the images and videos you copied in its clipboard history. They stay on this Mac.</string>
-    <key>NSRemovableVolumesUsageDescription</key><string>ZonePad shows small pictures of the images and videos you copied in its clipboard history. They stay on this Mac.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied. They stay on this Mac.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied. They stay on this Mac.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied. They stay on this Mac.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied. They stay on this Mac.</string>
 </dict>
 </plist>

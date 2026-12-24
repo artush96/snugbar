@@ -23,6 +23,7 @@ struct ClipboardTab: View {
                     isOn: Binding(
                         get: { settings.isOn },
                         set: { isOn in store.edit { $0.settings.clipboard.isOn = isOn } }))
+                if settings.isOn { screenshots }
                 section(Strings.historyKeyTitle, note: Strings.historyKeyNote) {
                     ForEach(HistoryKey.allCases, id: \.self) { key in
                         ChoiceButton(isOn: settings.key == key) {
@@ -61,6 +62,23 @@ struct ClipboardTab: View {
             Button(Strings.cancel, role: .cancel) {}
         } message: { _ in
             Text(Strings.historyClearNote)
+        }
+    }
+
+    private var screenshots: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SwitchRow(
+                title: Strings.screenshotsCopy, note: Strings.screenshotsCopyNote,
+                isOn: Binding(
+                    get: { settings.copiesScreenshots },
+                    set: { isOn in store.edit { $0.settings.clipboard.copiesScreenshots = isOn } }))
+            if settings.copiesScreenshots, history.model.isScreenshotFolderDenied {
+                Notice(text: Strings.screenshotsDenied)
+                HStack(spacing: Theme.Space.small) {
+                    FilledButton(title: Strings.openSettings, kind: .plain, action: Permission.openFolders)
+                    FilledButton(title: Strings.tryAgain, kind: .plain, action: history.retryScreenshots)
+                }
+            }
         }
     }
 
