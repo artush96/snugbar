@@ -179,6 +179,19 @@ struct ClipboardWatcherTests {
         #expect(copies { $0.setData(Data([1]), forType: .png) }.isEmpty)
     }
 
+    @Test func skippingLeavesOutOneCopyOnly() {
+        let watcher = ClipboardWatcher(pasteboard: pasteboard)
+        var found: [String] = []
+        watcher.onCopy = { found.append($0.text) }
+        watcher.skipsNext = true
+        for text in ["one", "two"] {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            watcher.check()
+        }
+        #expect(found == ["two"])
+    }
+
     @Test func whatIsAlreadyThereIsNotSaved() {
         pasteboard.clearContents()
         pasteboard.setString("before", forType: .string)
@@ -270,6 +283,81 @@ struct HistoryTests {
         #expect(await history.removedCount(byLimit: 1) == 1)
         #expect(await history.removedCount(byLimit: ClipboardSettings.unlimited) == 0)
         history.stop()
+    }
+
+    @Test func nothingIsSavedWhilePaused() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let settings = ConfigStore(file: newFile())
+        settings.edit { $0.settings.clipboard.isOn = true }
+        let store = ClipStore(file: newFile())
+        let history = HistoryController(
+            settings: settings, store: store, runner: Runner(), pasteboard: pasteboard)
+        for (text, isPaused) in [("before", false), ("during", true), ("after", false)] {
+            history.setPaused(isPaused)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(history.model.isPaused == isPaused)
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            try await Task.sleep(for: .milliseconds(450))
+        }
+        #expect(try await store.clips(matching: "", count: 9).map(\.title) == ["after", "before"])
+        history.stop()
+    }
+
+    @Test func theMenuShowsWhatIsPossibleNow() throws {
+        let settings = ConfigStore(file: newFile())
+        let pad = PadModel(store: settings)
+        let history = HistoryController(
+            settings: settings, store: ClipStore(file: newFile()), runner: Runner(),
+            pasteboard: .withUniqueName())
+        var padStates: [Bool] = []
+        let item = StatusItem(
+            model: pad, history: history,
+            actions: StatusItem.Actions(
+                setPadEnabled: { padStates.append($0) }, allowAccess: {}, retry: {}, openSettings: {}))
+        func titles() -> [String] { item.makeMenu().items.filter { !$0.isSeparatorItem }.map(\.title) }
+        let usual = [Strings.trackpadPad, Strings.settingsMenu, Strings.quit]
+        #expect(Array(titles().dropFirst()) == usual)
+        settings.edit { $0.settings.clipboard.isOn = true }
+        #expect(Array(titles().dropFirst()) == [Strings.historyPause, Strings.historySkipNext] + usual)
+        settings.edit { $0.settings.clipboard.isPaused = true }
+        #expect(Array(titles().dropFirst()) == [Strings.historyResume] + usual)
+        pad.problem = .needsPermission
+        #expect(titles()[1].hasPrefix(Strings.allowAccess))
+        let menu = item.makeMenu()
+        let toggle = try #require(menu.items.first { $0.title == Strings.trackpadPad })
+        #expect(toggle.state == .on)
+        menu.performActionForItem(at: menu.index(of: toggle))
+        #expect(padStates == [false])
+        history.stop()
+    }
+
+    @Test func theIconTellsTheState() {
+        let pad = PadModel(store: ConfigStore(file: newFile()))
+        var symbols = [
+            StatusItem.symbol(for: pad, isPaused: false), StatusItem.symbol(for: pad, isPaused: true),
+        ]
+        pad.problem = .action(.notFound, zone: "Mail")
+        #expect(StatusItem.symbol(for: pad, isPaused: false) == symbols[0])
+        pad.problem = .needsPermission
+        symbols.append(StatusItem.symbol(for: pad, isPaused: true))
+        #expect(Set(symbols).count == 3)
+        for symbol in symbols {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    @Test func theWindowOpensUnderTheIcon() {
+        let area = CGRect(x: 0, y: 0, width: 1440, height: 875)
+        let size = Theme.Size.historyWindow
+        let room = Theme.Size.shadowRoom
+        let middle = HistoryPanel.origin(
+            for: size, area: area, icon: CGRect(x: 700, y: 875, width: 24, height: 25))
+        #expect(middle.x == 712 - size.width / 2)
+        #expect(middle.y + size.height - room == 875 - Theme.Space.small)
+        let corner = HistoryPanel.origin(
+            for: size, area: area, icon: CGRect(x: 1410, y: 875, width: 24, height: 25))
+        #expect(corner.x + size.width - room == 1440 - Theme.Space.small)
     }
 
     @Test func theWindowStaysOnTheScreen() {

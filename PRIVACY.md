@@ -14,7 +14,8 @@ ZonePad collects nothing and has no code that connects to the internet. A websit
 
 The clipboard history is saved in `~/Library/Application Support/app.zonepad.mac/Clipboard`. Only your Mac account can read
 it, but ZonePad does not encrypt it: turn on FileVault to protect it if your Mac is stolen. An app that doesn't mark a
-secret can't be recognised. Turning the history off keeps what was saved; **Clear history** erases it.
+secret can't be recognised. Turning the history off keeps what was saved; **Clear history** erases it. **Pause saving copies** and
+**Skip next copy** are in the menu of the menu bar icon (two-finger tap).
 
 Your layouts and settings are saved in `~/Library/Application Support/app.zonepad.mac/config.json`. Whether ZonePad is
 on and which layout you used last are saved in its preferences. Exported files contain the

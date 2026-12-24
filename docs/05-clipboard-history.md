@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** step 1 is built and waits for the owner's hands-on check. The owner chose glass, compact, without a preview.
+**Status:** steps 1 and 2 are built and wait for the owner's hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
 | Question | Answer |
@@ -17,6 +17,13 @@ Screens and keys: `clipboard/ux-upgrade-spec.md`.
 ## What step 1 does not keep yet
 Images and files are skipped until step 3. The app a copy came from is only checked against the password apps, not saved.
 Text over 10 MB is skipped. Words after the first 20,000 characters of a copy are not searched.
+
+## Notes on step 2
+- The old menu window is gone. Its warning, permission button and pad switch are in the two-finger menu. The picture of
+  the current layout was dropped: the pad itself shows it.
+- Pause stays on after a restart, so nothing is saved again without the user asking for it.
+- Undo in the layout editor never touches the clipboard settings, so it can't turn saving back on.
+- Without permission the double tap can't work, but the icon still opens the history, with a button to allow access.
 
 ## Scope
 | Group | Features |

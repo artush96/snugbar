@@ -6,19 +6,14 @@ struct ZonePadApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            MenuView(
-                model: delegate.model,
-                setEnabled: delegate.controller.setEnabled,
-                allowAccess: delegate.permissionWindow.show,
-                retry: delegate.start,
-                openHistory: delegate.history.show,
-                openSettings: { delegate.settingsWindow.show() })
-        } label: {
-            Image(systemName: delegate.model.isPadVisible ? "rectangle.grid.3x2.fill" : "rectangle.grid.3x2")
-                .accessibilityLabel(Strings.appName)
-        }
-        .menuBarExtraStyle(.window)
+        // The app lives in the menu bar and opens its own windows. This scene only brings the standard menus,
+        // which make shortcuts such as ⌘C and ⌘V work in text fields.
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button(Strings.settingsMenu) { delegate.settingsWindow.show() }.keyboardShortcut(",")
+                }
+            }
     }
 }
 
@@ -33,11 +28,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.history.isSuspended = $0
     }
     private var overlay: OverlayPanel?
+    private var statusItem: StatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
         overlay = OverlayPanel(model: model)
         history.openSettings = { [weak self] in self?.settingsWindow.show(.clipboard) }
+        history.allowAccess = { [weak self] in self?.permissionWindow.show() }
+        statusItem = StatusItem(
+            model: model, history: history,
+            actions: StatusItem.Actions(
+                setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
+                allowAccess: { [weak self] in self?.permissionWindow.show() },
+                retry: { [weak self] in self?.start() },
+                openSettings: { [weak self] in self?.settingsWindow.show() }))
         start()
         if model.problem == .needsPermission { permissionWindow.show() }
     }

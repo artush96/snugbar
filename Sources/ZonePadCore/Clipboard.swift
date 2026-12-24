@@ -12,14 +12,19 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
 
     /// Off until the user has read what is saved and turned it on.
     public var isOn = false
+    /// Kept over a restart, so nothing is saved again without the user asking for it.
+    public var isPaused = false
     public var key = HistoryKey.command
     public var limit = 100
+
+    public var savesCopies: Bool { isOn && !isPaused }
 
     public init() {}
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         isOn = (try? values.decode(Bool.self, forKey: .isOn)) ?? isOn
+        isPaused = (try? values.decode(Bool.self, forKey: .isPaused)) ?? isPaused
         key = (try? values.decode(HistoryKey.self, forKey: .key)) ?? key
         let saved = (try? values.decode(Int.self, forKey: .limit)) ?? limit
         limit = saved >= 0 ? saved : limit

@@ -7,7 +7,7 @@ import ZonePadCore
 @Observable
 final class HistoryModel {
     enum Command: Equatable {
-        case close, openSettings, turnOn
+        case close, openSettings, turnOn, resume, allowAccess
         case use(Clip, pastes: Bool)
     }
 
@@ -23,6 +23,7 @@ final class HistoryModel {
     private(set) var openCount = 0
 
     var isOn = false
+    var isPaused = false
     var key = HistoryKey.command
     /// macOS is set to ask before, or forbid, reading the clipboard.
     var isDenied = false

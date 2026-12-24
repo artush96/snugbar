@@ -10,6 +10,8 @@ final class ClipboardWatcher {
     var onCopy: ((NewClip) -> Void)?
     /// Called when macOS starts or stops letting ZonePad read the clipboard.
     var onAccessChanged: ((Bool) -> Void)?
+    /// Leaves out the next copy, whatever it is.
+    var skipsNext = false
 
     private let pasteboard: NSPasteboard
     private var timer: Timer?
@@ -36,6 +38,7 @@ final class ClipboardWatcher {
     func stop() {
         timer?.invalidate()
         timer = nil
+        skipsNext = false
     }
 
     /// Ignores what is on the clipboard now, such as something ZonePad put there.
@@ -46,6 +49,10 @@ final class ClipboardWatcher {
         guard change != seenChange else { return }
         seenChange = change
         updateAccess()
+        if skipsNext {
+            skipsNext = false
+            return
+        }
         guard hasAccess, let clip = read() else { return }
         // Another copy arrived while reading: this one may be half of each.
         guard pasteboard.changeCount == change else { return }

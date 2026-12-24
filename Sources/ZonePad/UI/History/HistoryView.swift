@@ -63,6 +63,10 @@ struct HistoryView: View {
         } else if model.clips.isEmpty {
             if !model.hasLoaded {
                 Color.clear.frame(height: Theme.Size.historyRow)
+            } else if model.query.isEmpty, model.isPaused {
+                message(Strings.historyPaused, Strings.historyPausedNote) {
+                    FilledButton(title: Strings.historyResume, kind: .accent) { model.onCommand?(.resume) }
+                }
             } else if model.query.isEmpty {
                 message(
                     model.isDenied ? Strings.historyDeniedTitle : Strings.historyEmptyTitle,
@@ -128,18 +132,35 @@ struct HistoryView: View {
     private var footer: some View {
         HStack(spacing: Theme.Space.large) {
             Text(note).lineLimit(1)
+            if model.isPaused { footerButton(Strings.resume, .resume) }
             Spacer(minLength: 0)
             Text(model.canPaste ? Strings.historyKeys : Strings.historyKeysCopyOnly).lineLimit(1)
+            if !model.canPaste { footerButton(Strings.allowAccess, .allowAccess) }
         }
         .font(Theme.Typeface.note)
         .foregroundStyle(Theme.Palette.glassMuted)
+        .frame(height: Theme.Size.hitTarget)
         .padding(.horizontal, Theme.Space.large)
-        .padding(.bottom, Theme.Space.medium)
+    }
+
+    private func footerButton(_ title: String, _ command: HistoryModel.Command) -> some View {
+        Button {
+            model.onCommand?(command)
+        } label: {
+            Text(title)
+                .font(Theme.Typeface.label)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, Theme.Space.medium)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var note: String {
         if !model.isSaving { return Strings.historyNotSaved }
         if !model.isOn { return Strings.historyOff }
+        if model.isPaused { return Strings.historyPaused }
         if model.isDenied { return Strings.historyDeniedTitle }
         return ""
     }

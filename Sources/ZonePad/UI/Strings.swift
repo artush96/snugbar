@@ -240,7 +240,13 @@ enum Strings {
     static let historyNotSaved = "The history could not be saved"
     static let historyOff = "New copies are not saved"
     static let historyKeys = "Return pastes   ⌘Return copies"
-    static let historyKeysCopyOnly = "Return copies. Pasting needs your permission"
+    static let historyKeysCopyOnly = "Pasting needs your permission"
+    static let historyPause = "Pause saving copies"
+    static let historyResume = "Resume saving copies"
+    static let resume = "Resume"
+    static let historyPaused = "Saving copies is paused"
+    static let historyPausedNote = "What you copy now is not kept."
+    static let historySkipNext = "Skip next copy"
     static let historyKeyTitle = "Open it by pressing twice"
     static let historyKeyNote =
         "If Siri opens too, change its shortcut in System Settings, or choose another key here."
@@ -259,7 +265,9 @@ enum Strings {
         count == 1 ? "Delete the oldest copy?" : "Delete the \(count) oldest copies?"
     }
 
-    static let paused = "Paused"
+    static let padOff = "The trackpad pad is off"
+    static let trackpadPad = "Trackpad pad"
+    static let settingsMenu = "Settings…"
     static let quit = "Quit ZonePad"
     static let allowAccess = "Allow access"
     static let tryAgain = "Try again"

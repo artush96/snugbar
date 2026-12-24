@@ -34,6 +34,21 @@ struct ConfigStoreTests {
         }
     }
 
+    @Test func undoNeverChangesTheClipboardSettings() throws {
+        try withFolder {
+            let store = ConfigStore(file: file)
+            store.edit { $0.settings.clipboard.isOn = true }
+            #expect(!store.canUndo)
+            store.edit { $0.settings.size = .large }
+            store.edit { $0.settings.clipboard.isPaused = true }
+            store.undo()
+            #expect(store.settings.size == .medium)
+            #expect(store.settings.clipboard.isOn && store.settings.clipboard.isPaused)
+            store.redo()
+            #expect(store.settings.size == .large && store.settings.clipboard.isPaused)
+        }
+    }
+
     @Test func aDamagedFileIsKeptAside() throws {
         try withFolder {
             try Data("not json".utf8).write(to: file)

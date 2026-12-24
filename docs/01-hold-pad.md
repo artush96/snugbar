@@ -3,7 +3,7 @@
 **Goal:** hold Right Command, touch a zone, lift to run its action.
 
 **In scope:** a fixed 4 × 3 starter layout, the on-screen pad, pointer hold, app, shortcut, media and volume actions,
-the permission window, the menu with on and off.
+the permission window, the menu with on and off (since replaced, see `05-clipboard-history.md`).
 **Out of scope:** editing and other keys, which came with `02`, and sliders and Magic Trackpad, which came with `03`.
 
 ## States (`PadMachine`)

@@ -9,6 +9,11 @@ final class HistoryController {
 
     let model: HistoryModel
     var openSettings: (() -> Void)?
+    var allowAccess: (() -> Void)?
+    var skipsNext: Bool {
+        get { watcher.skipsNext }
+        set { watcher.skipsNext = newValue }
+    }
 
     private let settings: ConfigStore
     private let store: ClipStore
@@ -54,14 +59,22 @@ final class HistoryController {
         watcher.stop()
     }
 
-    func toggle() { panel.isVisible ? panel.close() : show() }
+    /// - Parameter icon: the menu bar icon, when that was clicked.
+    func toggle(below icon: CGRect? = nil) {
+        // Clicking the icon may already have closed the window.
+        panel.isVisible || panel.hasJustClosed && icon != nil ? panel.close() : show(below: icon)
+    }
 
-    func show() {
+    func close() { panel.close() }
+
+    func setPaused(_ isPaused: Bool) { settings.edit { $0.settings.clipboard.isPaused = isPaused } }
+
+    func show(below icon: CGRect? = nil) {
         // Something copied less than a moment ago belongs in the list too.
-        if model.isOn { watcher.check() }
+        if settings.settings.clipboard.savesCopies { watcher.check() }
         model.canPaste = Permission.isGranted
         model.reset()
-        panel.show()
+        panel.show(below: icon)
         Task {
             await saving?.value
             await model.load()
@@ -95,8 +108,9 @@ final class HistoryController {
             Task { @MainActor in self?.followSettings() }
         }
         taps.key = clipboard.key
-        clipboard.isOn ? watcher.start() : watcher.stop()
+        clipboard.savesCopies ? watcher.start() : watcher.stop()
         model.isOn = clipboard.isOn
+        model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
         guard clipboard.isOn else { return }
         enqueue { [store] in try await store.trim(to: clipboard.limit) }
@@ -126,6 +140,10 @@ final class HistoryController {
         case .openSettings:
             panel.close()
             openSettings?()
+        case .allowAccess:
+            panel.close()
+            allowAccess?()
+        case .resume: setPaused(false)
         case .turnOn: settings.edit { $0.settings.clipboard.isOn = true }
         case .use(let clip, let pastes): Task { await use(clip, pastes: pastes) }
         }

@@ -59,6 +59,12 @@ final class ConfigStore {
         var next = configuration
         change(&next)
         guard next != configuration else { return }
+        // Undo belongs to the layouts. It must never turn saving copies back on.
+        if next.with(clipboardOf: configuration) == configuration {
+            configuration = next
+            saveSoon()
+            return
+        }
         if group == nil || group != lastGroup {
             undoStack.append(configuration)
             if undoStack.count > Self.undoLimit { undoStack.removeFirst() }
@@ -85,7 +91,7 @@ final class ConfigStore {
         guard let next = self[keyPath: source].popLast() else { return }
         self[keyPath: target].append(configuration)
         lastGroup = nil
-        configuration = next
+        configuration = next.with(clipboardOf: configuration)
         saveSoon()
     }
 
@@ -118,5 +124,13 @@ final class ConfigStore {
         let stamp = Int(Date.now.timeIntervalSince1970)
         let copy = file.deletingLastPathComponent().appending(path: "config-unreadable-\(stamp).json")
         return (try? FileManager.default.moveItem(at: file, to: copy)) != nil
+    }
+}
+
+extension Configuration {
+    fileprivate func with(clipboardOf other: Configuration) -> Configuration {
+        var copy = self
+        copy.settings.clipboard = other.settings.clipboard
+        return copy
     }
 }

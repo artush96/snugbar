@@ -58,8 +58,6 @@ enum Theme {
         static let cancelInset = CGSize(width: 110, height: 60)
         static let padBottomMargin: CGFloat = 56
         static let shadowRoom: CGFloat = 40
-        static let menuWidth: CGFloat = 340
-        static let menuPad: CGFloat = 176
         static let permissionWidth: CGFloat = 640
         static let permissionPicture: CGFloat = 180
         static let settingsWindow = CGSize(width: 1160, height: 740)
