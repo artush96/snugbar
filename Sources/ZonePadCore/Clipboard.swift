@@ -23,6 +23,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var limit = 100
     /// New screenshots go on the clipboard and join the history.
     public var copiesScreenshots = true
+    /// Whether search finds pictures by the words in them.
+    public var readsWords = true
     public var savesText = true
     /// Pictures that have no file.
     public var savesImages = true
@@ -40,6 +42,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var shortcut: Shortcut?
 
     public var savesCopies: Bool { isOn && !isPaused }
+    public var findsWords: Bool { isOn && readsWords }
     public var savesScreenshots: Bool { savesCopies && copiesScreenshots }
 
     public init() {}
@@ -51,6 +54,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         key = (try? values.decode(HistoryKey.self, forKey: .key)) ?? key
         copiesScreenshots =
             (try? values.decode(Bool.self, forKey: .copiesScreenshots)) ?? copiesScreenshots
+        readsWords = (try? values.decode(Bool.self, forKey: .readsWords)) ?? readsWords
         savesText = (try? values.decode(Bool.self, forKey: .savesText)) ?? savesText
         savesImages = (try? values.decode(Bool.self, forKey: .savesImages)) ?? savesImages
         savesFiles = (try? values.decode(Bool.self, forKey: .savesFiles)) ?? savesFiles

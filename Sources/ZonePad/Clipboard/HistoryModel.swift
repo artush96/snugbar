@@ -11,6 +11,8 @@ final class HistoryModel {
         case use([Clip], pastes: Bool, plain: Bool)
         /// Opens a link, or shows files in Finder.
         case open(Clip)
+        /// Puts the words in a picture on the clipboard.
+        case copyWords(Clip)
     }
 
     private static let page = 100
@@ -177,6 +179,10 @@ final class HistoryModel {
 
     func open() {
         if targets.count == 1, let clip = targets.first, clip.canOpen { onCommand?(.open(clip)) }
+    }
+
+    func copyWords() {
+        if targets.count == 1, let clip = targets.first, clip.hasWords { onCommand?(.copyWords(clip)) }
     }
 
     /// Pins all, or unpins when all are pinned.

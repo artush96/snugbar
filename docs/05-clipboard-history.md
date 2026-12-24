@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 5 too. Step 6 is built and waits for the
+**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 6 too. Step 7 is built and waits for the
 hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
@@ -51,7 +51,6 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - Turning a kind off stops new copies of it. What is already saved stays.
 - Excluded apps are recognised by the app in front when the copy is noticed. Screenshots don't belong to an app, so
   this list doesn't affect them.
-- Words in images get their setting in step 7.
 
 ## Notes on step 6
 - **Pins** keep their place in the list and have their own filter, one press of Tab away. This replaces the folded
@@ -66,6 +65,18 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - **The recorded shortcut** uses macOS's own service, so it works without the Accessibility permission. It needs ⌘, ⌥
   or ⌃, so it can't block typing.
 - In 100,000 copies the slowest search takes about 55 ms and saving about 1 ms, in a debug build.
+
+## Notes on step 7
+- macOS's own text recognition, on this Mac only. Measured on 2880 × 1800 pictures: 0.15 to 0.3 s each.
+- **The first picture ever takes about 40 s**, because macOS prepares its model. This happens in the background.
+- **Languages:** 33 variants on macOS 27, such as English, French, German, Spanish, Russian, Ukrainian, Arabic, Hindi,
+  Chinese, Japanese and Korean. **Armenian is not one of them**, so Armenian words in a picture are not found.
+- One picture at a time, newest first, with a short pause. Pictures already in the history are read too. In a separate
+  test the memory stayed near 120 MB, 50 MB of it the test's own picture.
+- A picture is marked before it is read. If it makes macOS fail, it is skipped at the next start.
+- The words are saved in the history file, also for linked files. Turning the setting off erases them.
+- Copying the same file again reads it again, as it may have changed. Up to 10 pictures per copy are read.
+- Pictures over 16 million pixels are made smaller first, so very small text in them may be missed.
 
 ## Scope
 | Group | Features |

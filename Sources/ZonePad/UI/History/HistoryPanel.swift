@@ -150,6 +150,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             switch KeyNames.name(of: event.keyCode) {
             case "K": HistoryMenu.show(for: model, in: self)
             case "O": model.open()
+            case "T": model.copyWords()
             case "P": if !event.isARepeat { model.togglePin() }
             case "N": model.startNaming()
             case "Z":

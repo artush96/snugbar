@@ -93,6 +93,7 @@ struct ClipboardTab: View {
             toggle(Strings.historyImages, Strings.historyImagesNote, \.savesImages)
             toggle(Strings.historyFiles, Strings.historyFilesNote, \.savesFiles)
             toggle(Strings.screenshotsCopy, Strings.screenshotsCopyNote, \.copiesScreenshots)
+            toggle(Strings.historyWords, Strings.historyWordsNote, \.readsWords)
             if settings.savesScreenshots, history.model.isScreenshotFolderDenied {
                 Notice(text: Strings.screenshotsDenied)
                 HStack(spacing: Theme.Space.small) {

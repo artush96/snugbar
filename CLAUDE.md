@@ -20,7 +20,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 ## Hard constraints
 - Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides
-  first. Never log clipboard content. Copied files are saved as links, never duplicated. Tests use their own pasteboard and file, never the user's.
+  first. Never log clipboard content. Copied files are saved as links, never duplicated;
+  only the words `WordReader` finds in images are kept. Tests use their own pasteboard and file, never the user's.
 - The event tap is enabled only during a hold, the glide after a swipe, and a touch on a button or slider of an
   always-on pad (plus 0.4 s for a late click). It must fail open: a stuck pointer is the worst bug we can ship.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).

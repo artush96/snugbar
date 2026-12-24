@@ -29,9 +29,12 @@ enum HistoryMenu {
                     modifiers: .shift
                 ) { model.use(plain: !model.pastesPlain) })
         }
-        if isSingle, first.canOpen {
+        if isSingle, first.canOpen || first.hasWords {
             menu.addItem(.separator())
-            menu.addItem(ActionItem(openTitle(first), key: "o") { model.open() })
+            if first.canOpen { menu.addItem(ActionItem(openTitle(first), key: "o") { model.open() }) }
+            if first.hasWords {
+                menu.addItem(ActionItem(Strings.historyCopyWords, key: "t") { model.copyWords() })
+            }
         }
         menu.addItem(.separator())
         menu.addItem(

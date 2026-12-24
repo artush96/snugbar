@@ -24,6 +24,10 @@ struct Clip: Identifiable, Sendable, Equatable {
     let size: Int
     /// The stored picture, or the first file where it is on the Mac.
     let source: URL?
+    /// ZonePad found words in the picture.
+    let hasWords: Bool
+    /// The words around what was searched for, when it was found in the picture.
+    let excerpt: String
 
     var label: String { name.isEmpty ? title : name }
     var canOpen: Bool { kind == .files || type == .link || type == .email }

@@ -28,6 +28,7 @@ final class HistoryController {
     private let screenshots: ScreenshotWatcher
     private let taps = DoubleTapMonitor()
     private let hotKey = HotKey()
+    private let reader: WordReader
     private lazy var panel = makePanel()
     /// Copies are saved one after another, in the order they were made.
     private var saving: Task<Void, Never>?
@@ -49,6 +50,7 @@ final class HistoryController {
         self.screenshots = screenshots
         watcher = ClipboardWatcher(pasteboard: pasteboard)
         model = HistoryModel(store: store)
+        reader = WordReader(store: store)
         watcher.onCopy = { [weak self] in self?.save($0) }
         watcher.onAccessChanged = { [weak self] in self?.model.isDenied = !$0 }
         screenshots.onShot = { [weak self] shot in Task { await self?.add(shot) } }
@@ -57,6 +59,7 @@ final class HistoryController {
             guard let self, !self.isSuspended else { return }
             self.toggle()
         }
+        reader.onRead = { [weak self] in Task { await self?.reload() } }
         hotKey.onPress = { [weak self] in self?.toggle() }
         model.onCommand = { [weak self] in self?.handle($0) }
         // Left over when ZonePad was forced to quit.
@@ -77,6 +80,7 @@ final class HistoryController {
         hotKey.stop()
         watcher.stop()
         screenshots.stop()
+        reader.stop()
         ageTimer?.invalidate()
         ageTimer = nil
     }
@@ -84,6 +88,7 @@ final class HistoryController {
     /// Waits for the last copies to be saved, and clears the history if the user wants that. Call before quitting.
     func finish() async {
         stop()
+        await reader.finish()
         await saving?.value
         await model.finishChanges()
         if settings.settings.clipboard.clearsOnQuit, store.hasFile { _ = await clear(.unpinned) }
@@ -174,6 +179,7 @@ final class HistoryController {
         followShortcut()
         clipboard.savesCopies ? watcher.start() : watcher.stop()
         clipboard.savesScreenshots ? screenshots.start() : screenshots.stop()
+        followWords(clipboard)
         model.isOn = clipboard.isOn
         model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
@@ -187,6 +193,13 @@ final class HistoryController {
         timer.tolerance = Self.ageCheck / 10
         RunLoop.main.add(timer, forMode: .common)
         ageTimer = timer
+    }
+
+    private func followWords(_ clipboard: ClipboardSettings) {
+        if clipboard.findsWords { return reader.start() }
+        reader.stop()
+        guard !clipboard.readsWords, store.hasFile else { return }
+        enqueue { [store] in try await store.forgetWords() }
     }
 
     private func followShortcut() {
@@ -205,6 +218,7 @@ final class HistoryController {
         enqueue { [store] in try await store.add(clip, limits: limits) }
         Task {
             await saving?.value
+            reader.wake()
             await reload()
         }
     }
@@ -266,6 +280,7 @@ final class HistoryController {
         case .use(let clips, let pastes, let plain):
             Task { await use(clips, pastes: pastes, plain: plain) }
         case .open(let clip): Task { await open(clip) }
+        case .copyWords(let clip): Task { await copyWords(clip) }
         }
     }
 
@@ -314,6 +329,14 @@ final class HistoryController {
             // Something new was copied in the meantime. It must not be lost.
             guard pasteboard.changeCount == change else { return }
         }
+    }
+
+    private func copyWords(_ clip: Clip) async {
+        guard let words = try? await store.words(of: clip.id), !words.isEmpty else { return NSSound.beep() }
+        // The watcher sees this as any other copy, so the text also joins the history.
+        pasteboard.clearContents()
+        pasteboard.setString(words, forType: .string)
+        panel.close()
     }
 
     private func open(_ clip: Clip) async {

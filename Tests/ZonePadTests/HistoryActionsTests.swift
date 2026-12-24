@@ -129,8 +129,10 @@ struct PinAndDeleteTests {
         ])
         _ = store
         let old = try Database(file: file)
-        try old.run("DROP INDEX item_stored")
-        for column in ["type", "name", "name_search", "pinned", "deleted"] {
+        for index in ["item_stored", "item_unread"] { try old.run("DROP INDEX \(index)") }
+        for column in [
+            "type", "name", "name_search", "pinned", "deleted", "words", "words_search", "words_read",
+        ] {
             try old.run("ALTER TABLE item DROP COLUMN \(column)")
         }
         try old.run("PRAGMA user_version = 2")

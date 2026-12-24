@@ -32,6 +32,7 @@ flowchart LR
 | ⌘P | Pins or unpins. ⌘N names a pinned copy |
 | ⇧↑ ⇧↓, ⌘click, ⇧click | Chooses several, pasted in that order |
 | ⌘O | Opens a link, or shows files in Finder |
+| ⌘T | Copies the text in an image |
 | ⌘⌫, then ⌘Z | Deletes, then brings it back |
 | Tab | Next type filter. ⇧Tab goes back |
 | ⌘K | All actions |

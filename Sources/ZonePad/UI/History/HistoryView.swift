@@ -166,6 +166,12 @@ struct HistoryView: View {
                     .foregroundStyle(clip.name.isEmpty ? Color.primary : Theme.Palette.glassMuted)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                if !clip.excerpt.isEmpty {
+                    Text(clip.excerpt)
+                        .font(Theme.Typeface.note)
+                        .foregroundStyle(Theme.Palette.glassMuted)
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 0)
                 if clip.size > 0 {
                     Text(clip.size.formatted(.byteCount(style: .file)))

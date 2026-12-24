@@ -6,9 +6,12 @@ import ZonePadCore
 actor ClipStore {
     enum Failure: Error { case unavailable }
 
-    private static let version = 3
+    private static let version = 4
     /// Links in one copy.
     static let mostFiles = 1000
+    /// Pictures in one copy that are read for words.
+    private static let mostRead = 10
+    private static let longestWords = 100_000
 
     static var defaultFile: URL {
         ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Clipboard/history.sqlite")
@@ -123,7 +126,7 @@ actor ClipStore {
                     INSERT INTO item (title, search, hash, position, copied_at, kind, size, folder, type)
                     VALUES (?, ?, ?, (SELECT IFNULL(MAX(position), 0) + 1 FROM item), ?, ?, ?, ?, ?)
                     ON CONFLICT (hash) DO UPDATE SET position = excluded.position, copied_at = excluded.copied_at,
-                        deleted = 0
+                        deleted = 0, words_read = 0
                     RETURNING id
                     """,
                     [
@@ -151,14 +154,21 @@ actor ClipStore {
             rules.append("type IN (\(types.map { "'\($0.rawValue)'" }.joined(separator: ", ")))")
         }
         for index in words.indices {
-            rules.append("(instr(search, ?\(index + 1)) OR instr(name_search, ?\(index + 1)))")
+            rules.append(
+                "(instr(search, ?\(index + 1)) OR instr(name_search, ?\(index + 1))"
+                    + " OR instr(words_search, ?\(index + 1)))")
         }
+        // Folding may move letters by a few places, which is close enough here.
+        let excerpt =
+            words.isEmpty
+            ? "''"
+            : "iif(instr(words_search, ?1), substr(words, max(1, instr(words_search, ?1) - 20), 120), '')"
         return try use { (database) throws(Database.Failure) in
             try database.query(
                 """
                 SELECT id, title, kind, size, folder,
                     IFNULL((SELECT path FROM link WHERE item_id = item.id AND position = 0), ''),
-                    type, name, pinned
+                    type, name, pinned, words != '', \(excerpt)
                 FROM item WHERE \(rules.joined(separator: " AND "))
                 ORDER BY item.position DESC LIMIT ?\(words.count + 1)
                 """,
@@ -177,7 +187,8 @@ actor ClipStore {
             }
         return Clip(
             id: row.int(0), kind: kind, type: ClipType(rawValue: row.text(6)) ?? .text, title: row.text(1),
-            name: row.text(7), isPinned: row.int(8) != 0, size: row.int(3), source: source)
+            name: row.text(7), isPinned: row.int(8) != 0, size: row.int(3), source: source,
+            hasWords: row.int(9) != 0, excerpt: ClipRules.title(of: row.text(10)))
     }
 
     /// Everything that was copied, ready for the clipboard. Nil when the copy is no longer saved.
@@ -208,6 +219,61 @@ actor ClipStore {
             return !urls.isEmpty && urls.allSatisfy(ClipFiles.exists) ? .files(urls) : .gone
         }
     }
+
+    // MARK: Words in pictures
+
+    /// The newest picture nobody has read yet. It counts as read from now on, so a picture that makes macOS fail
+    /// is never tried twice.
+    func takeUnread() throws -> (id: Int, pictures: [URL])? {
+        let next = try use { (database) throws(Database.Failure) in
+            try database.query(
+                """
+                UPDATE item SET words_read = 1 WHERE id = (
+                    SELECT id FROM item WHERE type = 'image' AND words_read = 0 AND deleted = 0
+                    ORDER BY position DESC LIMIT 1)
+                RETURNING id, folder
+                """
+            ) { (id: $0.int(0), folder: $0.text(1)) }.first
+        }
+        guard let next else { return nil }
+        guard next.folder.isEmpty else {
+            return (next.id, [ClipFiles.picture(in: files.folder(next.folder))])
+        }
+        let paths = try use { (database) throws(Database.Failure) in
+            try database.query("SELECT path FROM link WHERE item_id = ? ORDER BY position", [.int(next.id)]) {
+                URL(filePath: $0.text(0))
+            }
+        }
+        let pictures = paths.filter { ClipFiles.kind(ofFileNamed: $0.lastPathComponent) == .image }
+        return (next.id, Array(pictures.prefix(Self.mostRead)))
+    }
+
+    func setUnread(_ id: Int) throws { try update([id], "words_read = ?2", .int(0)) }
+
+    func setWords(_ id: Int, _ words: String) throws {
+        let words = String(words.prefix(Self.longestWords))
+        try use { (database) throws(Database.Failure) in
+            try database.run(
+                "UPDATE item SET words = ?, words_search = ? WHERE id = ?",
+                [.text(words), .text(ClipRules.searchText(of: words)), .int(id)])
+        }
+    }
+
+    func words(of id: Int) throws -> String {
+        try use { (database) throws(Database.Failure) in
+            try database.query("SELECT words FROM item WHERE id = ?", [.int(id)]) { $0.text(0) }.first ?? ""
+        }
+    }
+
+    /// Erases every word that was found in a picture.
+    func forgetWords() throws {
+        try use { (database) throws(Database.Failure) in
+            try database.run(
+                "UPDATE item SET words = '', words_search = '', words_read = 0 WHERE type = 'image'")
+        }
+    }
+
+    // MARK: Changing
 
     /// Makes copies the newest ones again, the first of them on top.
     func moveToTop(_ ids: [Int]) throws {
@@ -417,6 +483,17 @@ actor ClipStore {
                 // Every save looks at the stored pictures. In a long history most copies are not one.
                 try database.run("CREATE INDEX item_stored ON item (position DESC) WHERE size > 0")
                 try Self.addTypes(database)
+            }
+            if version < 4 {
+                for column in ["words", "words_search"] {
+                    try database.run("ALTER TABLE item ADD COLUMN \(column) TEXT NOT NULL DEFAULT ''")
+                }
+                try database.run("ALTER TABLE item ADD COLUMN words_read INTEGER NOT NULL DEFAULT 0")
+                try database.run(
+                    """
+                    CREATE INDEX item_unread ON item (position DESC)
+                    WHERE type = 'image' AND words_read = 0 AND deleted = 0
+                    """)
             }
             if version < Self.version { try database.run("PRAGMA user_version = \(Self.version)") }
         }

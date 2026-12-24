@@ -99,6 +99,7 @@ struct ClipRulesTests {
         settings.savesImages = false
         settings.savesFiles = false
         settings.copiesScreenshots = false
+        settings.readsWords = false
         settings.maxAge = 7
         settings.space = 0
         settings.limit = 250
