@@ -16,6 +16,7 @@ final class PadController {
     private let pointer = PointerGuard()
     private let runner: any ActionRunning
     private let defaults: UserDefaults
+    private var lastUsedLayout: UUID?
     private var machine = PadMachine(grid: .large)
     private var reveal: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
@@ -30,7 +31,8 @@ final class PadController {
         self.runner = runner
         self.defaults = defaults
         model.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
-        model.layoutID = defaults.string(forKey: Self.lastLayoutKey).flatMap(UUID.init)
+        lastUsedLayout = defaults.string(forKey: Self.lastLayoutKey).flatMap(UUID.init)
+        model.layoutID = model.store.configuration.startLayout(forApp: nil, lastUsed: lastUsedLayout).id
         keys.onSignal = { [weak self] in self?.handle($0) }
         followSettings()
         endHoldWhenSessionPauses()
@@ -97,7 +99,8 @@ final class PadController {
             return
         }
         model.problem = nil
-        if model.store.settings.startLayout == .first { model.layoutID = model.layouts.first?.id }
+        let frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        model.layoutID = model.store.configuration.startLayout(forApp: frontApp, lastUsed: lastUsedLayout).id
         machine.setGrid(model.layout.grid)
         machine.press()
         pointer.begin()
@@ -147,6 +150,7 @@ final class PadController {
     private func show(_ layout: PadLayout, step: Int) {
         model.lastStep = step
         model.layoutID = layout.id
+        lastUsedLayout = layout.id
         defaults.set(layout.id.uuidString, forKey: Self.lastLayoutKey)
         machine.setGrid(layout.grid)
         showPad()

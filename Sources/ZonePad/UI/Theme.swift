@@ -56,6 +56,8 @@ enum Theme {
         static let generalWidth: CGFloat = 780
         static let picker = CGSize(width: 420, height: 520)
         static let rowIcon: CGFloat = 28
+        static let smallIcon: CGFloat = 18
+        static let appChip: CGFloat = 170
         static let hitTarget: CGFloat = 44
     }
 

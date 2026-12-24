@@ -136,6 +136,11 @@ struct AppTests {
     func snapshots() throws {
         let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["ZONEPAD_SNAPSHOTS"]))
         let store = ConfigStore(file: folder.appending(path: "none.json"))
+        let first = store.configuration.layouts[0].id
+        store.edit {
+            $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: first)
+            $0.link(LinkedApp(bundleID: "invalid.example.missing", name: "Removed app"), to: first)
+        }
         let model = PadModel(store: store)
         model.highlighted = 1
         let blocked = PadModel(store: store)
@@ -150,7 +155,7 @@ struct AppTests {
             PermissionView(era: .protectionOverride, openSettings: {}, dismiss: {}),
             to: folder.appending(path: "permission.png"))
         for (name, tab, height) in [
-            ("layouts", SettingsView.Tab.layouts, 740.0), ("general", .general, 1180),
+            ("layouts", SettingsView.Tab.layouts, 940.0), ("general", .general, 1180),
         ] {
             let view = SettingsView(
                 store: store, startLayout: model.layout.id, setSuspended: { _ in }, tab: tab)

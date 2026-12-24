@@ -25,6 +25,18 @@ public struct Zone: Codable, Equatable, Sendable {
     }
 }
 
+/// An app that opens a layout by itself when it is in front.
+public struct LinkedApp: Codable, Equatable, Identifiable, Sendable {
+    public let bundleID: String
+    public let name: String
+    public var id: String { bundleID }
+
+    public init(bundleID: String, name: String) {
+        self.bundleID = bundleID
+        self.name = name
+    }
+}
+
 public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
     public static let maxNameLength = 30
     /// Every layout stores this many zones, so a smaller grid hides zones without losing them.
@@ -34,8 +46,13 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var grid: PadGrid
     public private(set) var zones: [Zone]
+    /// Changed only through `Configuration`, which keeps each app on one layout.
+    public internal(set) var apps: [LinkedApp]
 
-    public init(id: UUID = UUID(), name: String, grid: PadGrid = .large, zones: [Zone] = []) {
+    public init(
+        id: UUID = UUID(), name: String, grid: PadGrid = .large, zones: [Zone] = [], apps: [LinkedApp] = []
+    ) {
+        self.apps = apps
         self.id = id
         self.name = String(name.prefix(Self.maxNameLength))
         self.grid = PadGrid.choices.contains(grid) ? grid : .large
@@ -48,7 +65,8 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
             id: try values.decode(UUID.self, forKey: .id),
             name: try values.decode(String.self, forKey: .name),
             grid: (try? values.decode(PadGrid.self, forKey: .grid)) ?? .large,
-            zones: try values.decode([Zone].self, forKey: .zones))
+            zones: try values.decode([Zone].self, forKey: .zones),
+            apps: (try? values.decode([LinkedApp].self, forKey: .apps)) ?? [])
     }
 
     public var visibleZones: ArraySlice<Zone> { zones.prefix(grid.zoneCount) }

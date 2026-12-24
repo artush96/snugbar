@@ -10,13 +10,14 @@
 |---|---|---|
 | 0 | Tooling, flavours, agent docs | Done, except the clean clone check, which needs a first commit |
 | 1 | Hold the key, choose a zone, run the action (`01-hold-pad.md`) | Done, checked by the owner on 2026-12-24 |
-| 2a | Layout editor, app picker, shortcut recorder, saving (`02-layouts-and-settings.md`) | Built, waiting for the hands-on check |
-| 2b | Several layouts, order, two-finger swipe, "Go to layout" | Built, waiting for the hands-on check |
-| 2c | Settings and more actions | Built, waiting for the hands-on check |
-| 2d | Later: layout per app, edge sliders, multi-step actions, import and templates, wide zones, Magic Trackpad | Not started |
+| 2a | Layout editor, app picker, shortcut recorder, saving (`02-layouts-and-settings.md`) | Done, checked by the owner |
+| 2b | Several layouts, order, two-finger swipe, "Go to layout" | Done, checked by the owner |
+| 2c | Settings and more actions | Done, checked by the owner |
+| 2d | Automatic layout per app | Done, checked by the owner |
+| 2e | Later: edge sliders, multi-step actions, import and templates, wide zones, Magic Trackpad | Not started |
 | 3 | Developer ID signing, notarization, updates | Not started |
 | 4 | Performance and safety audit | Not started |
-| 5 | Privacy policy, website, release | Not started |
+| 5 | Licence, README, privacy note, GitHub release | Not started |
 
 ## Decisions
 - 2026-12-24: the name is ZonePad. No trademark or domain check has been made.
@@ -28,6 +29,8 @@
   the owner registers another domain; changing later loses permissions and settings.
 - 2026-12-24: the owner approved groups A and B of the feature list. Swiping in any direction moves through one list.
 - 2026-12-24: no script action, because an imported layout could then run harmful code. Links are http and https only.
+- 2026-12-24: ZonePad will be published only on GitHub, as an open source project. No store, sales or licence checks.
+  Still open: which licence, and whether to pay for notarized downloads or ask people to build it themselves.
 
 ## Accepted risks
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.

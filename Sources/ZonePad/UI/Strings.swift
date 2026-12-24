@@ -52,6 +52,14 @@ enum Strings {
     static let moveUp = "Move up"
     static let moveDown = "Move down"
     static let orderHint = "Drag to reorder. Swiping follows this order."
+    static let autoTitle = "Use automatically in"
+    static let autoEmpty = "Choose an app, and this layout opens first whenever that app is in front."
+    static let autoNote = "This layout opens first in these apps. You can still swipe to the others."
+    static let autoOneLayout =
+        "Each app opens one layout. Adding an app here removes it from any other layout."
+    static let addApp = "Add app"
+    static func removeApp(_ name: String) -> String { "Remove \(name)" }
+    static func opensIn(_ names: [String]) -> String { "Opens in \(names.formatted())" }
     static let zonesHint = "Click a zone to change it. Drag one onto another to swap them."
     static let restoredStarter =
         "Your saved layouts couldn't be read, so ZonePad started fresh. The old file was kept beside the new one."

@@ -44,7 +44,8 @@ struct LayoutsTab: View {
                 VStack(spacing: Theme.Space.small / 2) {
                     ForEach(store.configuration.layouts) { item in
                         LayoutRow(
-                            name: item.name, isSelected: item.id == layout.id, select: { layoutID = item.id }
+                            name: item.name, apps: item.apps, isSelected: item.id == layout.id,
+                            select: { layoutID = item.id }
                         )
                         .draggable(DragItem.layout(item.id).text)
                         .modifier(LayoutDrop { move($0, toPlaceOf: item.id) })
@@ -119,6 +120,7 @@ struct LayoutsTab: View {
                     zone = second
                 })
             Text(Strings.zonesHint).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+            LinkedApps(store: store, layout: layout)
         }
     }
 
@@ -189,7 +191,11 @@ private struct ZoneBoard: View {
 }
 
 private struct LayoutRow: View {
+    /// More than this would squeeze the name.
+    private static let shownApps = 3
+
     let name: String
+    let apps: [LinkedApp]
     let isSelected: Bool
     let select: () -> Void
 
@@ -197,6 +203,10 @@ private struct LayoutRow: View {
         HStack(spacing: Theme.Space.small) {
             Image(systemName: "line.3.horizontal")
             Text(name).lineLimit(1)
+            Spacer(minLength: 0)
+            ForEach(apps.prefix(Self.shownApps)) {
+                AppIcon(bundleID: $0.bundleID, size: Theme.Size.smallIcon)
+            }
         }
         .font(isSelected ? Theme.Typeface.label : Theme.Typeface.body)
         .foregroundStyle(isSelected ? Theme.Palette.onPad : Theme.Palette.ink)
@@ -207,7 +217,9 @@ private struct LayoutRow: View {
         )
         .contentShape(Rectangle())
         .onTapGesture(perform: select)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue(apps.isEmpty ? "" : Strings.opensIn(apps.map(\.name)))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
     }

@@ -21,6 +21,13 @@ Apple Shortcut, go to layout.
 - Scrolling in the directions used for swiping is blocked during a hold, including the glide afterwards
   (`ScrollFilter`). The event tap may stay on up to 3 seconds after the hold for that. A mouse wheel always works.
 
+## Automatic layout per app
+- A layout can be linked to up to 20 apps. An app belongs to one layout, so linking it elsewhere moves it.
+- The front app is looked up once, when the key goes down. Its layout wins over "Start on". Swiping still works, and
+  the layout doesn't change during a hold even if an action opens another app.
+- Opening a linked layout doesn't count as "last used"; swiping or jumping to one does.
+- The front app is never logged or stored. Only the apps the user links are saved.
+
 ## Settings
 Key, swipe directions, reverse, loop, first or last used layout, pad position and size, tap feedback, open at login.
 
@@ -33,7 +40,7 @@ Key, swipe directions, reverse, loop, first or last used layout, pad position an
 ## Hands-on check
 - [x] Swiping left, right, up and down changes layout, one per swipe
 - [x] The page underneath doesn't scroll during or after a swipe, and scrolls normally afterwards
-- [ ] Dragging a layout onto another reorders them, and swiping follows the new order
+- [x] Dragging a layout onto another reorders them, and swiping follows the new order
 - [x] Choosing an app and pressing its zone opens it
 - [x] Recording a shortcut works, also with the hold key in it
 - [x] Dragging a zone onto another swaps them; undo brings it back
@@ -43,3 +50,5 @@ Key, swipe directions, reverse, loop, first or last used layout, pad position an
 - [x] Brightness, app windows and show desktop work
 - [x] An Apple Shortcut runs
 - [x] Open at login works after a restart
+- [x] Holding the key in a linked app opens its layout; other apps open the usual one
+- [x] Swiping away in a linked app works, and the next hold there opens its layout again

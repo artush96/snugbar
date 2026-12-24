@@ -80,6 +80,59 @@ struct ConfigurationTests {
         #expect(config.layout(from: ids[1], step: 1)?.id == ids[2])
     }
 
+    private let safari = LinkedApp(bundleID: "com.apple.Safari", name: "Safari")
+
+    @Test func theFrontAppOpensItsOwnLayout() throws {
+        var config = try configuration("A", "B", "C")
+        let ids = config.layouts.map(\.id)
+        config.link(safari, to: ids[1])
+        #expect(config.startLayout(forApp: safari.bundleID, lastUsed: ids[2]).id == ids[1])
+        #expect(config.startLayout(forApp: "other", lastUsed: ids[2]).id == ids[0])
+        #expect(config.startLayout(forApp: nil, lastUsed: nil).id == ids[0])
+        config.settings.startLayout = .lastUsed
+        #expect(config.startLayout(forApp: safari.bundleID, lastUsed: ids[2]).id == ids[1])
+        #expect(config.startLayout(forApp: "other", lastUsed: ids[2]).id == ids[2])
+        #expect(config.startLayout(forApp: "other", lastUsed: UUID()).id == ids[0])
+    }
+
+    @Test func anAppBelongsToOneLayout() throws {
+        var config = try configuration("A", "B")
+        let ids = config.layouts.map(\.id)
+        config.link(safari, to: ids[0])
+        config.link(safari, to: ids[0])
+        #expect(config.layouts[0].apps == [safari])
+        config.link(safari, to: ids[1])
+        #expect(config.layouts.map(\.apps) == [[], [safari]])
+        config.unlink(safari.bundleID)
+        #expect(config.layout(linkedTo: safari.bundleID) == nil)
+        config.link(safari, to: UUID())
+        #expect(config.layouts.map(\.apps) == [[], []])
+    }
+
+    @Test func aFullLayoutDoesNotTakeAnAppFromAnother() throws {
+        var config = try configuration("A", "B")
+        let ids = config.layouts.map(\.id)
+        for index in 0..<30 { config.link(LinkedApp(bundleID: "\(index)", name: "X"), to: ids[0]) }
+        #expect(config.layouts[0].apps.count == Configuration.maxAppsPerLayout)
+        config.link(safari, to: ids[1])
+        config.link(safari, to: ids[0])
+        #expect(config.layouts[1].apps == [safari])
+    }
+
+    @Test func appLinksSurviveSavingAndRepeatsAreDropped() throws {
+        let layouts = [PadLayout(name: "A", apps: [safari, safari]), PadLayout(name: "B", apps: [safari])]
+        let config = try Configuration(layouts: layouts)
+        #expect(config.layouts.map(\.apps) == [[safari], []])
+        #expect(try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config)) == config)
+    }
+
+    @Test func filesFromBeforeAppLinksStillLoad() throws {
+        let result = try decode(
+            #"{"version":1,"layouts":[{"id":"\#(UUID().uuidString)","name":"Mine","zones":[{"name":"X"}]}]}"#)
+        #expect(result.layouts[0].name == "Mine")
+        #expect(result.layouts[0].apps.isEmpty)
+    }
+
     @Test func deletingClearsLinksAndKeepsTheLastLayout() throws {
         var config = try configuration("A", "B")
         let (first, second) = (config.layouts[0].id, config.layouts[1].id)

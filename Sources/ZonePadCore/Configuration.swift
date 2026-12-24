@@ -4,6 +4,7 @@ import Foundation
 public struct Configuration: Codable, Equatable, Sendable {
     public static let currentVersion = 1
     public static let maxLayouts = 20
+    public static let maxAppsPerLayout = 20
 
     public enum Invalid: Error, Equatable {
         case newerVersion
@@ -20,6 +21,7 @@ public struct Configuration: Codable, Equatable, Sendable {
         guard !unique.isEmpty else { throw .noLayouts }
         self.layouts = Array(unique.prefix(Self.maxLayouts))
         self.settings = settings
+        dropRepeatedApps()
         dropBrokenLinks()
     }
 
@@ -49,9 +51,34 @@ public struct Configuration: Codable, Equatable, Sendable {
         return layouts[((target % layouts.count) + layouts.count) % layouts.count]
     }
 
+    /// The layout a hold opens: the front app's own, or else the one the settings ask for.
+    public func startLayout(forApp bundleID: String?, lastUsed: UUID?) -> PadLayout {
+        if let bundleID, let own = layout(linkedTo: bundleID) { return own }
+        if settings.startLayout == .lastUsed, let index = index(of: lastUsed) { return layouts[index] }
+        return layouts[0]
+    }
+
+    public func layout(linkedTo bundleID: String) -> PadLayout? {
+        layouts.first { $0.apps.contains { $0.bundleID == bundleID } }
+    }
+
+    /// An app opens one layout only, so linking it here removes it from any other.
+    public mutating func link(_ app: LinkedApp, to id: UUID) {
+        guard let index = index(of: id), layouts[index].apps.count < Self.maxAppsPerLayout,
+            !layouts[index].apps.contains(where: { $0.bundleID == app.bundleID })
+        else { return }
+        unlink(app.bundleID)
+        layouts[index].apps.append(app)
+    }
+
+    public mutating func unlink(_ bundleID: String) {
+        for index in layouts.indices { layouts[index].apps.removeAll { $0.bundleID == bundleID } }
+    }
+
     public mutating func add(_ layout: PadLayout, after id: UUID? = nil) {
         guard canAddLayout, index(of: layout.id) == nil else { return }
         layouts.insert(layout, at: index(of: id).map { $0 + 1 } ?? layouts.count)
+        dropRepeatedApps()
     }
 
     public mutating func update(_ id: UUID, _ change: (inout PadLayout) -> Void) {
@@ -71,6 +98,14 @@ public struct Configuration: Codable, Equatable, Sendable {
     public mutating func move(_ id: UUID, toPlaceOf target: UUID) {
         guard let from = index(of: id), let to = index(of: target), from != to else { return }
         layouts.insert(layouts.remove(at: from), at: to)
+    }
+
+    private mutating func dropRepeatedApps() {
+        var seen = Set<String>()
+        for index in layouts.indices {
+            let unique = layouts[index].apps.filter { seen.insert($0.bundleID).inserted }
+            layouts[index].apps = Array(unique.prefix(Self.maxAppsPerLayout))
+        }
     }
 
     private mutating func dropBrokenLinks() {
