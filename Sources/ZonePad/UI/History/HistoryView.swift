@@ -81,6 +81,8 @@ struct HistoryView: View {
         } else if model.clips.isEmpty {
             if !model.hasLoaded {
                 Color.clear.frame(height: Theme.Size.historyRow)
+            } else if model.isUnreadable {
+                message(Strings.historyUnreadableTitle, Strings.historyUnreadable)
             } else if model.filter != .all {
                 VStack(spacing: 0) {
                     filters

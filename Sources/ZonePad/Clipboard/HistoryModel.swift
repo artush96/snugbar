@@ -46,6 +46,8 @@ final class HistoryModel {
     var isShortcutTaken = false
     /// False when the last copy could not be written to disk.
     var isSaving = true
+    /// The saved copies could not be read. That is not the same as having none.
+    private(set) var isUnreadable = false
     var canPaste = true
     /// Whether Return pastes or only copies.
     var returnPastes = true
@@ -89,8 +91,10 @@ final class HistoryModel {
         let found: [Clip]
         do {
             found = try await store.clips(matching: query, filter: filter, count: wanted)
+            isUnreadable = false
         } catch {
             isSaving = false
+            isUnreadable = true
             found = []
         }
         guard !Task.isCancelled, query == self.query, filter == self.filter else { return }

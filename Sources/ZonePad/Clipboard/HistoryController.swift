@@ -11,6 +11,8 @@ final class HistoryController {
     /// Time for the app in front to take one paste before the clipboard changes for the next.
     private static let nextPaste = Duration.milliseconds(300)
     private static let mostOpened = 10
+    /// Lets the Mac finish starting first.
+    private static let prepareDelay = Duration.seconds(2)
     private nonisolated static let largestScreenshot = 200_000_000
 
     let model: HistoryModel
@@ -24,6 +26,7 @@ final class HistoryController {
     private let settings: ConfigStore
     private let store: ClipStore
     private let runner: any ActionRunning
+    private let openLink: (URL) -> Bool
     private let pasteboard: NSPasteboard
     private let watcher: ClipboardWatcher
     private let screenshots: ScreenshotWatcher
@@ -31,6 +34,7 @@ final class HistoryController {
     private let hotKey = HotKey()
     private let reader: WordReader
     private lazy var panel = makePanel()
+    private var preparing: Task<Void, Never>?
     var offeredCopies: [Clip]?
     /// Copies are saved one after another, in the order they were made.
     private var saving: Task<Void, Never>?
@@ -43,8 +47,10 @@ final class HistoryController {
 
     init(
         settings: ConfigStore, store: ClipStore = ClipStore(), runner: any ActionRunning,
-        pasteboard: NSPasteboard = .general, screenshots: ScreenshotWatcher = ScreenshotWatcher()
+        pasteboard: NSPasteboard = .general, screenshots: ScreenshotWatcher = ScreenshotWatcher(),
+        openLink: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) {
+        self.openLink = openLink
         self.settings = settings
         self.store = store
         self.runner = runner
@@ -113,7 +119,7 @@ final class HistoryController {
 
     func show(below icon: CGRect? = nil) {
         // Something copied less than a moment ago belongs in the list too.
-        if settings.settings.clipboard.savesCopies { watcher.check() }
+        if settings.settings.clipboard.savesCopies { watcher.notice() }
         model.canPaste = Permission.isGranted
         if settings.settings.clipboard.maxAge != ClipboardSettings.unlimited { trim() }
         model.reset()
@@ -188,6 +194,7 @@ final class HistoryController {
         model.isOn = clipboard.isOn
         model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
+        if clipboard.isOn { prepare() }
         trim()
         ageTimer?.invalidate()
         ageTimer = nil
@@ -198,6 +205,15 @@ final class HistoryController {
         timer.tolerance = Self.ageCheck / 10
         RunLoop.main.add(timer, forMode: .common)
         ageTimer = timer
+    }
+
+    /// Makes the first opening as quick as the others. Costs nothing while the history is off.
+    private func prepare() {
+        guard preparing == nil else { return }
+        preparing = Task { [weak self] in
+            try? await Task.sleep(for: Self.prepareDelay)
+            self?.panel.prepare()
+        }
     }
 
     private func followWords(_ clipboard: ClipboardSettings) {
@@ -230,7 +246,7 @@ final class HistoryController {
 
     /// The history gets a link to the file. A picture also goes on the clipboard, a recording doesn't.
     private func add(_ shot: ScreenshotWatcher.Shot) async {
-        watcher.check()
+        await watcher.finishReading()
         if watcher.skipsNext {
             watcher.skipsNext = false
             return
@@ -238,8 +254,7 @@ final class HistoryController {
         save(.files([shot.file]), from: .screenshot)
         guard shot.taken > watcher.lastChange, let picture = await Self.picture(shot.file) else { return }
         // Something may have been copied while the file was read. The newest copy stays.
-        watcher.check()
-        guard shot.taken > watcher.lastChange else { return }
+        guard !watcher.hasUnread, shot.taken > watcher.lastChange else { return }
         pasteboard.write(picture, from: shot.file)
         // As old as the screenshot, so a second one taken before this moment still replaces it.
         watcher.skipCurrent(at: shot.taken)
@@ -309,6 +324,8 @@ final class HistoryController {
     /// - Returns: false when nothing could be used.
     @discardableResult
     private func use(_ clips: [Clip], pastes: Bool, plain: Bool, reorders: Bool = true) async -> Bool {
+        // Pasting replaces what is on the clipboard, so it must be in the history first.
+        await watcher.finishReading()
         var contents: [SavedClip] = []
         for clip in clips {
             guard let found = await self.contents(of: clip) else { return false }
@@ -368,7 +385,10 @@ final class HistoryController {
         case .image(let picture):
             let file = ClipFiles.exportForOpening(picture, name: clip.title)
             isOpened = file.map(NSWorkspace.shared.open) ?? false
-        case .text: isOpened = ClipRules.link(in: clip.title).map(NSWorkspace.shared.open) ?? false
+        case .text(let parts):
+            // Not the title, which ends after 200 characters.
+            let text = String(decoding: parts[SavedClip.plainType] ?? Data(), as: UTF8.self)
+            isOpened = ClipRules.link(in: text).map(openLink) ?? false
         case .gone: return
         }
         isOpened ? panel.close() : NSSound.beep()
@@ -388,7 +408,7 @@ extension HistoryController: CopyPasting {
         let clipboard = settings.settings.clipboard
         guard clipboard.isOn else { return nil }
         // Something copied less than a moment ago belongs here too.
-        if clipboard.savesCopies { watcher.check() }
+        await watcher.finishReading()
         await saving?.value
         guard store.hasFile else { return [] }
         return

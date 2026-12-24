@@ -118,7 +118,10 @@ final class PreviewPanel {
     }
 
     private func show(_ clip: Clip) async {
-        guard let details = await model.details(of: clip) else { return hide() }
+        guard let details = await model.details(of: clip) else {
+            if !Task.isCancelled { hide() }
+            return
+        }
         let picture = await Self.picture(of: clip, details)
         // The pointer or the list may have moved on while the copy was read.
         guard !Task.isCancelled, pointed == clip.id else { return }

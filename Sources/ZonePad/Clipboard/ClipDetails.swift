@@ -10,6 +10,7 @@ struct ClipSource: Sendable, Equatable {
 
     static let unknown = ClipSource()
     static let screenshot = ClipSource(name: Strings.previewScreenshot)
+    static let otherDevice = ClipSource(name: Strings.previewOtherDevice)
 
     /// The app in front, which is where people copy. macOS doesn't tell who really wrote to the clipboard.
     @MainActor static func inFront(_ app: NSRunningApplication?) -> ClipSource {

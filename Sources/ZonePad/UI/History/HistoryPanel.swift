@@ -24,6 +24,9 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
         model.onChange = { [weak self] in self?.preview.close() }
     }
 
+    /// Builds the window without showing it. The first time takes macOS about 0.2 s.
+    func prepare() { window.contentView?.layoutSubtreeIfNeeded() }
+
     var isVisible: Bool { window.isVisible }
     /// True within one click after the window closed.
     var hasJustClosed: Bool { ProcessInfo.processInfo.systemUptime - closedAt < 0.2 }

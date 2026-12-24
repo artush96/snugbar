@@ -150,7 +150,8 @@ struct PinAndDeleteTests {
 
     @Test func clearingTheLastHourKeepsOlderAndPinnedCopies() async throws {
         let (store, file) = try await filled([text("old"), text("pinned"), text("new")])
-        try Database(file: file).run("UPDATE item SET copied_at = copied_at - 7200 WHERE title = 'old'")
+        try Database(file: file).run(
+            "UPDATE item SET copied_at = copied_at - 7200, made_at = made_at - 7200 WHERE title = 'old'")
         try await store.setPinned(try await ids(store, "pinned"), true)
         let hourAgo = Date.now - 3600
         #expect(try await store.clearedCount(since: hourAgo, keepsPins: true) == 1)

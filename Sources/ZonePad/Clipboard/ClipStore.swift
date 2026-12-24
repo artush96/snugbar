@@ -424,10 +424,12 @@ actor ClipStore {
             let removed = try database.query(
                 "DELETE FROM item WHERE deleted = 1 OR (\(rule)) RETURNING folder", values
             ) { $0.text(0) }
-            try database.run("VACUUM")
+            // Only makes the file smaller: what was deleted is already overwritten. It needs free space.
+            try? database.run("VACUUM")
             return removed
         }
         files.remove(removed)
+        if start == nil, !keepsPins { removeSetAside() }
     }
 
     /// How many copies `clear` would delete.
@@ -443,7 +445,8 @@ actor ClipStore {
 
     private static func rule(since start: Date?, keepsPins: Bool) -> (String, [Database.Value]) {
         (
-            "copied_at >= ?" + (keepsPins ? " AND pinned = 0" : ""),
+            // By when it was copied: using an old copy lately doesn't make it a new one.
+            "iif(made_at > 0, made_at, copied_at) >= ?" + (keepsPins ? " AND pinned = 0" : ""),
             [.real(start?.timeIntervalSince1970 ?? -.greatestFiniteMagnitude)]
         )
     }
@@ -630,6 +633,22 @@ actor ClipStore {
             let kept = folder.appending(path: "files-unreadable-\(stamp)")
             guard (try? FileManager.default.moveItem(at: files.root, to: kept)) != nil else { return false }
         }
-        return (try? FileManager.default.moveItem(at: file, to: copy)) != nil
+        guard (try? FileManager.default.moveItem(at: file, to: copy)) != nil else { return false }
+        // SQLite would apply this to the new file. Under the new name it can still help to rescue the old one.
+        let journal = { (file: URL) in
+            file.deletingLastPathComponent().appending(path: file.lastPathComponent + "-journal")
+        }
+        try? FileManager.default.moveItem(at: journal(file), to: journal(copy))
+        return true
+    }
+
+    /// Damaged histories that were kept hold private copies too.
+    private func removeSetAside() {
+        let folder = file.deletingLastPathComponent()
+        let names =
+            (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        for name in names where name.hasPrefix("history-unreadable-") || name.hasPrefix("files-unreadable-") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
     }
 }

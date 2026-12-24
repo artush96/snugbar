@@ -27,9 +27,14 @@ struct ClipFiles: Sendable {
     func folder(_ name: String) -> URL { root.appending(path: name) }
 
     func write(_ picture: Data, to folder: String) throws {
-        let folder = self.folder(folder)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try picture.write(to: Self.picture(in: folder), options: .atomic)
+        let place = self.folder(folder)
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            try picture.write(to: Self.picture(in: place), options: .atomic)
+        } catch {
+            remove([folder])
+            throw error
+        }
     }
 
     func remove(_ folders: [String]) {
@@ -65,12 +70,20 @@ struct ClipFiles: Sendable {
 
     static func removeExports() { try? FileManager.default.removeItem(at: exports) }
 
+    /// macOS doesn't call these programs, but they can start commands or other apps.
+    private static let codeEndings: Set = [
+        "terminal", "inetloc", "fileloc", "workflow", "action", "shortcut",
+    ]
+
     /// Apps and scripts, which would start instead of being shown.
     static func runsCode(_ file: URL) -> Bool {
-        guard let type = try? file.resourceValues(forKeys: [.contentTypeKey]).contentType else {
-            return false
-        }
-        return [UTType.application, .executable, .shellScript, .appleScript].contains(where: type.conforms)
+        // A link or alias opens what it points to.
+        let file =
+            (try? URL(resolvingAliasFileAt: file, options: [.withoutUI, .withoutMounting]))?
+            .resolvingSymlinksInPath() ?? file
+        guard let type = try? file.resourceValues(forKeys: [.contentTypeKey]).contentType else { return true }
+        return codeEndings.contains(file.pathExtension.lowercased())
+            || [UTType.application, .executable, .script].contains(where: type.conforms)
     }
 
     // MARK: Pictures

@@ -3,8 +3,8 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 7 too. Step 8 is built and waits for the
-hands-on check. The owner chose glass, compact, without a preview.
+**Status:** steps 1 to 8 and the preview are built and checked by the owner. The audit (step 9) is done and waits for the
+hands-on check of its fixes. Next is the release (step 10).
 
 ## Answers so far
 | Question | Answer |
@@ -181,7 +181,7 @@ Each step ends with something the owner can try. The next one starts after that 
 
 ### Step 1: Text, from copy to paste
 1. Store: database, unique hash, limit of 100, damaged file kept aside.
-2. Watcher: 4 checks a second, ignore rules, formats kept together.
+2. Watcher: 5 checks a second (4 before the audit), ignore rules, formats kept together.
 3. Double ⌘ detector.
 4. Panel: search, list, arrows, Return, Esc, empty and nothing-found states.
 5. Paste into the app in front, or copy without permission.
@@ -216,8 +216,8 @@ Passwords is not saved.
 1. The Clipboard tab with everything in the table above.
 2. Excluded apps, type switches, clear now, clear when quitting.
 3. First-run screen: what is saved, where, and the Siri setting if step 0 needs it.
-4. `PRIVACY.md`, `SECURITY.md`, `README.md` and `CLAUDE.md`. The history does not store which app a copy came from,
-   so the rule "never store app names" stays. The settings hold only the apps the user chose to leave out.
+4. `PRIVACY.md`, `SECURITY.md`, `README.md` and `CLAUDE.md`. Changed later: since the preview, the history also stores
+   which app a copy came from.
 
 **Done when:** each setting has a test or a hands-on check, and lowering the limit says how many items it removes first.
 
@@ -257,6 +257,48 @@ Intel and macOS 14 where a machine is available.
 
 **Done when:** no serious finding is open, and accepted risks are written in `00-plan.md`.
 
+#### Results, 2026-12-24
+Measured on an M2 MacBook with macOS 27.2.1, with a release build, invented copies and private clipboards.
+
+| Measure | Goal | Before | After |
+|---|---|---|---|
+| Window ready, first time after start | 100 ms | 210 to 260 ms | about 120 ms |
+| Window ready, later | 100 ms | 36 ms | 39 ms, 52 ms with 100,000 copies |
+| Slowest search in 100,000 copies | 50 ms | 57 ms | 57 ms |
+| CPU while idle | 0.5% | 0.06% | 0.08 to 0.11% |
+| Memory after 2,000 copies, 200 of them pictures | 120 MB | 80 MB | 83 MB |
+| Copies lost, 0.3 s apart | 0 | 0 of 500 | 0 of 500 |
+| The same, from an app that writes slowly | 0 | 10 of 125 | 0 of 125 |
+| Secrets saved, from an app that adds the mark late | 0 | 11 of 125 | 0 of 125 |
+| Damage after 30 forced quits while saving | 0 | 0 | 0 |
+
+**Findings.** All are fixed, each with a test in `ClipboardAuditTests` unless noted.
+
+| # | Weight | Finding | Fix |
+|---|---|---|---|
+| 1 | Serious | Apps write a copy in steps that macOS counts as one change. Between them, a password could be saved before its secret mark arrived | Every copy is read 0.06 s after it was noticed, and its marks are checked before and after |
+| 2 | Serious | For the same reason, a copy could be lost when the clipboard was still empty | An empty clipboard is looked at again, up to 8 times |
+| 3 | Serious | Copying in a password app and switching at once counted as a copy from the next app | The copy belongs to the app that was just left |
+| 4 | Medium | Links over 200 characters opened cut off | The whole text is used |
+| 5 | Medium | "Clear last hour" also deleted old copies that were only used in that hour | Counts from when it was copied |
+| 6 | Medium | "Clear everything" left damaged histories that had been set aside | They are removed too |
+| 7 | Medium | With a full disk, the window said "Nothing copied yet" | It says that the history can't be opened and nothing is deleted |
+| 8 | Medium | Compiled AppleScripts, Terminal settings, internet locations, and links or aliases to apps were opened | They are only shown in Finder |
+| 9 | Low | With little space, clearing could delete the copies and still report a failure | Making the file smaller is optional |
+| 10 | Low | A damaged history left its journal beside the new one | Moved with it |
+| 11 | Low | A copy from an iPhone was shown as made in the app in front | Shown as "Another device" |
+| 12 | Low | A preview that was no longer wanted could close the next one | Checked first. No own test |
+| 13 | Low | The first opening was slow | Prepared 2 s after start, only while the history is on. Measured, no own test |
+
+**Also checked:** a full disk (72 of 72 copies were back and undamaged once there was space), texts of 9 MB (at most 45 ms
+on the main thread), old settings and history files, and an Intel build through Rosetta.
+
+**Accepted:** search is 7 ms over its goal, only with 100,000 copies. The first opening is 20 ms over. On a completely
+full disk the history can be neither read nor cleared until there is some space.
+
+**Not checked:** a real Intel Mac, macOS 14 and 15, VoiceOver by ear, 24 hours of real use, Universal Clipboard with a real
+iPhone, and large pictures on a slow network.
+
 ### Step 10: Release
 1. README with pictures, the one official download address and a warning about copies.
 2. Version, change list, release zip, clean clone check.
@@ -272,7 +314,7 @@ Intel and macOS 14 where a machine is available.
 | Floating thumbnail delays the screenshot file | Say so. The user can turn it off, or ⌃ with the shortcut copies at once |
 | Private things in the history | Marked copies never saved, excluded apps, pause, clear. An app that doesn't mark a secret can't be recognised |
 | The history isn't encrypted by ZonePad | Readable only by the user's account; FileVault protects the disk; said plainly |
-| A copy replaced within 0.25 s is missed | Accepted, as in other apps that check on a timer |
+| A copy replaced within 0.3 s is missed | Accepted, as in other apps that check on a timer |
 | Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
 
 ## Decisions

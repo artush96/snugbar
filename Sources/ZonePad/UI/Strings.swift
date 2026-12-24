@@ -368,6 +368,10 @@ enum Strings {
     static let historyPreview = "Preview at the pointer"
     static let historyPreviewNote = "Rest the pointer on a copy to see all of it, its app and its time"
     static let previewScreenshot = "Screenshot"
+    static let previewOtherDevice = "Another device"
+    static let historyUnreadableTitle = "The history can't be opened"
+    static let historyUnreadable =
+        "The disk may be full. Your saved copies are not deleted. Make some space, then open this window again."
     static func previewTime(_ date: Date, isExact: Bool) -> String {
         let formatter = DateFormatter()
         formatter.doesRelativeDateFormatting = true

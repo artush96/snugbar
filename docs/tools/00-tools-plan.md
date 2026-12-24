@@ -148,6 +148,6 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 3. Everything is written from scratch. Other projects are read for ideas and known problems, their code isn't copied. So the
    owner keeps every licence choice.
 4. Show keys is wanted, also with recording to a file (`06-show-keys.md`).
-5. The app gets a new name before the first release. Candidates were checked, the owner chooses.
+5. The new name is Snugbar. The app is renamed before the first release.
 6. The clipboard audit and the first release come before the tools.
 7. GitHub only, open source, no App Store.

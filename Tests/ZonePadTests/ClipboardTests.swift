@@ -298,8 +298,8 @@ struct ClipboardWatcherTests {
         watcher.skipCurrent()
         pasteboard.clearContents()
         write(pasteboard)
-        watcher.check()
-        watcher.check()
+        watcher.readNow()
+        watcher.readNow()
         return found
     }
 
@@ -350,7 +350,7 @@ struct ClipboardWatcherTests {
         for text in ["one", "two"] {
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
-            watcher.check()
+            watcher.readNow()
         }
         #expect(found == ["two"])
     }
@@ -371,7 +371,7 @@ struct ClipboardWatcherTests {
                 count = 0
                 pasteboard.clearContents()
                 write(pasteboard)
-                watcher.check()
+                watcher.readNow()
                 #expect(count == (isOn ? 1 : 0))
             }
         }
@@ -384,7 +384,7 @@ struct ClipboardWatcherTests {
         var count = 0
         watcher.onCopy = { _, _ in count += 1 }
         watcher.start()
-        watcher.check()
+        watcher.readNow()
         watcher.stop()
         #expect(count == 0)
     }

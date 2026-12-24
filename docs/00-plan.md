@@ -47,10 +47,14 @@
 - 2026-12-24: no App Store. GitHub only and open source, so every function can stay.
 - 2026-12-24: downloads will be signed with the owner's Developer ID and notarized. This replaces the ad hoc signature.
 - 2026-12-24: the app gets a new name before the first release, because it will be more than a trackpad pad.
+- 2026-12-24: the new name is **Snugbar**. No Mac app or registered .app domain was found. The .com is taken, and no
+  trademark check was made. The code is renamed as the next slice, before the release.
 - 2026-12-24: all code is written from scratch, nothing is copied from other projects.
 - 2026-12-24: the clipboard history keeps the app a copy came from, for the preview.
 
 ## Accepted risks
+- Clipboard: a secret whose app marks it later than 0.06 s, or never, can't be recognised. Search in 100,000 copies and the
+  first opening are slightly over their goals. A completely full disk blocks reading and clearing. See `05-clipboard-history.md`.
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.
 - macOS 27.3 asks for System & App Protection Override with strong warnings. Not yet tested on 27.3.
 - Three and four finger system swipes can't be blocked, so only one finger chooses a zone.
