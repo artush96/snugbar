@@ -31,6 +31,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: ZonePad version or commit
+      label: Snugbar version or commit
     validations:
       required: true

@@ -28,7 +28,7 @@ Left out: moving the pointer, Wi-Fi and VPN triggers (Wi-Fi names need the locat
 | Shortcut | None |
 
 ## How it works
-- `IOPMAssertionCreateWithName`, checked on this Mac: no permission. macOS drops it by itself if ZonePad crashes.
+- `IOPMAssertionCreateWithName`, checked on this Mac: no permission. macOS drops it by itself if Snugbar crashes.
 - Rules use notices from `NSWorkspace`, screen changes and power changes. Downloads: a folder watcher, on only with that rule.
 - Lid closed: `pmset disablesleep` needs the administrator password and stays set after a crash. So: always with a time
   limit, undone at the next start and at quit, a warning about heat, and stop on low battery.
@@ -45,7 +45,7 @@ End time after sleep and clock change; battery limit; two rules at once; asserti
 - [ ] The screen stays on for the chosen time, then sleeps as usual
 - [ ] Unplugging with a low battery ends it
 - [ ] A rule for an app starts and ends with the app
-- [ ] After "Force Quit" of ZonePad the Mac can sleep again
+- [ ] After "Force Quit" of Snugbar the Mac can sleep again
 
 ## Decision
 Is lid closed wanted? It is the most asked for part and the only one that can overheat a Mac in a bag.

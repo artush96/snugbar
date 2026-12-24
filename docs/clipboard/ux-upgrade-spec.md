@@ -82,16 +82,16 @@ The owner asked on 2026-12-24 for a design closer to Spotlight, in Apple's Liqui
 - New sizes and colours go into `Theme`. All rows and keys work with VoiceOver.
 
 ## Three things others don't have
-1. **Clips on the trackpad.** Hold Right ⌘ and the last copies are the buttons. Lift on one to paste it. Only ZonePad
+1. **Clips on the trackpad.** Hold Right ⌘ and the last copies are the buttons. Lift on one to paste it. Only Snugbar
    can do this.
 2. **A history without a limit that stays quick**, the oldest open wish for Maccy.
 3. **Screenshots that are a file and a copy at the same time.**
 
 ## Technical blueprint
-- Swift and SwiftUI in an `NSPanel` that takes keys without activating ZonePad, so the other app keeps its cursor.
+- Swift and SwiftUI in an `NSPanel` that takes keys without activating Snugbar, so the other app keeps its cursor.
 - `NSStatusItem` replaces `MenuBarExtra`, which can't tell a click from a two-finger tap.
 - macOS's own SQLite with full text search. No third-party package.
-- `ZonePadCore` holds the rules without AppKit: double tap, what to ignore, limits, sorting, search words. The app holds
+- `SnugbarCore` holds the rules without AppKit: double tap, what to ignore, limits, sorting, search words. The app holds
   `ClipboardWatcher`, `ClipboardStore`, `ScreenshotWatcher`, `Paster` and the views.
 - Pictures and files lie beside the database, named by their hash, readable only by the user.
 - No server, account or sync.
@@ -100,6 +100,6 @@ The owner asked on 2026-12-24 for a design closer to Spotlight, in Apple's Liqui
 | Idea | Why |
 |---|---|
 | Sync | Needs a paid Apple account and sends private data away |
-| Link previews | ZonePad promises never to use the internet |
+| Link previews | Snugbar promises never to use the internet |
 | AI actions | Same reason |
 | Encrypting the history | Search would need a third-party database. FileVault protects the disk, and we say so plainly |

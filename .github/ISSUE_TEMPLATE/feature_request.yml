@@ -11,4 +11,4 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could ZonePad help?
+      label: How could Snugbar help?

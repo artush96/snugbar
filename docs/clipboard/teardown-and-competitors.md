@@ -13,7 +13,7 @@ Find something I copied before and put it where I am typing, without leaving the
 | Writer or support | The same answers again and again, so pins with names |
 | Designer | Images, screenshots, colours, short videos |
 
-ZonePad stays free and open source, so there is no payment model. People stay if it is fast and never loses a copy.
+Snugbar stays free and open source, so there is no payment model. People stay if it is fast and never loses a copy.
 
 ## Comparison
 | App | Core value | Standout | Biggest complaint or limit | Price |

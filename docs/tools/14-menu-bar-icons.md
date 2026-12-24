@@ -34,7 +34,7 @@ macOS 27 only at first. Older systems need the old way, which would be a second 
 | Setting | Start value |
 |---|---|
 | Shown, hidden | All shown |
-| Open the strip by | Click on the ZonePad icon with ⌥, shortcut |
+| Open the strip by | Click on the Snugbar icon with ⌥, shortcut |
 | Close it after | 10 seconds |
 | Icons that can't be hidden | Listed with the reason |
 

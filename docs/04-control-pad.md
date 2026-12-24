@@ -31,7 +31,7 @@
 - Works on every slider, also on the edges of a grid. The middle of the pad shows how while a finger slides, a ring
   that closes while it holds, and then that it is cancelled.
 - Volume, mute, screen brightness and keyboard light go back to exactly what they were. When a Mac can't set a level
-  directly, ZonePad presses the opposite keys instead, which can be off by a step at the lowest or highest level.
+  directly, Snugbar presses the opposite keys instead, which can be off by a step at the lowest or highest level.
 - Nothing changes while the finger is in the middle. Going back to the edge in time continues the slide. Lifting before
   the 0.6 s keeps the change.
 
@@ -49,7 +49,7 @@
 ## Always on
 - Off until the user turns it on, for one control pad at a time. A grid can't be always on, because it would leave no
   normal trackpad. Holding the key still opens the other layouts.
-- "Go to layout" moves to another control pad until ZonePad restarts. To a grid it only beeps.
+- "Go to layout" moves to another control pad until Snugbar restarts. To a grid it only beeps.
 - The pad appears for a moment after a button or slide, unless the pad is set to hidden.
 - Pauses during sleep, on the lock screen and when another user is active. Starts again 1.5 s after waking.
 - A connected or removed trackpad restarts the reading.

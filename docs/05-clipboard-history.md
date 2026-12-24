@@ -11,9 +11,9 @@ hands-on check of its fixes. Next is the release (step 10).
 |---|---|
 | Glass over other apps | Works: `glassEffect` in a floating panel takes typing, and the app in front stays in front. Seen in light and dark on macOS 27.2.1 |
 | macOS 14 and 15 | Written with the system's blurred material, not seen on a real Mac yet |
-| Full text search | Not used. macOS's own folds only Latin capitals when matching short words, so ZonePad stores a folded copy of the text and looks through it. In 100,000 copies the slowest search took 51 ms in a debug build |
+| Full text search | Not used. macOS's own folds only Latin capitals when matching short words, so Snugbar stores a folded copy of the text and looks through it. In 100,000 copies the slowest search took 51 ms in a debug build |
 | Siri on double ⌘ | The owner tried it and it works. ⌥ and ⌃ can be chosen instead |
-| Noticing screenshots | macOS marks the file and gives it its real name at the end. ZonePad gets the message about 0.1 s after that |
+| Noticing screenshots | macOS marks the file and gives it its real name at the end. Snugbar gets the message about 0.1 s after that |
 | Floating thumbnail | macOS writes the file when the thumbnail goes away, so the copy is late by that time. Not measured by hand yet |
 | Desktop permission | The app asks by opening the folder once. Needs the owner to see macOS's question |
 
@@ -33,7 +33,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
   now. After it is moved, renamed or deleted, the row says so and nothing is pasted.
 - When both text and a picture are copied, text wins, unless the text is only a web address.
 - A thumbnail opens the original file. For files on the Desktop, in Documents or in Downloads, macOS may ask once whether
-  ZonePad may do that. After a no, the row shows an icon and pasting still works.
+  Snugbar may do that. After a no, the row shows an icon and pasting still works.
 - Files in iCloud that aren't downloaded, and files on servers, show an icon and are never opened.
 
 ## Notes on step 4
@@ -47,7 +47,7 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 ## Notes on step 5
 - A lower limit, a shorter age or less space first says how many copies it would delete, and asks.
 - Age counts from the last time a copy was made or used. It is checked every hour and when the history opens.
-- **Clear when quitting** also runs at the next start, in case ZonePad was forced to quit. Quitting waits at most 3 s.
+- **Clear when quitting** also runs at the next start, in case Snugbar was forced to quit. Quitting waits at most 3 s.
 - Turning a kind off stops new copies of it. What is already saved stays.
 - Excluded apps are recognised by the app in front when the copy is noticed. Screenshots don't belong to an app, so
   this list doesn't affect them.
@@ -119,17 +119,17 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
   The clipboard always holds what was used last, and a fresh window starts at the last copy, so ⌘⌘ Return is unchanged.
 - **← and →** change the filter. While there is text in the search field, they move the cursor first.
 - **Open button** in each row that can be opened. A picture without a file is written to a temporary file for the other
-  app, which is removed when ZonePad quits or starts.
+  app, which is removed when Snugbar quits or starts.
 - **Hover** marks rows, filters and buttons under the pointer.
 - **Menu bar icon:** five to choose from in General. Pause and problems keep their own icons.
-- **The hint in the search field** is drawn by ZonePad, because macOS drew it too low and cut it off.
+- **The hint in the search field** is drawn by Snugbar, because macOS drew it too low and cut it off.
 
 ## Scope
 | Group | Features |
 |---|---|
 | Asked for | Double ⌘, Spotlight-like panel with search, 100 items by default or any number up to unlimited, images, videos, screenshots to the clipboard (on by default), icon click opens the history, gear beside the search, two-finger tap for Settings and Quit |
 | Recommended | Pins with names, type filter, preview, plain paste, ⌘1 to ⌘9, delete with undo, delete by time, pause and skip next, excluded apps, words in images, paste several, sound |
-| Only in ZonePad | Clips as trackpad buttons, an "Open clipboard history" action for any button |
+| Only in Snugbar | Clips as trackpad buttons, an "Open clipboard history" action for any button |
 | Later | Pin groups, edit before pasting, drag out of the panel, Apple Shortcuts actions, import from Maccy |
 | Not planned | Sync, link previews, AI, encrypted history (reasons in the UX spec) |
 
@@ -172,8 +172,8 @@ Each step ends with something the owner can try. The next one starts after that 
 1. Double ⌘ while Siri uses it: does Siri open as well, and where is the setting on macOS 27?
 2. Screenshots: does watching the Desktop show a folder permission, and how long does the floating thumbnail delay the
    file? About 5 s is expected.
-3. Clipboard set to "ask" for ZonePad: which text appears, and does the watcher stay quiet after "never"?
-4. A glass panel that takes typing over a full screen app without activating ZonePad, readable on bright and dark
+3. Clipboard set to "ask" for Snugbar: which text appears, and does the watcher stay quiet after "never"?
+4. A glass panel that takes typing over a full screen app without activating Snugbar, readable on bright and dark
    wallpapers, with the fallback for macOS 14 and 15.
 5. Full text search in the SQLite of macOS 14, the oldest version we support.
 
@@ -313,7 +313,7 @@ iPhone, and large pictures on a slow network.
 | Apple starts asking before apps read the clipboard | Handle "ask" and "never", explain what to choose |
 | Floating thumbnail delays the screenshot file | Say so. The user can turn it off, or ⌃ with the shortcut copies at once |
 | Private things in the history | Marked copies never saved, excluded apps, pause, clear. An app that doesn't mark a secret can't be recognised |
-| The history isn't encrypted by ZonePad | Readable only by the user's account; FileVault protects the disk; said plainly |
+| The history isn't encrypted by Snugbar | Readable only by the user's account; FileVault protects the disk; said plainly |
 | A copy replaced within 0.3 s is missed | Accepted, as in other apps that check on a timer |
 | Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
 

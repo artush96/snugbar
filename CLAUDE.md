@@ -1,4 +1,4 @@
-# ZonePad
+# Snugbar
 
 macOS menu bar app. Hold a key (Right Command by default) and the trackpad becomes a grid of buttons. A control pad
 (sliders or buttons at the four edges, trackpad in the middle) can also work without the key. An action runs when the
@@ -6,14 +6,14 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Commands
 - `scripts/check.sh`: lint, build with warnings as errors, test. Must pass before a change is done.
-- `scripts/build-app.sh dev|prod`: builds and signs `build/ZonePad Dev.app` or `build/ZonePad.app`.
+- `scripts/build-app.sh dev|prod`: builds and signs `build/Snugbar Dev.app` or `build/Snugbar.app`.
 - `scripts/build-app.sh release`: the zip for a GitHub release, in `build/release`. The version comes from `VERSION`.
-- `ZONEPAD_SNAPSHOTS=<existing folder> swift test`: also writes the screens as PNG files.
+- `SNUGBAR_SNAPSHOTS=<existing folder> swift test`: also writes the screens as PNG files.
 
 ## Layout
 - `Sources/CMultitouch`: C types for the private MultitouchSupport framework.
-- `Sources/ZonePadCore`: pure rules (grid, state machine, click and scroll filters, configuration). No AppKit. Test everything here.
-- `Sources/ZonePad`: `Input` (key, touches, pointer), `Actions`, `Catalog` (installed apps, Apple Shortcuts), `Config`
+- `Sources/SnugbarCore`: pure rules (grid, state machine, click and scroll filters, configuration). No AppKit. Test everything here.
+- `Sources/Snugbar`: `Input` (key, touches, pointer), `Actions`, `Catalog` (installed apps, Apple Shortcuts), `Config`
   (saving, undo, starter layouts), `Clipboard` (watching, storing, pasting), `Pad` (model and controller), `UI`.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 

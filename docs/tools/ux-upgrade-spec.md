@@ -43,7 +43,7 @@ Three ready-made sets, and "Choose myself". Nothing is on before the user choose
 | Presenting | Keep awake, Mirror, Mic mute, Show keys |
 
 ## Menu bar
-One ZonePad icon as today. Two-finger tap opens the menu, which gets a line for each tool with something to say: "Awake until
+One Snugbar icon as today. Two-finger tap opens the menu, which gets a line for each tool with something to say: "Awake until
 18:30", "Mic muted". Stats may add its own item, because its numbers must be visible.
 
 ## What gets better than today's apps

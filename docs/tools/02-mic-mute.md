@@ -21,7 +21,7 @@
 | Hold to talk, hold to mute | No shortcut |
 | Which microphones | All |
 | Message on screen, sound | On, off |
-| Mute when ZonePad opens | Off |
+| Mute when Snugbar opens | Off |
 | Remind me when I speak while muted | Left out: it would have to listen |
 
 ## How it works

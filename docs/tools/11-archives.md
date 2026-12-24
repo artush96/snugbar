@@ -18,7 +18,7 @@
 ## Settings
 | Setting | Start value |
 |---|---|
-| Open these types with ZonePad | None until chosen |
+| Open these types with Snugbar | None until chosen |
 | Unpack to | Same folder |
 | Make a folder | When there is more than one item |
 | Then | Show in Finder; keep the archive |

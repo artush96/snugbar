@@ -4,7 +4,7 @@ Status: **approved on 2026-12-24. Nothing is built yet:** the clipboard audit an
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
 ## The idea
-ZonePad stays one menu bar app. Each app from the owner's list becomes a **tool** with its own switch, settings page and
+Snugbar stays one menu bar app. Each app from the owner's list becomes a **tool** with its own switch, settings page and
 plan. A tool that is off does no work: no timer, no event tap, no file watcher, no process, no permission question.
 
 ## Order
@@ -37,7 +37,7 @@ One tool is finished and checked by the owner before the next one starts.
 - **Shared parts, built once:** leftover finder (7, 8, 10), safe deleting (7, 8, 12), cards (9, 13, 16), microphone and
   camera state (2, 3, 13), shortcuts (`HotKey`), app list (`AppCatalog`).
 - **Trackpad buttons can drive every tool.** Mute, keep awake or open the mirror from a zone. No app in the research
-  offers this. It is the reason to choose ZonePad and not another collection.
+  offers this. It is the reason to choose Snugbar and not another collection.
 
 ## What speaks against it
 - **A strong free rival exists.** Vorssaint is GPL-3.0, has about 66 tools and about 40,000 GitHub stars. Eight of our
@@ -47,7 +47,7 @@ One tool is finished and checked by the owner before the next one starts.
 - **Trust.** One app that can press keys, read keys, delete files and use the network looks alarming, even if every part
   is honest. Torrents and Show keys make this worse.
 - **Upkeep.** Tools 14 and 16 can need repairs after any macOS update.
-- **The name** ZonePad describes only the trackpad part.
+- **The name** ZonePad described only the trackpad part.
 
 ## How "off means off" works
 ```mermaid
@@ -70,11 +70,11 @@ flowchart LR
 2. No tool code runs at launch for tools that are off. Their settings are only bytes in the settings file.
 3. Listen to events. Poll only while a value is visible on screen.
 4. Heavy work (cleaner scan, unpacking, torrents) runs in its own process, so its memory returns to macOS in full, and a
-   crash there does not stop ZonePad.
+   crash there does not stop Snugbar.
 5. A tool that fails to start shows the reason on its page. The others go on.
 
 ### Budgets
-Measured on the owner's M2 Mac, macOS 27.2.1, 2026-12-24: ZonePad Dev uses 15 to 18 MB of resident memory. An empty AppKit
+Measured on the owner's M2 Mac, macOS 27.2.1, 2026-12-24: the dev app uses 15 to 18 MB of resident memory. An empty AppKit
 program uses 5.4 MB. Reading processor and memory load costs 0.008 ms. The rest are targets, to be measured per tool.
 
 | State | Memory | Processor |
@@ -110,7 +110,7 @@ unacceptable with six. Apple Developer Program membership ($99 a year) fixes it 
 launch. The dev build is not affected: it uses the owner's own certificate.
 
 ## Licences: what may be reused
-ZonePad is GPL-3.0. The owner decided to write everything from scratch, so this table is only kept for reference. The one
+Snugbar is GPL-3.0. The owner decided to write everything from scratch, so this table is only kept for reference. The one
 exception would be the Transmission engine as a separate program.
 
 | May be used, with its notice | May not be used |
@@ -121,7 +121,7 @@ exception would be the Transmission engine as a separate program.
 | Scroll Reverser (Apache 2.0) | Any closed app: only ideas, never code, icons or text |
 | Transmission (GPL-2.0 or GPL-3.0) | |
 
-**Warning about selling:** once code from another GPL project is inside, the owner can no longer offer ZonePad under a
+**Warning about selling:** once code from another GPL project is inside, the owner can no longer offer Snugbar under a
 different licence. Selling it stays allowed, but the source must stay open. Thaw also has an exception file to read first.
 
 ## Rules in CLAUDE.md that would change
@@ -134,7 +134,7 @@ different licence. Selling it stays allowed, but the source must stay open. Thaw
 | New | Only `SafeDelete` removes user files, always to the Trash first | 7, 8, 12 |
 
 ## Foundation: steps
-1. `Tool`, `ToolInfo`, `ToolHost` in the app; pure rules in `ZonePadCore`. Settings: one section per tool with defaults.
+1. `Tool`, `ToolInfo`, `ToolHost` in the app; pure rules in `SnugbarCore`. Settings: one section per tool with defaults.
 2. The Tools page: list, search, switches, what each one needs (`ux-upgrade-spec.md`).
 3. "Run a tool action" as a new zone action, and shortcuts per tool.
 4. The 100 times on and off test, as a reusable helper.

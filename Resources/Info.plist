@@ -5,7 +5,7 @@
     <key>CFBundleName</key><string>@NAME@</string>
     <key>CFBundleDisplayName</key><string>@NAME@</string>
     <key>CFBundleIdentifier</key><string>@BUNDLE_ID@</string>
-    <key>CFBundleExecutable</key><string>ZonePad</string>
+    <key>CFBundleExecutable</key><string>Snugbar</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -14,9 +14,9 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSDesktopFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
-    <key>NSRemovableVolumesUsageDescription</key><string>ZonePad adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
 </dict>
 </plist>

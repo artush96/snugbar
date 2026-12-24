@@ -1,4 +1,4 @@
-# ZonePad
+# Snugbar
 
 Turn your Mac's trackpad into a grid of buttons. Hold **Right ⌘**, touch a zone, lift your finger, and its action runs.
 Let go of the key and the trackpad is a trackpad again.
@@ -31,28 +31,28 @@ Let go of the key and the trackpad is a trackpad again.
 
 ## Install
 ### Download
-1. Download the zip from this repository's **Releases** page, open it, and move ZonePad to Applications.
-2. Open ZonePad. macOS will block it, because the project doesn't pay for Apple's notarization.
+1. Download the zip from this repository's **Releases** page, open it, and move Snugbar to Applications.
+2. Open Snugbar. macOS will block it, because the project doesn't pay for Apple's notarization.
 3. If you trust it, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
 
-After an update, macOS may ask for the permission below again. If ZonePad is already in that list but doesn't work,
+After an update, macOS may ask for the permission below again. If Snugbar is already in that list but doesn't work,
 remove it there and add it again.
 
 ### Build it yourself
 You need Xcode with Swift 6 or later. Download or clone this repository, then run in its folder:
 ```sh
 scripts/build-app.sh prod
-open build/ZonePad.app
+open build/Snugbar.app
 ```
 Signing in to Xcode with a free Apple Account and creating a certificate there (Settings > Accounts) lets macOS remember
 the permission between builds.
 
 ## The permission
-ZonePad asks for Accessibility, which newer macOS versions call "Device Control and Data Access" or "System & App
+Snugbar asks for Accessibility, which newer macOS versions call "Device Control and Data Access" or "System & App
 Protection Override". It needs it to hold the pointer still, stop accidental clicks and press shortcuts for you.
 
 ## Good to know
-- ZonePad reads the trackpad through a private Apple framework, so a macOS update can break it. It is also why ZonePad
+- Snugbar reads the trackpad through a private Apple framework, so a macOS update can break it. It is also why Snugbar
   can't be in the Mac App Store.
 - Trackpad gestures with three or more fingers still belong to macOS.
 
@@ -60,5 +60,5 @@ Protection Override". It needs it to hold the pointer still, stop accidental cli
 See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
-[GPL-3.0](LICENSE). You may use, change and share ZonePad. If you share a changed version, share its source code under
+[GPL-3.0](LICENSE). You may use, change and share Snugbar. If you share a changed version, share its source code under
 the same license.

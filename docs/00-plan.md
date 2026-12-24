@@ -1,4 +1,4 @@
-# ZonePad plan
+# Snugbar plan
 
 - `active_profiles: [mobile-client]` (native desktop app). No server, so realtime-sockets, relational-db and
   public-api are inactive, and the server, contract and account rules are N/A.
@@ -26,17 +26,18 @@
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
 
 ## Decisions
-- 2026-12-24: the name is ZonePad. No trademark or domain check has been made.
+- 2026-12-24: the first name was ZonePad.
 - 2026-12-24: the mockup is the approved design.
 - 2026-12-24: touches are read only during a hold. Measured: 200 start and stop cycles on one device added no
   lasting threads, and the slowest start took 4 ms.
 - 2026-12-24: Swift package plus a build script instead of an Xcode project, so nothing generated is hand-edited.
-- 2026-12-24: bundle IDs are `app.zonepad.mac` and `app.zonepad.mac.dev`. Change them before the first release if
-  the owner registers another domain; changing later loses permissions and settings.
+- 2026-12-24: bundle IDs are `app.snugbar.mac` and `app.snugbar.mac.dev`, chosen by the owner. They stay from the
+  first release on: changing them loses permissions and settings. They stand for the domain `snugbar.app`, which the owner
+  should register before the release.
 - 2026-12-24: the owner approved groups A and B of the feature list. Swiping in any direction moves through one list.
 - 2026-12-24: no script action, because an imported layout could then run harmful code. Links are http and https only.
-- 2026-12-24: ZonePad will be published only on GitHub, as an open source project. No store, sales or license checks.
-- 2026-12-24: the license is GPL-3.0. Downloads start free: signed ad hoc and not notarized, so people approve ZonePad once
+- 2026-12-24: Snugbar will be published only on GitHub, as an open source project. No store, sales or license checks.
+- 2026-12-24: the license is GPL-3.0. Downloads start free: signed ad hoc and not notarized, so people approve Snugbar once
   in System Settings, or build it themselves. Paying for notarization can come later if people use it.
 - 2026-12-24: edge sliders are off until the user turns them on, so a tap near an edge never changes meaning by itself.
 - 2026-12-24: a failed step stops the rest, so a shortcut is never pressed in the wrong app.
@@ -48,13 +49,14 @@
 - 2026-12-24: downloads will be signed with the owner's Developer ID and notarized. This replaces the ad hoc signature.
 - 2026-12-24: the app gets a new name before the first release, because it will be more than a trackpad pad.
 - 2026-12-24: the new name is **Snugbar**. No Mac app or registered .app domain was found. The .com is taken, and no
-  trademark check was made. The code is renamed as the next slice, before the release.
+  trademark check was made. Everything was renamed the same day. No version was released before, so the app has no code to
+  take over old data. It still opens layout files exported under the old name.
 - 2026-12-24: all code is written from scratch, nothing is copied from other projects.
 - 2026-12-24: the clipboard history keeps the app a copy came from, for the preview.
 
 ## Accepted risks
 - Clipboard: a secret whose app marks it later than 0.06 s, or never, can't be recognised. Search in 100,000 copies and the
   first opening are slightly over their goals. A completely full disk blocks reading and clearing. See `05-clipboard-history.md`.
-- MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.
+- MultitouchSupport is private, so a macOS update can break it. Snugbar then reports that it can't read the trackpad.
 - macOS 27.3 asks for System & App Protection Override with strong warnings. Not yet tested on 27.3.
 - Three and four finger system swipes can't be blocked, so only one finger chooses a zone.

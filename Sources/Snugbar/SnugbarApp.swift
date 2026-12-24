@@ -1,0 +1,90 @@
+import AppKit
+import SwiftUI
+
+@main
+struct SnugbarApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
+    var body: some Scene {
+        // The app lives in the menu bar and opens its own windows. This scene only brings the standard menus,
+        // which make shortcuts such as ⌘C and ⌘V work in text fields.
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button(Strings.settingsMenu) { delegate.settingsWindow.show() }.keyboardShortcut(",")
+                }
+            }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let longestQuit = 3.0
+
+    let model = PadModel(store: ConfigStore())
+    private(set) lazy var controller = PadController(
+        model: model, runner: ActionRunner(copies: history), copies: history)
+    private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
+    private(set) lazy var permissionWindow = PermissionWindow { [weak self] in self?.start() }
+    private(set) lazy var settingsWindow = SettingsWindow(
+        model: model, history: history,
+        actions: SettingsView.Actions(
+            setSuspended: { [weak self] in
+                self?.controller.isSuspended = $0
+                self?.history.isSuspended = $0
+            },
+            setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
+            allowAccess: { [weak self] in self?.permissionWindow.show() }))
+    private var overlay: OverlayPanel?
+    private var statusItem: StatusItem?
+    private var hasReplied = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        overlay = OverlayPanel(model: model)
+        history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
+        history.allowAccess = { [weak self] in self?.permissionWindow.show() }
+        statusItem = StatusItem(
+            model: model, history: history,
+            actions: StatusItem.Actions(
+                setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
+                allowAccess: { [weak self] in self?.permissionWindow.show() },
+                retry: { [weak self] in self?.start() },
+                openSettings: { [weak self] in self?.settingsWindow.show() }))
+        start()
+        if model.problem == .needsPermission { permissionWindow.show() }
+    }
+
+    /// Safe to call again, for example after permission is granted.
+    func start() {
+        controller.start()
+        history.start()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Quitting never hangs: after a few seconds it goes on without the rest. This is a timer and not a task,
+        // because tasks can't run here when quitting was itself started by one.
+        let limit = Timer(timeInterval: Self.longestQuit, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reply() }
+        }
+        RunLoop.main.add(limit, forMode: .common)
+        RunLoop.main.add(limit, forMode: .modalPanel)
+        Task {
+            await history.finish()
+            reply()
+        }
+        return .terminateLater
+    }
+
+    private func reply() {
+        guard !hasReplied else { return }
+        hasReplied = true
+        NSApplication.shared.reply(toApplicationShouldTerminate: true)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controller.stop()
+        history.stop()
+        model.store.flush()
+    }
+}

@@ -26,7 +26,7 @@ the permission window, the menu with on and off (since replaced, see `05-clipboa
 ## Pointer
 The pointer is held and clicks are swallowed only in `tracking` and `sliding`. A mouse, scrolling and two-finger gestures keep
 working, except where `02` uses them. A timer ends the hold if macOS never reports the key release; sleep and user switching end it too.
-macOS reports a tap as disabled even when ZonePad turned it off itself. Answering that report by turning it off again
+macOS reports a tap as disabled even when Snugbar turned it off itself. Answering that report by turning it off again
 loops forever and burns CPU, so `PointerGuard` only acts when the state really differs.
 
 ## Interface states
@@ -34,7 +34,7 @@ Ready, paused, needs permission, trackpad unavailable, pointer hold refused, act
 network, so loading and offline are N/A.
 
 ## Privacy
-Nothing leaves the Mac. See `PRIVACY.md` for what is stored. ZonePad learns that another key was pressed,
+Nothing leaves the Mac. See `PRIVACY.md` for what is stored. Snugbar learns that another key was pressed,
 never which one.
 
 ## Hands-on check

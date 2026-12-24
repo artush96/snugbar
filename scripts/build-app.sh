@@ -12,9 +12,9 @@ set -eu
 cd "$(dirname "$0")/.."
 
 flavour="${1:-dev}"
-name="ZonePad" bundle_id="app.zonepad.mac" folder="build"
+name="Snugbar" bundle_id="app.snugbar.mac" folder="build"
 case "$flavour" in
-dev) name="ZonePad Dev" bundle_id="app.zonepad.mac.dev"; set -- -c debug ;;
+dev) name="Snugbar Dev" bundle_id="app.snugbar.mac.dev"; set -- -c debug ;;
 prod) set -- -c release ;;
 release) folder="build/release"; set -- -c release --arch arm64 --arch x86_64 ;;
 *) echo "usage: $0 dev|prod|release" >&2; exit 64 ;;
@@ -23,18 +23,18 @@ esac
 if [ "$flavour" = release ]; then
     identity="-"
 else
-    identity="${ZONEPAD_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')}"
+    identity="${SNUGBAR_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')}"
     if [ -z "$identity" ]; then
         echo "No signing identity found, signing ad hoc. macOS will ask for the permission after every build." >&2
         identity="-"
     fi
 fi
 
-swift build "$@" --product ZonePad
+swift build "$@" --product Snugbar
 app="$folder/$name.app"
 rm -rf "${app:?}"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$(swift build "$@" --show-bin-path)/ZonePad" "$app/Contents/MacOS/ZonePad"
+cp "$(swift build "$@" --show-bin-path)/Snugbar" "$app/Contents/MacOS/Snugbar"
 cp Resources/AppIcon.icns LICENSE "$app/Contents/Resources/"
 sed -e "s/@NAME@/$name/g" -e "s/@BUNDLE_ID@/$bundle_id/g" -e "s/@VERSION@/$(cat VERSION)/g" \
     Resources/Info.plist > "$app/Contents/Info.plist"
@@ -44,7 +44,7 @@ codesign --verify --strict "$app"
 echo "Built $app"
 
 if [ "$flavour" = release ]; then
-    zip="ZonePad-$(cat VERSION).zip"
+    zip="Snugbar-$(cat VERSION).zip"
     ditto -c -k --norsrc --keepParent "$app" "$folder/$zip"
     (cd "$folder" && shasum -a 256 "$zip" | tee "$zip.sha256")
 fi

@@ -1,0 +1,364 @@
+import AppKit
+import SnugbarCore
+import SwiftUI
+import Testing
+
+@testable import Snugbar
+
+@MainActor
+struct AppTests {
+    @Test func eachHoldKeyIsToldApartFromOtherModifiers() {
+        for key in HoldKey.allCases {
+            #expect(ModifierKeys(flags: key.deviceBit, holdKey: key).isHeld)
+            #expect(!ModifierKeys(flags: key.deviceBit, holdKey: key).others)
+            for other in HoldKey.allCases where other != key {
+                #expect(!ModifierKeys(flags: other.deviceBit, holdKey: key).isHeld)
+                #expect(ModifierKeys(flags: key.deviceBit | other.deviceBit, holdKey: key).others)
+            }
+            #expect(ModifierKeys(flags: key.deviceBit | 0x08, holdKey: key).others)
+        }
+    }
+
+    @Test func scrollPhasesFollowTheSystemValues() {
+        #expect(ScrollFilter.Phase(scroll: 0, momentum: 0) == .wheel)
+        #expect(ScrollFilter.Phase(scroll: 1, momentum: 0) == .began)
+        #expect(ScrollFilter.Phase(scroll: 128, momentum: 0) == .began)
+        #expect(ScrollFilter.Phase(scroll: 2, momentum: 0) == .moving)
+        #expect(ScrollFilter.Phase(scroll: 4, momentum: 0) == .ended)
+        #expect(ScrollFilter.Phase(scroll: 0, momentum: 1) == .gliding)
+        #expect(ScrollFilter.Phase(scroll: 0, momentum: 3) == .glideEnded)
+    }
+
+    @Test func removingOneScrollDirectionKeepsTheOther() throws {
+        let event = try #require(
+            CGEvent(
+                scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 30, wheel2: 40, wheel3: 0)
+        )
+        event.removeScroll(horizontal: true)
+        #expect(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) == 0)
+        #expect(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 30)
+    }
+
+    @Test func mediaKeysUseTheSystemEventFormat() {
+        #expect(MediaKey.playPause.eventData(isDown: true) == 0x100A00)
+        #expect(MediaKey.playPause.eventData(isDown: false) == 0x100B00)
+        #expect(Set(MediaKey.allCases.map(\.systemCode)).count == MediaKey.allCases.count)
+    }
+
+    @Test func permissionNameFollowsTheMacOSVersion() {
+        func era(_ major: Int, _ minor: Int) -> Permission.Era {
+            Permission.Era(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+        }
+        #expect(era(14, 0) == .accessibility)
+        #expect(era(26, 4) == .accessibility)
+        #expect(era(27, 2) == .deviceControl)
+        #expect(era(27, 3) == .protectionOverride)
+        #expect(era(28, 0) == .protectionOverride)
+    }
+
+    @Test func everyIconExists() {
+        var symbols = SymbolPicker.symbols + ShortcutPreset.allCases.map(\.symbol)
+        symbols += MediaKey.allCases.map(\.symbol) + SystemAction.allCases.map(\.symbol)
+        symbols += PadLayout.everyday.zones.map(\.automaticSymbol)
+        symbols += EdgeSlider.allCases.map(\.symbol)
+        symbols += EdgePart.skips.dropFirst().flatMap { ["gobackward.\($0)", "goforward.\($0)"] }
+        for symbol in symbols {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
+        #expect(Set(SymbolPicker.symbols).count == SymbolPicker.symbols.count)
+    }
+
+    @Test func missingThingsAreReported() async {
+        await #expect(throws: ActionFailure.notFound) {
+            try await ActionRunner().run(.openApp(bundleID: "invalid.example.missing", name: "X"))
+        }
+        await #expect(throws: ActionFailure.notFound) {
+            try await ActionRunner().run(.openFile(path: "/missing/file"))
+        }
+        await #expect(throws: ActionFailure.shortcutFailed) {
+            try await ActionRunner().run(.runShortcut(id: UUID().uuidString, name: "X"))
+        }
+    }
+
+    @Test func aFailedStepStopsTheRest() async {
+        let missing = ZoneAction.openFile(path: "/missing/file")
+        let next = ZoneAction.openApp(bundleID: "invalid.example.missing", name: "X")
+        await #expect(throws: ActionFailure.notFound) {
+            try await ActionRunner().run(.sequence([missing, next]))
+        }
+    }
+
+    @Test func wideZonesCoverTheirColumnsAndGaps() {
+        let bounds = CGRect(x: 0, y: 0, width: 430, height: 320)
+        let shape = PadShape(grid: .large, widths: [2])
+        let frame = { ZoneGrid.frame(of: $0, in: bounds, shape: shape, spacing: 10) }
+        #expect(frame(0) == CGRect(x: 0, y: 0, width: 210, height: 100))
+        #expect(frame(2) == CGRect(x: 220, y: 0, width: 100, height: 100))
+        #expect(frame(11) == CGRect(x: 330, y: 220, width: 100, height: 100))
+    }
+
+    @Test func shortcutsReadNaturally() {
+        #expect(KeyNames.describe(Shortcut(keyCode: 49, modifiers: [.command, .shift])) == "⇧⌘Space")
+        #expect(KeyNames.describe(ShortcutPreset.copy.shortcut) == "⌘C")
+        #expect(KeyNames.describe(ShortcutPreset.lockScreen.shortcut) == "⌃⌘Q")
+    }
+
+    @Test func appSearchIgnoresCaseAndAccents() throws {
+        let finder = try #require(InstalledApp(url: URL(filePath: "/System/Library/CoreServices/Finder.app")))
+        #expect(finder.bundleID == "com.apple.finder")
+        #expect(AppCatalog.filter([finder], by: " FÍND ") == [finder])
+        #expect(AppCatalog.filter([finder], by: "zzz").isEmpty)
+        #expect(InstalledApp(url: URL(filePath: "/Applications")) == nil)
+    }
+
+    @Test func appleShortcutLinesAreParsed() {
+        let id = "8C3E1D8E-6F0B-4B51-9B0B-0C6F4D1C2A11"
+        #expect(AppleShortcut(line: "Morning (work) (\(id))")?.name == "Morning (work)")
+        #expect(AppleShortcut(line: "Morning (\(id))")?.id == id)
+        #expect(AppleShortcut(line: "Morning") == nil)
+        #expect(AppleShortcut(line: "Morning (not an id)") == nil)
+    }
+
+    @Test func padBesideThePointerStaysOnScreen() {
+        let area = CGRect(x: 0, y: 0, width: 1440, height: 870)
+        let size = CGSize(width: 720, height: 500)
+        let room = Theme.Size.shadowRoom
+        for pointer in [CGPoint(x: 0, y: 0), CGPoint(x: 1440, y: 870), CGPoint(x: 700, y: 400)] {
+            let origin = OverlayPanel.origin(for: size, position: .pointer, pointer: pointer, area: area)
+            let pad = CGRect(origin: origin, size: size).insetBy(dx: room, dy: room)
+            #expect(area.contains(pad), "\(pointer)")
+        }
+    }
+
+    @Test func draggedItemsKeepTheirKind() {
+        let id = UUID()
+        #expect(DragItem(DragItem.zone(3).text) == .zone(3))
+        #expect(DragItem(DragItem.layout(id).text) == .layout(id))
+        for other in ["", "hello", "snugbar-zone:x", "snugbar-layout:3", "https://example.com"] {
+            #expect(DragItem(other) == nil)
+        }
+    }
+
+    @Test func anImportShowsWhatEachButtonReallyDoes() {
+        let steps: [ZoneAction] = [.openFile(path: "/tmp/x"), .openApp(bundleID: "a.b", name: "Friendly")]
+        #expect(
+            ZoneAction.sequence(steps).explanation(in: []) == ["Open file: /tmp/x", "Open app: a.b"])
+    }
+
+    @Test func aFileThatIsNotThereIsReported() {
+        #expect(throws: LayoutTransfer.Failure.notReadable) {
+            try LayoutTransfer.read(URL(filePath: "/missing/layouts.json"))
+        }
+    }
+
+    @Test func levelsAreSharesOrMissing() {
+        for slider in EdgeSlider.allCases {
+            if let level = SystemLevels.read(slider) { #expect((0...1).contains(level)) }
+        }
+        #expect(SystemLevels.read(.off) == nil)
+    }
+
+    @Test func mediaTimesAreReadFromTheScript() {
+        #expect(NowPlaying.parse("{\"position\":12.5,\"duration\":60}\n")?.position == 12.5)
+        #expect(NowPlaying.parse("{\"position\":12.5,\"duration\":null}") == nil)
+        #expect(NowPlaying.parse("") == nil)
+        #expect(Strings.mediaTime(MediaTime(position: 65.9, duration: 600)) == "1:05")
+        #expect(Strings.mediaTime(MediaTime(position: 65.9, duration: 7200)) == "0:01:05")
+        #expect(Strings.mediaTime(nil) == "–:––")
+    }
+
+    @Test func framesFromAnEndedSessionAreNotCurrent() {
+        let relay = FrameRelay()
+        let first = relay.open { _, _, _ in }
+        #expect(relay.isCurrent(first))
+        relay.close()
+        #expect(!relay.isCurrent(first))
+        let second = relay.open { _, _, _ in }
+        #expect(!relay.isCurrent(first))
+        #expect(relay.isCurrent(second))
+    }
+
+    @Test func everySettingCanBeFound() {
+        for pane in SettingsPane.allCases {
+            #expect(SettingsSearch.all.contains { $0.pane == pane })
+        }
+        #expect(Set(SettingsPane.Group.allCases.flatMap(\.panes)) == Set(SettingsPane.allCases))
+        #expect(SettingsSearch.results(for: " ").isEmpty)
+        #expect(SettingsSearch.results(for: "nothing like this").isEmpty)
+        #expect(SettingsSearch.results(for: "SCREENSHOT").map(\.pane) == [.saving])
+        // Words match the setting or its page, in any order.
+        #expect(
+            SettingsSearch.results(for: "size pad")
+                == [SettingsSearch.Result(title: Strings.sizeTitle, pane: .pad)])
+        // The sidebar tells results apart by their titles.
+        #expect(Set(SettingsSearch.all.map(\.title)).count == SettingsSearch.all.count)
+    }
+
+    @Test func settingsReopenOnTheLastPage() throws {
+        let name = "snugbar-tests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(SettingsPlace(defaults: defaults).pane == .layouts)
+        SettingsPlace(defaults: defaults).pane = .storage
+        #expect(SettingsPlace(defaults: defaults).pane == .storage)
+        defaults.set("removed page", forKey: "settingsPane")
+        #expect(SettingsPlace(defaults: defaults).pane == .layouts)
+    }
+
+    /// Writes the screens as images when SNUGBAR_SNAPSHOTS names a folder, to compare with the mockup.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"] != nil))
+    func snapshots() throws {
+        let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"]))
+        let store = ConfigStore(file: folder.appending(path: "none.json"))
+        let first = store.configuration.layouts[1].id
+        store.edit {
+            $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: first)
+            $0.link(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"), to: first)
+        }
+        store.edit { $0.settings.rightEdge = .volume }
+        let apps = store.configuration.layouts[1].zones.compactMap(\.action).suffix(3)
+        store.edit {
+            $0.update(first) {
+                $0.setZone(0, Zone(name: "Start work", action: .sequence(Array(apps)), width: 2))
+            }
+        }
+        let history = HistoryController(
+            settings: store, store: ClipStore(file: folder.appending(path: "none/history.sqlite")),
+            runner: ActionRunner(), pasteboard: .withUniqueName(),
+            screenshots: ScreenshotWatcher { folder })
+        store.edit {
+            $0.settings.clipboard.isOn = true
+            $0.settings.clipboard.exclude(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"))
+        }
+        let model = PadModel(store: store)
+        model.layoutID = first
+        model.highlighted = 0
+        try save(OverlayContent(model: model), to: folder.appending(path: "overlay.png"))
+        let clips = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        clips.store.edit { $0.add(.clips) }
+        clips.layoutID = clips.layouts.last?.id
+        clips.highlighted = 1
+        let long =
+            "Thanks for the photos! Thursday at 10 works for me. I'll bring the plans and the keys with me."
+        let copies: [(ClipType, String)] = [
+            (.text, long), (.text, "BE71 0961 2345 6769"), (.link, "https://example.com/spring/garden"),
+            (.color, "#4F7CAC"), (.image, "Screenshot at 14.32.png"), (.file, "Invoice.pdf and 2 more"),
+            (.email, "name@example.com"), (.text, "42"),
+        ]
+        clips.copies = copies.enumerated().map { index, copy in
+            Clip(
+                id: index, kind: copy.0 == .file || copy.0 == .image ? .files : .text, type: copy.0,
+                title: copy.1, name: index == 1 ? "Bank account" : "", isPinned: index == 1, recency: 0,
+                size: 0,
+                source: copy.0 == .file
+                    ? URL(filePath: "/tmp/Invoice.pdf")
+                    : copy.0 == .image
+                        ? folder.appending(path: "overlay.png") : nil, hasWords: false, excerpt: "",
+                origin: .unknown, madeAt: .now, isTimeExact: true)
+        }
+        try save(OverlayContent(model: clips), to: folder.appending(path: "clips.png"))
+        clips.copies = nil
+        try save(OverlayContent(model: clips), to: folder.appending(path: "clips-off.png"))
+        let sliding = PadModel(store: store)
+        sliding.layoutID = first
+        sliding.slidingEdge = .right
+        sliding.slideCancel = .offered
+        try save(OverlayContent(model: sliding), to: folder.appending(path: "slider.png"))
+        let controls = PadModel(store: store)
+        controls.levels = [.volume: 0.45, .brightness: 0.8]
+        controls.slidingEdge = .right
+        controls.isAlwaysOn = true
+        try save(OverlayContent(model: controls), to: folder.appending(path: "controls.png"))
+        let pad = store.configuration.layouts[0].id
+        let everywhere = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        everywhere.store.edit {
+            $0.update($0.layouts[0].id) {
+                $0.controls[.bottom] = EdgePart(.slider, slider: .media, skip: 10)
+                $0.controls[.right] = EdgePart(.buttons, buttons: 4)
+                $0.setZone(12, Zone(action: .media(.keyboardUp)))
+                $0.setZone(13, Zone(action: .media(.keyboardDown)))
+                $0.setZone(14, Zone(action: .openApp(bundleID: "com.apple.Safari", name: "Safari")))
+            }
+        }
+        everywhere.levels = [.brightness: 0.6]
+        everywhere.media = MediaTime(position: 1890, duration: 3700)
+        everywhere.slidingEdge = .bottom
+        let upright = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        upright.store.edit {
+            $0.update($0.layouts[0].id) { $0.controls[.left] = EdgePart(.slider, slider: .media, skip: 5) }
+        }
+        upright.media = everywhere.media
+        try save(OverlayContent(model: upright), to: folder.appending(path: "skip-side.png"))
+        try save(OverlayContent(model: everywhere), to: folder.appending(path: "edges.png"))
+        for (name, state) in [
+            ("offered", PadModel.SlideCancel.offered), ("holding", .holding), ("done", .done),
+        ] {
+            everywhere.slideCancel = state
+            try save(OverlayContent(model: everywhere), to: folder.appending(path: "cancel-\(name).png"))
+        }
+        everywhere.slideCancel = nil
+        // One wide button.
+        everywhere.store.edit {
+            $0.update($0.layouts[0].id) { $0.controls[.top] = EdgePart(.buttons, buttons: 1) }
+        }
+        for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
+            try save(
+                LayoutsPane(
+                    store: everywhere.store, startLayout: everywhere.layout.id, zone: zone,
+                    place: SettingsPlace(), setSuspended: { _ in }
+                )
+                .frame(width: Theme.Size.settingsWindow.width, height: 1000)
+                .background(Theme.Palette.window),
+                to: folder.appending(path: "\(name).png"))
+        }
+        try save(
+            LayoutsPane(
+                store: store, startLayout: pad, place: SettingsPlace(), setSuspended: { _ in }
+            )
+            .frame(width: Theme.Size.settingsWindow.width, height: 1000)
+            .background(Theme.Palette.window),
+            to: folder.appending(path: "controls-editor.png"))
+        try save(
+            PermissionView(era: .protectionOverride, openSettings: {}, dismiss: {}),
+            to: folder.appending(path: "permission.png"))
+        try save(
+            ImportReview(layouts: store.configuration.layouts, add: {}),
+            to: folder.appending(path: "import.png"))
+        let actions = SettingsView.Actions(
+            setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {})
+        for pane in SettingsPane.allCases {
+            let view = SettingsView(
+                model: model, history: history, place: SettingsPlace(pane), actions: actions)
+            for isDark in [false, true] {
+                try save(
+                    view.frame(width: Theme.Size.settingsWindow.width, height: 900),
+                    to: folder.appending(path: "\(pane.rawValue)\(isDark ? "-dark" : "").png"),
+                    isDark: isDark)
+            }
+        }
+        try save(
+            LayoutsPane(
+                store: clips.store, startLayout: clips.layout.id, zone: 11, place: SettingsPlace(),
+                setSuspended: { _ in }
+            )
+            .frame(width: Theme.Size.settingsWindow.width, height: 1300)
+            .background(Theme.Palette.window),
+            to: folder.appending(path: "clips-editor.png"))
+    }
+
+    private func save(_ view: some View, to url: URL, isDark: Bool = false) throws {
+        let host = NSHostingView(rootView: view)
+        host.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        host.frame.size = host.fittingSize
+        // Lists draw their rows only inside a window. This one is never shown.
+        let window = NSWindow(
+            contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now + 0.3)
+        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: image)
+        try #require(image.representation(using: .png, properties: [:])).write(to: url)
+    }
+}

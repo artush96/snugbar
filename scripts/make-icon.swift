@@ -1,7 +1,7 @@
 // Draws the app icon. Run `swift scripts/make-icon.swift`, then commit Resources/AppIcon.icns.
 import AppKit
 
-let folder = FileManager.default.temporaryDirectory.appending(path: "ZonePad-\(UUID().uuidString).iconset")
+let folder = FileManager.default.temporaryDirectory.appending(path: "Snugbar-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
 func colour(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> NSColor {

@@ -41,7 +41,7 @@ A trackpad layout can be shown as a card too.
 - A panel that follows the size and place of Apple's Dock. A card gets new values only while it is visible.
 - B reads which Dock icon is under the pointer with the accessibility interface; previews with ScreenCaptureKit, only while
   shown, never stored.
-- C: before hiding Apple's Dock, a small guard process starts. If ZonePad ends for any reason, the guard restores the
+- C: before hiding Apple's Dock, a small guard process starts. If Snugbar ends for any reason, the guard restores the
   Dock's old settings. Without this guard C may not ship.
 - **Off:** panel gone, Dock settings exactly as before.
 

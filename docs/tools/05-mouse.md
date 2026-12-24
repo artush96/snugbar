@@ -13,7 +13,7 @@ but both change together.
 1. **Mouse scrolls the other way** (one switch). Sideways scrolling follows, or separately.
 2. Lines per wheel click, and no acceleration of the wheel.
 3. Pointer acceleration off.
-4. Extra buttons: back, forward, Mission Control, any ZonePad action.
+4. Extra buttons: back, forward, Mission Control, any Snugbar action.
 5. Hold a key while scrolling: sideways, or zoom.
 6. Smooth wheel, as the last step.
 7. Exceptions per app. Later per mouse.
@@ -35,7 +35,7 @@ but both change together.
   also sends continuous ones, so there the touches decide, which `TouchReader` can already tell apart by device shape.
 - **The tap is on only while a mouse is connected** (IOHID notices). This is the change to the project rule about taps.
 - It must fail open like `PointerGuard`: no waiting inside, and macOS switching it off is noticed and shown.
-- Scroll events made by ZonePad or by a remote control program are left alone.
+- Scroll events made by Snugbar or by a remote control program are left alone.
 - The order with the pad's own scroll filter must be written down and tested: a swipe on the pad is never reversed.
 - Acceleration: a value of the pointer system per device. The old value is kept and restored on stop.
 - **Off:** no tap, old acceleration back.

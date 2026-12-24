@@ -40,4 +40,4 @@
 - [ ] A wide button works across its whole width, and going back to 1 brings the hidden buttons back
 - [ ] Export one and all layouts, import them again, and undo
 - [ ] A file that isn't a layout shows a clear message
-- [ ] A Magic Trackpad works, also when connected while ZonePad runs, and a Magic Mouse is ignored
+- [ ] A Magic Trackpad works, also when connected while Snugbar runs, and a Magic Mouse is ignored
