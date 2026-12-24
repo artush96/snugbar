@@ -16,7 +16,10 @@ public struct MediaTime: Equatable, Sendable {
     public var share: Double { position / duration }
 
     public func moved(by steps: Int) -> MediaTime {
-        let step = min(duration, Self.fullSlide) * EdgeSlider.media.step
-        return MediaTime(position: position + Double(steps) * step, duration: duration) ?? self
+        moved(seconds: Double(steps) * min(duration, Self.fullSlide) * EdgeSlider.media.step)
+    }
+
+    public func moved(seconds: Double) -> MediaTime {
+        MediaTime(position: position + seconds, duration: duration) ?? self
     }
 }

@@ -9,7 +9,8 @@ Let go of the key and the trackpad is a trackpad again.
 - **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
   brightness, open Mission Control, or run an Apple Shortcut.
 - **Control pad:** a normal trackpad with a slider or buttons at the top, bottom, left and right. Sliders change screen
-  brightness, keyboard light, volume or the time in a song or video. Turn on **Always on** and it works without holding
+  brightness, keyboard light, volume or the time in a song or video,
+  with optional 5 or 10 second skip buttons. Turn on **Always on** and it works without holding
   a key.
 - **Several actions at once:** one button can open three apps, or open an app and then press a shortcut.
 - **Edge sliders:** slide a finger along the left or right edge of a button grid for the same things.

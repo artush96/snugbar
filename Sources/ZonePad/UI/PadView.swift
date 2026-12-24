@@ -37,10 +37,24 @@ struct PadView: View {
     private func slider(on edge: PadEdge) -> some View {
         let slider = layout.controls.slider(on: edge)
         let isActive = edge == slidingEdge
-        return SliderCell(
-            slider: slider, level: slider == .media ? media?.share : levels[slider],
-            time: slider == .media && style == .overlay ? Strings.mediaTime(media) : nil,
-            isHorizontal: edge.isHorizontal, isActive: isActive, isLarge: style == .overlay)
+        let isLarge = style == .overlay
+        return SkipFrame(edge: edge, seconds: layout.controls.skip(on: edge), spacing: gap) {
+            SliderCell(
+                slider: slider, level: slider == .media ? media?.share : levels[slider],
+                time: slider == .media && style == .overlay ? Strings.mediaTime(media) : nil,
+                isHorizontal: edge.isHorizontal, isActive: isActive, isLarge: isLarge)
+        } end: { symbol in
+            Image(systemName: symbol)
+                .font(.system(size: isLarge ? 20 : 12))
+                .foregroundStyle(Theme.Palette.onPad)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    isLarge ? Theme.Palette.zone : Theme.Palette.zoneRaised,
+                    in: RoundedRectangle(cornerRadius: isLarge ? Theme.Radius.zone : Theme.Radius.control / 2)
+                )
+                .accessibilityLabel(
+                    Strings.skipTitle(layout.controls.skip(on: edge), forward: symbol.hasPrefix("goforward")))
+        }
     }
 
     private func buttons(on edge: PadEdge?) -> some View {

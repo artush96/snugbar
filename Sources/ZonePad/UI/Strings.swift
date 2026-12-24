@@ -68,6 +68,12 @@ enum Strings {
     static let buttonCount = "How many"
     static func buttonTitle(_ number: Int) -> String { "Button \(number)" }
     static let offNote = "This place works as part of your normal trackpad."
+    static let skipButtons = "Skip buttons at the ends"
+    static func seconds(_ count: Int) -> String { "\(count) sec" }
+    static func skipTitle(_ seconds: Int, forward: Bool) -> String {
+        "\(forward ? "Forward" : "Back") \(seconds) seconds"
+    }
+    static let skipNote = "Tap an end to go back or forward. You can still slide from there."
     static let mediaNote =
         "Slide to see the new time, then lift to jump there. A full slide moves up to 10 minutes. A second finger cancels."
     static let trackpadArea = "Trackpad"

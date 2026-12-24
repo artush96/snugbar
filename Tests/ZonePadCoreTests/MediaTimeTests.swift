@@ -14,6 +14,12 @@ struct MediaTimeTests {
         #expect(abs(song.moved(by: 100).share - 0.5) < 0.001)
     }
 
+    @Test func skippingMovesBySeconds() throws {
+        let song = try #require(MediaTime(position: 7, duration: 200))
+        #expect(song.moved(seconds: 10).position == 17)
+        #expect(song.moved(seconds: -10).position == 0)
+    }
+
     @Test func itNeverLeavesTheMedia() throws {
         let song = try #require(MediaTime(position: 190, duration: 200))
         #expect(song.moved(by: 500).position == 200)

@@ -19,11 +19,16 @@ public struct EdgePart: Codable, Equatable, Sendable {
     public var slider: EdgeSlider
     /// How many buttons, from 1 to `PadEdge.maxButtons`.
     public var buttons: Int
+    /// Seconds that a tap at the ends of a media slider goes back or forward. 0 is off.
+    public var skip: Int
 
-    public init(_ kind: Kind, slider: EdgeSlider = .volume, buttons: Int = 3) {
+    public static let skips = [0, 5, 10]
+
+    public init(_ kind: Kind, slider: EdgeSlider = .volume, buttons: Int = 3, skip: Int = 0) {
         self.kind = kind
         self.slider = slider == .off ? .volume : slider
         self.buttons = min(max(buttons, 1), PadEdge.maxButtons)
+        self.skip = Self.skips.contains(skip) ? skip : 0
     }
 
     public init(from decoder: any Decoder) throws {
@@ -31,7 +36,8 @@ public struct EdgePart: Codable, Equatable, Sendable {
         self.init(
             try values.decode(Kind.self, forKey: .kind),
             slider: (try? values.decode(EdgeSlider.self, forKey: .slider)) ?? .volume,
-            buttons: (try? values.decode(Int.self, forKey: .buttons)) ?? 3)
+            buttons: (try? values.decode(Int.self, forKey: .buttons)) ?? 3,
+            skip: (try? values.decode(Int.self, forKey: .skip)) ?? 0)
     }
 }
 
@@ -87,6 +93,11 @@ public struct ControlPad: Codable, Equatable, Sendable {
     public func slider(on edge: PadEdge) -> EdgeSlider {
         self[edge].kind == .slider ? self[edge].slider : .off
     }
+
+    /// Seconds for the skip buttons at the ends of a media slider, or 0 without them.
+    public func skip(on edge: PadEdge) -> Int {
+        slider(on: edge) == .media ? self[edge].skip : 0
+    }
 }
 
 /// Where the parts of a control pad are on the trackpad. The top and bottom reach from side to side.
@@ -103,9 +114,12 @@ public struct ControlPadShape: Equatable, Sendable {
     }
 
     public let edges: [PadEdge: Content]
+    /// The sliders with a skip button at each end.
+    public let skipping: Set<PadEdge>
 
-    public init(edges: [PadEdge: Content]) {
+    public init(edges: [PadEdge: Content], skipping: Set<PadEdge> = []) {
         self.edges = edges
+        self.skipping = skipping
     }
 
     /// How far an edge reaches in, as a share of the height for top and bottom and of the width for the sides.
@@ -124,6 +138,18 @@ public struct ControlPadShape: Equatable, Sendable {
         case .slider: Self.thickness(of: edge, .slider)
         case .buttons: Self.thickness(of: edge, .buttons)
         }
+    }
+
+    /// How much of a slider one skip button takes: about 20 mm at the top and bottom, 12 mm or more at the sides.
+    public static func skipLength(on edge: PadEdge) -> Double { edge.isHorizontal ? 0.14 : 0.22 }
+
+    /// Whether a finger on a slider is on its forward (true) or back (false) button.
+    func skip(on edge: PadEdge, x: Double, y: Double) -> Bool? {
+        guard skipping.contains(edge) else { return nil }
+        let bottom = thickness(of: .bottom)
+        let place = edge.isHorizontal ? x : (y - bottom) / (1 - thickness(of: .top) - bottom)
+        let length = Self.skipLength(on: edge)
+        return place <= length ? false : place >= 1 - length ? true : nil
     }
 
     /// - Parameters:

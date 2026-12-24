@@ -37,6 +37,8 @@ public struct PadMachine: Sendable {
         case swiped(SwipeDirection)
         /// Positive steps go up or right.
         case slid(PadEdge, steps: Int)
+        /// A tap on the button at one end of a media slider.
+        case skipped(PadEdge, forward: Bool)
     }
 
     /// Distance for a swipe, as a share of the trackpad's width: about 14 mm.
@@ -209,7 +211,8 @@ public struct PadMachine: Sendable {
     private mutating func grip(_ landing: Landing, on edge: PadEdge, contacts: [Touch]) -> Event? {
         guard !contacts.isEmpty else {
             state = .armed
-            return nil
+            guard case .controls(let shape) = surface else { return nil }
+            return shape.skip(on: edge, x: landing.x, y: landing.y).map { .skipped(edge, forward: $0) }
         }
         guard let finger = only(landing.touch, in: contacts) else { return nil }
         let dx = (finger.x - landing.x).magnitude

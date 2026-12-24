@@ -37,6 +37,20 @@ struct EdgeInspector: View {
                 }
                 if part.slider == .media { note(Strings.mediaNote) }
             }
+            if part.slider == .media {
+                InspectorSection(title: Strings.skipButtons) {
+                    HStack(spacing: Theme.Space.small) {
+                        ForEach(EdgePart.skips, id: \.self) { seconds in
+                            ChoiceButton(isOn: part.skip == seconds, fill: Theme.Palette.ink) {
+                                change { $0.skip = seconds }
+                            } content: {
+                                Text(seconds == 0 ? Strings.off : Strings.seconds(seconds))
+                            }
+                        }
+                    }
+                    if part.skip > 0 { note(Strings.skipNote) }
+                }
+            }
         case .buttons:
             InspectorSection(title: Strings.buttonCount) {
                 HStack(spacing: Theme.Space.small) {

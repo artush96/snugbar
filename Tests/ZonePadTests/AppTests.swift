@@ -61,6 +61,7 @@ struct AppTests {
         symbols += MediaKey.allCases.map(\.symbol) + SystemAction.allCases.map(\.symbol)
         symbols += PadLayout.everyday.zones.map(\.automaticSymbol)
         symbols += EdgeSlider.allCases.map(\.symbol)
+        symbols += EdgePart.skips.dropFirst().flatMap { ["gobackward.\($0)", "goforward.\($0)"] }
         for symbol in symbols {
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
         }
@@ -217,7 +218,7 @@ struct AppTests {
         let everywhere = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
         everywhere.store.edit {
             $0.update($0.layouts[0].id) {
-                $0.controls[.bottom] = EdgePart(.slider, slider: .media)
+                $0.controls[.bottom] = EdgePart(.slider, slider: .media, skip: 10)
                 $0.controls[.right] = EdgePart(.buttons, buttons: 4)
                 $0.setZone(12, Zone(action: .media(.keyboardUp)))
                 $0.setZone(13, Zone(action: .media(.keyboardDown)))
@@ -227,6 +228,12 @@ struct AppTests {
         everywhere.levels = [.brightness: 0.6]
         everywhere.media = MediaTime(position: 1890, duration: 3700)
         everywhere.slidingEdge = .bottom
+        let upright = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        upright.store.edit {
+            $0.update($0.layouts[0].id) { $0.controls[.left] = EdgePart(.slider, slider: .media, skip: 5) }
+        }
+        upright.media = everywhere.media
+        try save(OverlayContent(model: upright), to: folder.appending(path: "skip-side.png"))
         try save(OverlayContent(model: everywhere), to: folder.appending(path: "edges.png"))
         for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
             try save(

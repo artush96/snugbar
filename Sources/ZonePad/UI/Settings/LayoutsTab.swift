@@ -286,24 +286,37 @@ private struct ZoneBoard: View {
         let slider = layout.controls.slider(on: edge)
         let isSelected = edge.firstZone == selected
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.zone)
-        return Image(systemName: slider == .off ? "plus" : slider.symbol)
-            .font(slider == .off ? Theme.Typeface.smallIcon : Theme.Typeface.zoneIcon)
-            .foregroundStyle(isSelected || slider != .off ? Theme.Palette.ink : Theme.Palette.onWindowMuted)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                isSelected ? Theme.Palette.accent : slider == .off ? .clear : Theme.Palette.quiet, in: shape
-            )
-            .overlay {
-                if slider == .off, !isSelected {
-                    shape.strokeBorder(Theme.Palette.fieldEdge, style: StrokeStyle(dash: [5, 4]))
+        return SkipFrame(
+            edge: edge, seconds: layout.controls.skip(on: edge), spacing: Theme.Space.small
+        ) {
+            Image(systemName: slider == .off ? "plus" : slider.symbol)
+                .font(slider == .off ? Theme.Typeface.smallIcon : Theme.Typeface.zoneIcon)
+                .foregroundStyle(
+                    isSelected || slider != .off ? Theme.Palette.ink : Theme.Palette.onWindowMuted
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    isSelected ? Theme.Palette.accent : slider == .off ? .clear : Theme.Palette.quiet,
+                    in: shape
+                )
+                .overlay {
+                    if slider == .off, !isSelected {
+                        shape.strokeBorder(Theme.Palette.fieldEdge, style: StrokeStyle(dash: [5, 4]))
+                    }
                 }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { select(edge.firstZone) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(Strings.placeTitle(edge.title)), \(slider.title)")
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select(edge.firstZone) }
+        } end: { symbol in
+            Image(systemName: symbol)
+                .font(Theme.Typeface.smallIcon)
+                .foregroundStyle(Theme.Palette.ink)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(isSelected ? Theme.Palette.accent : Theme.Palette.quiet, in: shape)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { select(edge.firstZone) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(Strings.placeTitle(edge.title)), \(slider.title)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select(edge.firstZone) }
     }
 
     private func buttons(on edge: PadEdge?) -> some View {

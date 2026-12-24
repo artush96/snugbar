@@ -258,4 +258,65 @@ struct ControlPadTests {
         let file = try JSONEncoder().encode(LayoutFile(exporting: [layout], home: "/Users/a"))
         #expect(try LayoutFile.read(file, home: "/Users/b")[0].surface == layout.surface)
     }
+
+    /// A media slider at the bottom and one at the left, below buttons on top.
+    private func mediaPad(skip: Int) -> PadMachine {
+        var layout = layout
+        layout.controls[.bottom] = EdgePart(.slider, slider: .media, skip: skip)
+        layout.controls[.left] = EdgePart(.slider, slider: .media, skip: skip)
+        var pad = PadMachine(surface: layout.surface)
+        pad.press()
+        return pad
+    }
+
+    private func tap(_ pad: inout PadMachine, x: Double, y: Double) -> PadMachine.Event? {
+        _ = pad.touches([touch(1, .began, x: x, y: y)])
+        return pad.touches([])
+    }
+
+    @Test func aTapAtTheEndsOfAMediaSliderSkips() {
+        var pad = mediaPad(skip: 10)
+        #expect(tap(&pad, x: 0.05, y: 0.05) == .skipped(.bottom, forward: false))
+        #expect(tap(&pad, x: 0.95, y: 0.05) == .skipped(.bottom, forward: true))
+        #expect(tap(&pad, x: 0.5, y: 0.05) == nil)
+        // The left slider starts above the bottom one and ends below the buttons.
+        #expect(tap(&pad, x: 0.03, y: 0.2) == .skipped(.left, forward: false))
+        #expect(tap(&pad, x: 0.03, y: 0.75) == .skipped(.left, forward: true))
+        #expect(tap(&pad, x: 0.03, y: 0.45) == nil)
+    }
+
+    @Test func withoutSkipButtonsATapDoesNothing() {
+        var pad = mediaPad(skip: 0)
+        #expect(tap(&pad, x: 0.05, y: 0.05) == nil)
+    }
+
+    @Test func slidingFromASkipButtonStillSlides() {
+        var pad = mediaPad(skip: 5)
+        _ = pad.touches([touch(1, .began, x: 0.05, y: 0.05)])
+        #expect(pad.touches([touch(x: 0.1, y: 0.05)]) == .slid(.bottom, steps: 1))
+        #expect(pad.touches([]) == nil)
+    }
+
+    @Test func aRestOrASecondFingerOnASkipButtonDoesNotSkip() {
+        var pad = mediaPad(skip: 5)
+        pad.allowsSwipes = false
+        _ = pad.touches([touch(1, .began, x: 0.05, y: 0.05)], at: 0)
+        #expect(pad.touches([], at: 1) == nil)
+        _ = pad.touches([touch(1, .began, x: 0.05, y: 0.05)], at: 2)
+        _ = pad.touches([touch(x: 0.05, y: 0.05), touch(2, .began, x: 0.5, y: 0.5)], at: 2.1)
+        #expect(pad.touches([], at: 2.2) == nil)
+    }
+
+    @Test func skipButtonsBelongToMediaOnlyAndAreOffInOlderFiles() throws {
+        #expect(EdgePart(.slider, slider: .media, skip: 7).skip == 0)
+        let pad = try decode(
+            #"{"bottom":{"kind":"slider","slider":"media"},"left":{"kind":"slider","slider":"volume","skip":5}}"#
+        )
+        #expect(pad.skip(on: .bottom) == 0)
+        #expect(pad[.left].skip == 5)
+        #expect(pad.skip(on: .left) == 0)
+        var changed = pad
+        changed[.bottom].skip = 10
+        #expect(try JSONDecoder().decode(ControlPad.self, from: JSONEncoder().encode(changed)) == changed)
+    }
 }

@@ -108,7 +108,8 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
             case .buttons: edges[edge] = .buttons(shape(on: edge))
             }
         }
-        return .controls(ControlPadShape(edges: edges))
+        let skipping = PadEdge.allCases.filter { controls.skip(on: $0) > 0 }
+        return .controls(ControlPadShape(edges: edges, skipping: Set(skipping)))
     }
 
     /// The edge a zone belongs to. Nil in a grid.

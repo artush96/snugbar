@@ -20,6 +20,7 @@
 | Trackpad | anything | The whole trackpad is normal until every finger lifts |
 | Button | lifts | The action runs |
 | Button | moves over 6 mm, or rests over 0.8 s | It steers the pointer; nothing runs |
+| Skip button on a media slider | lifts | It skips |
 | Slider | moves over 6 mm along it | It slides: 20 steps along the whole edge, 200 for media time |
 | Slider | moves over 6 mm across it, or rests over 0.8 s | It steers the pointer |
 | Any | a second finger lands | Normal trackpad when always on, layout swipe while the key is held |
@@ -30,7 +31,10 @@
 - A full slide moves 10 minutes, or through the whole thing when it is shorter.
 - The slider shows the new time. The jump happens when the finger lifts, so a video doesn't load every place on the
   way. A second finger cancels it.
-- Reads the position and length only, when the pad with this slider appears or a slide starts. Never the title.
+- Optional buttons at both ends go back or forward 5 or 10 seconds, off by default. At a side, forward is on top. Quick
+  taps add up. Sliding from a button still slides. They belong to control pads, not to the edge sliders of a grid.
+- Reads the position and length only, when the pad with this slider appears or a slide or skip starts. Never the
+  title.
 - Nothing playing, or a live stream without a length: it shows –:–– and does nothing.
 
 ## Always on
@@ -72,6 +76,7 @@
 ## Hands-on check
 - [ ] Each place works as a slider, as buttons and off
 - [ ] Media time jumps in a browser video and in a music app
+- [ ] Skip buttons go back and forward, and three quick taps add up
 - [ ] Keyboard light changes in a dark room
 - [ ] Buttons and both sliders work without the key, and while holding it
 - [ ] Starting in the middle and moving over a button or slider does nothing special

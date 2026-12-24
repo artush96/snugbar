@@ -10,6 +10,8 @@ final class PadController {
     private static let showTime = Duration.milliseconds(900)
     /// Fingers that land this soon after a key press are probably still typing, in seconds.
     private static let typingPause = 0.5
+    /// Players report a jump late. A skip this soon after another, in seconds, counts from where that one went.
+    private static let skipMemory = 1.0
     private static let wakeDelay = Duration.milliseconds(1500)
     private static let restCheckInterval = 0.25
     /// A finger that is down is reported many times a second. This much silence means the report was lost.
@@ -45,6 +47,10 @@ final class PadController {
     private var restCheck: Timer?
     private var lastFrame: TimeInterval = 0
     private var scrub: Scrub?
+    /// Taps on the skip buttons run one after another, so quick ones add up.
+    private var skips: Task<Void, Never>?
+    private var waitingSkips = 0
+    private var lastSkip: (end: MediaTime, at: TimeInterval)?
     private var observers: [any NSObjectProtocol] = []
 
     /// True while the settings window records a shortcut, so the hold key can be part of it.
@@ -264,10 +270,10 @@ final class PadController {
         guard model.layout.style == .controls else { return }
         let sliders = Set(PadEdge.allCases.map(model.slider))
         for slider in sliders { model.levels[slider] = SystemLevels.read(slider) }
-        if sliders.contains(.media), scrub == nil {
+        if sliders.contains(.media), !isMovingMedia {
             Task {
                 let time = await NowPlaying.read()
-                if scrub == nil { model.media = time }
+                if !isMovingMedia { model.media = time }
             }
         }
     }
@@ -275,10 +281,9 @@ final class PadController {
     private func handle(_ frame: [Touch]) {
         lastFrame = now
         let event = machine.touches(frame, at: lastFrame)
-        if case .fired = event {
-            pointer.expectLateClick()
-        } else if machine.state == .yielded {
-            pointer.forgetLateClick()
+        switch event {
+        case .fired, .skipped: pointer.expectLateClick()
+        default: if machine.state == .yielded { pointer.forgetLateClick() }
         }
         followTracking()
         switch event {
@@ -306,6 +311,12 @@ final class PadController {
             // First, so that showing the pad doesn't read the media a second time.
             slide(model.slider(on: edge), steps: steps)
             showPad()
+        case .skipped(let edge, let forward):
+            let seconds = Double(model.layout.controls.skip(on: edge))
+            // Before showing the pad, for the same reason.
+            skip(by: forward ? seconds : -seconds)
+            showPad()
+            if mode == .alwaysOn { hidePadSoon() }
         case nil:
             if !machine.isTracking { settle() }
         }
@@ -397,6 +408,30 @@ final class PadController {
         }
     }
 
+    private var isMovingMedia: Bool { scrub != nil || waitingSkips > 0 }
+
+    private func skip(by seconds: Double) {
+        tick(.alignment)
+        waitingSkips += 1
+        let previous = skips
+        skips = Task {
+            await previous?.value
+            defer { waitingSkips -= 1 }
+            var start: MediaTime?
+            if let lastSkip, now - lastSkip.at < Self.skipMemory {
+                start = lastSkip.end
+            } else {
+                start = await NowPlaying.read()
+            }
+            let end = start?.moved(seconds: seconds)
+            if let end {
+                NowPlaying.jump(to: end)
+                lastSkip = (end, now)
+            }
+            if scrub == nil { model.media = end }
+        }
+    }
+
     private func moveScrub(by steps: Int) {
         if scrub == nil {
             tick(.alignment)
@@ -418,6 +453,7 @@ final class PadController {
     private func endScrub(jumps: Bool) {
         guard let ended = scrub else { return }
         scrub = nil
+        lastSkip = nil
         Task {
             guard let start = await ended.start.value else { return }
             let end = jumps ? start.moved(by: ended.steps) : start
