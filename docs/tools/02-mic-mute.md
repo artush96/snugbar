@@ -33,6 +33,15 @@
 - **Limit, shown on the page:** this mutes at the Mac. The call app may show you as unmuted, and an app that uses a device
   in its own way could still hear.
 
+## State, 2026-12-24
+Built: mute and unmute, one key to hold, message, sign, menu line, trackpad action, all microphones.
+
+- One hold shortcut does both jobs: it gives the other state while it is held. So "hold to talk" and "hold to mute" are one.
+- What was muted is remembered in the preferences while it is muted, and given back at the next start after a crash.
+- A microphone that macOS can't mute is never shown as muted.
+- Not built: choosing one microphone, a sound, mute at start, the present state on the trackpad button.
+- Tested with stand-ins, never by muting the real microphone.
+
 ## Steps
 1. `MuteState` rules in the core. 2. Device layer with listeners. 3. Shortcuts with release. 4. Sign and page. 5. Zone action.
 

@@ -35,6 +35,16 @@ Left out: blocking. It would mean killing other apps.
   tool is on, own small file, never in the system log, cleared when the tool is turned off (it asks first).
 - **Off:** listeners removed, no polling at any time.
 
+## State, 2026-12-24
+Built: the list, messages, length, "while you were away", keeping for 7, 30 or 90 days, clearing.
+
+- "Tell me" is about apps that aren't in the list yet, every use, or nothing. This replaces "don't tell me again".
+- Helpers inside an app count as that app. The camera shows the app that was in front, marked "Probably".
+- Turning the tool off deletes the list. The switch says so.
+- Our own mirror is left out. If another app uses the camera while the mirror is open, that is missed until the next change.
+- On macOS 14.0 and 14.1 there is no app name for the microphone.
+- Not built: a sign in the menu bar, a list of quiet apps, alerts only when away.
+
 ## Steps
 1. `UseLog` rules in the core: join short gaps, lengths, cleaning up. 2. Microphone listener. 3. Camera listener.
 4. Messages. 5. Page with the list.

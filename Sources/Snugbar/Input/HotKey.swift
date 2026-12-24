@@ -8,6 +8,7 @@ final class HotKey {
     private static var lastID: UInt32 = 0
 
     var onPress: (() -> Void)?
+    var onRelease: (() -> Void)?
 
     let id: EventHotKeyID
     private var current: Shortcut?
@@ -35,8 +36,9 @@ final class HotKey {
 
     private func listen() -> Bool {
         guard handler == nil else { return true }
-        var pressed = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         // The handler points at this object, so `stop` must come before letting go of it.
         return InstallEventHandler(
             GetApplicationEventTarget(),
@@ -49,14 +51,15 @@ final class HotKey {
                         MemoryLayout<EventHotKeyID>.size, nil, &pressed) == noErr
                 else { return OSStatus(eventNotHandledErr) }
                 let id = pressed.id
+                let isPress = GetEventKind(event) == UInt32(kEventHotKeyPressed)
                 return MainActor.assumeIsolated {
                     let hotKey = Unmanaged<HotKey>.fromOpaque(info).takeUnretainedValue()
                     // Every shortcut has its own handler, and macOS asks them all until one takes it.
                     guard hotKey.id.id == id else { return OSStatus(eventNotHandledErr) }
-                    hotKey.onPress?()
+                    (isPress ? hotKey.onPress : hotKey.onRelease)?()
                     return noErr
                 }
-            }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), &handler) == noErr
+            }, kinds.count, kinds, Unmanaged.passUnretained(self).toOpaque(), &handler) == noErr
     }
 
     /// Call before letting go of this object.

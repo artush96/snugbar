@@ -51,6 +51,10 @@ struct SettingsView: View {
         case .storage: StoragePane(store: store, history: history)
         case .tools: ToolsPane(model: model, place: place, setPadEnabled: actions.setPadEnabled)
         case .keepAwake: KeepAwakePane(store: store, tools: tools, setSuspended: actions.setSuspended)
+        case .micMute: MicMutePane(store: store, tools: tools, setSuspended: actions.setSuspended)
+        case .watch: WatchPane(store: store, tools: tools)
+        case .mirror: MirrorPane(store: store, tools: tools, setSuspended: actions.setSuspended)
+        case .mouse: MousePane(store: store, tools: tools, allowAccess: actions.allowAccess)
         case .general: GeneralPane(store: store, allowAccess: actions.allowAccess)
         }
     }

@@ -1,19 +1,17 @@
 import AppKit
-import SwiftUI
 
+/// Started without a SwiftUI scene: macOS can open the empty window that such a scene brings along.
 @main
-struct SnugbarApp: App {
-    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+@MainActor
+enum SnugbarApp {
+    /// The app itself doesn't keep its delegate.
+    private static let delegate = AppDelegate()
 
-    var body: some Scene {
-        // The app lives in the menu bar and opens its own windows. This scene only brings the standard menus,
-        // which make shortcuts such as ⌘C and ⌘V work in text fields.
-        Settings { EmptyView() }
-            .commands {
-                CommandGroup(replacing: .appSettings) {
-                    Button(Strings.settingsMenu) { delegate.settingsWindow.show() }.keyboardShortcut(",")
-                }
-            }
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = delegate
+        app.mainMenu = MainMenu.make { delegate.settingsWindow.show() }
+        app.run()
     }
 }
 
@@ -62,6 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         history.start()
         tools.start()
+    }
+
+    /// Opening Snugbar again while it runs.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { settingsWindow.show() }
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

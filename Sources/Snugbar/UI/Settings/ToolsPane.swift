@@ -18,9 +18,10 @@ struct ToolsPane: View {
                 row(
                     .saving, Strings.historyTitle, Strings.toolHistoryNote, symbol: "list.clipboard",
                     isOn: store.binding(\.clipboard.isOn))
-                row(
-                    .keepAwake, Strings.keepAwake, Strings.toolAwakeNote,
-                    symbol: SettingsPane.keepAwake.symbol, isOn: store.binding(\.awake.isOn))
+                ForEach(ToolID.allCases, id: \.self) { tool in
+                    let pane = SettingsPane(tool)
+                    row(pane, pane.title, tool.note, symbol: pane.symbol, isOn: store.binding(tool.isOn))
+                }
             } footer: {
                 FormNote(Strings.toolsFooter)
             }
@@ -43,6 +44,28 @@ struct ToolsPane: View {
             Button(Strings.toolSettings) { place.pane = pane }
                 .accessibilityLabel(Strings.settings(of: title))
             Toggle(title, isOn: isOn).labelsHidden().tint(Theme.Palette.switchOn)
+        }
+    }
+}
+
+extension ToolID {
+    fileprivate var note: String {
+        switch self {
+        case .keepAwake: Strings.toolAwakeNote
+        case .micMute: Strings.toolMicNote
+        case .watch: Strings.toolWatchNote
+        case .mirror: Strings.toolMirrorNote
+        case .mouse: Strings.toolMouseNote
+        }
+    }
+
+    fileprivate var isOn: WritableKeyPath<AppSettings, Bool> & Sendable {
+        switch self {
+        case .keepAwake: \.awake.isOn
+        case .micMute: \.mic.isOn
+        case .watch: \.watch.isOn
+        case .mirror: \.mirror.isOn
+        case .mouse: \.mouse.isOn
         }
     }
 }

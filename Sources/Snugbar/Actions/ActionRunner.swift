@@ -25,6 +25,7 @@ enum ActionFailure: Error, Equatable {
     case toolOff
     /// Keep awake refused.
     case awake(AwakeStop)
+    case micRefused
 }
 
 /// Runs every action except `goToLayout`, which belongs to `PadController`.

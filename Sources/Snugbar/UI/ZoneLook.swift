@@ -48,13 +48,13 @@ extension ToolAction {
     var title: String {
         switch self {
         case .toggleAwake: Strings.keepAwake
+        case .toggleMic: Strings.micMutePane
+        case .toggleMirror: Strings.mirror
         }
     }
 
     var symbol: String {
-        switch self {
-        case .toggleAwake: SettingsPane.keepAwake.symbol
-        }
+        SettingsPane(tool).symbol
     }
 }
 

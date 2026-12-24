@@ -19,6 +19,11 @@ enum Permission {
         if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
     }
 
+    static func openCamera() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
+    }
+
     /// Apple renamed this list in macOS 27.0 and again in 27.3.
     enum Era: Equatable {
         case accessibility, deviceControl, protectionOverride

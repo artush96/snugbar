@@ -200,7 +200,7 @@ struct ToolTests {
 
     @Test func theMenuOffersEveryLength() async throws {
         store.edit { $0.settings.awake.isOn = true }
-        let host = ToolHost(settings: store) { _, _ in makeAwake() }
+        let host = ToolHost(settings: store, make: { _, _ in makeAwake() })
         host.start()
         let history = HistoryController(
             settings: store,
@@ -232,6 +232,7 @@ struct ToolTests {
         #expect(group.panes(for: settings, showing: .keepAwake) == [.tools, .keepAwake])
         settings.awake.isOn = true
         #expect(group.panes(for: settings, showing: .general) == [.tools, .keepAwake])
+        for tool in ToolID.allCases { #expect(SettingsPane(tool).tool == tool) }
         let plain = StatusItem.image("rectangle.grid.3x2", hasSign: false)
         let signed = StatusItem.image("rectangle.grid.3x2", hasSign: true)
         #expect(signed?.isTemplate == true)

@@ -4,7 +4,8 @@ import SnugbarCore
 
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
-    case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, general
+    case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, micMute, watch, mirror, mouse,
+        general
 
     enum Group: CaseIterable {
         case trackpad, clipboard, tools, app
@@ -13,7 +14,7 @@ enum SettingsPane: String, CaseIterable {
             switch self {
             case .trackpad: [.layouts, .pad, .gestures]
             case .clipboard: [.saving, .opening, .storage]
-            case .tools: [.tools, .keepAwake]
+            case .tools: [.tools] + ToolID.allCases.map(SettingsPane.init)
             case .app: [.general]
             }
         }
@@ -25,7 +26,18 @@ enum SettingsPane: String, CaseIterable {
     }
 
     /// The tool this page belongs to.
-    var tool: ToolID? { self == .keepAwake ? .keepAwake : nil }
+    var tool: ToolID? { ToolID.allCases.first { SettingsPane($0) == self } }
+
+    init(_ tool: ToolID) {
+        self =
+            switch tool {
+            case .keepAwake: .keepAwake
+            case .micMute: .micMute
+            case .watch: .watch
+            case .mirror: .mirror
+            case .mouse: .mouse
+            }
+    }
 }
 
 /// The page on screen. Shared, so other windows can open the settings at the right place, and remembered.
@@ -117,6 +129,20 @@ enum SettingsSearch {
                 Strings.awakeUse, Strings.awakeLength, Strings.awakeScreen, Strings.awakeBattery,
                 Strings.awakeSign, Strings.awakeShortcut, Strings.awakeUntilTime,
             ]
+        case .micMute:
+            [Strings.micUse, Strings.micShortcut, Strings.micHold, Strings.micMessage, Strings.micSign]
+        case .watch:
+            [Strings.watchUse, Strings.watchMic, Strings.watchCamera, Strings.watchTell, Strings.watchAge]
+        case .mirror:
+            [
+                Strings.mirrorUse, Strings.mirrorShortcut, Strings.mirrorCamera, Strings.mirrorFlip,
+                Strings.mirrorShape, Strings.mirrorSize, Strings.mirrorCloses,
+            ]
+        case .mouse:
+            [
+                Strings.mouseUse, Strings.mouseReverse, Strings.mouseSideways, Strings.mouseLines,
+                Strings.mouseMiddle, Strings.mouseFourth, Strings.mouseFifth, Strings.mouseExcluded,
+            ]
         case .general:
             [Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version]
         }
@@ -134,6 +160,10 @@ extension SettingsPane {
         case .storage: Strings.storagePane
         case .tools: Strings.toolsPane
         case .keepAwake: Strings.keepAwake
+        case .micMute: Strings.micMutePane
+        case .watch: Strings.watchPane
+        case .mirror: Strings.mirror
+        case .mouse: Strings.mouse
         case .general: Strings.generalPane
         }
     }
@@ -148,6 +178,10 @@ extension SettingsPane {
         case .storage: Strings.storagePaneNote
         case .tools: Strings.toolsPaneNote
         case .keepAwake: Strings.awakePaneNote
+        case .micMute: Strings.micPaneNote
+        case .watch: Strings.watchPaneNote
+        case .mirror: Strings.mirrorPaneNote
+        case .mouse: Strings.mousePaneNote
         case .general: Strings.generalPaneNote
         }
     }
@@ -162,6 +196,10 @@ extension SettingsPane {
         case .storage: "internaldrive"
         case .tools: "switch.2"
         case .keepAwake: "cup.and.saucer"
+        case .micMute: "mic.slash"
+        case .watch: "eye"
+        case .mirror: "person.crop.square"
+        case .mouse: "computermouse"
         case .general: "gearshape"
         }
     }

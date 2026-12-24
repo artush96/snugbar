@@ -1,6 +1,6 @@
 # Tools: one app instead of sixteen
 
-Status: **approved on 2026-12-24.** The foundation and Keep awake (without its rules) are built.
+Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 5 are built. Each plan says what is still open.
 Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 

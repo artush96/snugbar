@@ -39,7 +39,7 @@ cp Resources/AppIcon.icns LICENSE "$app/Contents/Resources/"
 sed -e "s/@NAME@/$name/g" -e "s/@BUNDLE_ID@/$bundle_id/g" -e "s/@VERSION@/$(cat VERSION)/g" \
     Resources/Info.plist > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
-codesign --force --options runtime --timestamp=none --sign "$identity" "$app"
+codesign --force --options runtime --entitlements Resources/Snugbar.entitlements --timestamp=none --sign "$identity" "$app"
 codesign --verify --strict "$app"
 echo "Built $app"
 

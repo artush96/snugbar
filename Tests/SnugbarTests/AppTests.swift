@@ -326,10 +326,33 @@ struct AppTests {
             to: folder.appending(path: "import.png"))
         let actions = SettingsView.Actions(
             setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {})
-        store.edit { $0.settings.awake.isOn = true }
-        let tools = ToolHost(settings: store)
+        store.edit {
+            $0.settings.awake.isOn = true
+            $0.settings.mic.isOn = true
+            $0.settings.watch.isOn = true
+            $0.settings.mirror.isOn = true
+            $0.settings.mouse.isOn = true
+        }
+        let tools = ToolHost.standIns(settings: store)
         tools.start()
         defer { tools.stop() }
+        for size in MirrorSettings.Size.allCases {
+            store.edit {
+                $0.settings.mirror.size = size
+                $0.settings.mirror.shape = size == .small ? .circle : .rounded
+            }
+            let mirror = Mirror(settings: store, camera: FakeCamera(), showsWindow: false)
+            mirror.open()
+            mirror.isPinned = true
+            let area = Theme.Size.mirror(size, store.settings.mirror.shape)
+            try save(
+                MirrorView(mirror: mirror).frame(width: area.width, height: area.height),
+                to: folder.appending(path: "mirror-\(size.rawValue).png"))
+            mirror.stop()
+        }
+        try save(
+            MessageView(text: Strings.micMuted, symbol: "mic.slash.fill"),
+            to: folder.appending(path: "message.png"))
         for pane in SettingsPane.allCases {
             let view = SettingsView(
                 model: model, history: history, tools: tools, place: SettingsPlace(pane), actions: actions)

@@ -517,6 +517,7 @@ enum Strings {
         case .action(.eventNotCreated, let zone): "\(zone) didn't work"
         case .action(.toolOff, let zone): "\(zone) needs a tool that is off. See Settings, Tools"
         case .action(.awake(let stop), _): awakeStopped(stop)
+        case .action(.micRefused, _): micFailed
         }
     }
 
@@ -524,7 +525,7 @@ enum Strings {
     static let toolsPane = "All tools"
     static let toolsPaneNote = "Turn on only what you use"
     static let toolsSearch = "Turn tools on or off"
-    static let toolsFooter = "Keep awake is loaded only while its switch is on."
+    static let toolsFooter = "The last five are loaded only while their switch is on."
     static let toolSettings = "Settings"
     static func settings(of tool: String) -> String { "Settings of \(tool)" }
     static let toolPadNote = "Buttons and sliders on your trackpad"
@@ -532,11 +533,156 @@ enum Strings {
     static let toolAwakeNote = "Stops your Mac from sleeping for as long as you choose"
     static let toolActionNote = "The tool must be on in Settings, All tools."
 
+    static let toolMicNote = "Mutes your microphone in every app with one key"
+    static let toolWatchNote = "Remembers which apps used your microphone or camera"
+    static let toolMirrorNote = "A quick look at yourself before a call"
+    static let toolMouseNote = "Wheel direction and extra buttons, only for a mouse"
+
+    static let hide = "Hide Snugbar"
+    static let editMenu = "Edit"
+    static let windowMenu = "Window"
+    static let closeWindow = "Close window"
+    static let minimize = "Minimize"
+    static let close = "Close"
+    static let never = "Never"
+    static let asMac = "As macOS does"
+    static func afterSeconds(_ count: Int) -> String { "After \(count) seconds" }
+
+    static let micMutePane = "Mic mute"
+    static let micPaneNote = "For calls, in every app"
+    static let micUse = "Use Mic mute"
+    static let micUseNote = "Turning it off gives your microphone back as it was"
+    static let micMuted = "Your microphone is muted"
+    static let micLive = "Your microphone is on"
+    static let micMute = "Mute microphone"
+    static let micUnmute = "Unmute microphone"
+    static let micFailed = "This microphone can't be muted by macOS. Mute it in the app you use"
+    static let micShortcut = "Shortcut to mute or unmute"
+    static let micHold = "Shortcut to hold"
+    static let micHoldNote = "While muted, hold it to talk. While not muted, hold it to cough."
+    static let micMessage = "Message on the screen"
+    static let micMessageNote = "For a moment, each time it changes"
+    static let micSign = "Muted sign in the menu bar"
+    static let micSignNote = "The Snugbar icon becomes a crossed out microphone"
+    static let micFooter =
+        "This mutes the microphone in macOS, so your call app may still show you as unmuted. Quitting Snugbar unmutes what it muted."
+
+    static let watchPane = "Mic and camera watch"
+    static let watchPaneNote = "Who used them, when and for how long"
+    static let watchUse = "Use Mic and camera watch"
+    static let watchUseNote = "Turning it off also deletes the list"
+    static let watchList = "Uses"
+    static let watchEmpty = "Nothing yet. Uses appear here from now on."
+    static let watchMic = "Watch the microphone"
+    static let watchCamera = "Watch the camera"
+    static let watchCameraNote = "macOS doesn't say which app uses it, so you see the app that was in front"
+    static let watchTell = "Tell me about"
+    static let watchAge = "Keep the list for"
+    static let watchClear = "Clear the list"
+    static let watchClearAsk = "Delete all finished uses from the list?"
+    static let watchFooter =
+        "The list stays on this Mac. Snugbar never listens or looks: it only asks macOS who does. It can't block an app."
+    static func watchCount(_ count: Int) -> String { count == 1 ? "1 use saved" : "\(count) uses saved" }
+
+    static func title(of tell: WatchSettings.Tell) -> String {
+        switch tell {
+        case .newApps: "Apps not in the list yet"
+        case .always: "Every use"
+        case .never: "Nothing"
+        }
+    }
+
+    static func title(of device: WatchedDevice) -> String { device == .mic ? "Microphone" : "Camera" }
+
+    static func name(of user: DeviceUser) -> String {
+        guard let name = user.name else { return "Unknown app" }
+        return user.isCertain ? name : "Probably \(name)"
+    }
+
+    static func uses(_ user: DeviceUser) -> String {
+        "\(name(of: user)) \(user.isCertain ? "uses" : "is using") the \(title(of: user.device).lowercased())"
+    }
+
+    static func moment(_ use: DeviceUse) -> String {
+        let start = use.start.formatted(date: .abbreviated, time: .shortened)
+        return use.wasAway ? "\(start), while you were away" : start
+    }
+
+    static func length(of use: DeviceUse, isRunning: Bool) -> String {
+        if isRunning { return "In use now" }
+        guard let end = use.end else { return "Length unknown" }
+        let seconds = max(end.timeIntervalSince(use.start).rounded(), 1)
+        return Duration.seconds(seconds).formatted(
+            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
+    }
+
+    static let mirror = "Mirror"
+    static let mirrorPaneNote = "The camera is on only while the mirror is open"
+    static let mirrorUse = "Use Mirror"
+    static let mirrorUseNote = "macOS asks for the camera the first time you open it"
+    static let mirrorLook = "Look at yourself"
+    static let mirrorOpen = "Open mirror"
+    static let mirrorPin = "Keep open"
+    static let mirrorUnpin = "Don't keep open"
+    static let mirrorShortcut = "Shortcut to open or close"
+    static let mirrorCamera = "Camera to use"
+    static let mirrorMissing = "Not connected now"
+    static let mirrorFlip = "Like a real mirror"
+    static let mirrorFlipNote = "When off, you see yourself as others do"
+    static let mirrorShape = "Shape"
+    static let rounded = "Rounded"
+    static let circle = "Circle"
+    static let mirrorSize = "Mirror size"
+    static let mirrorCloses = "Close by itself"
+    static let mirrorFooter =
+        "It also closes with Esc or a click beside it. The pin keeps it open. Snugbar never saves a picture."
+    static let mirrorRefused = "Snugbar may not use the camera"
+    static let mirrorNoCamera = "No camera works right now"
+
+    static func title(of size: MirrorSettings.Size) -> String {
+        switch size {
+        case .small: small
+        case .medium: medium
+        case .large: large
+        }
+    }
+
+    static let mouse = "Mouse"
+    static let mousePaneNote = "Your trackpad stays as it is"
+    static let mouseUse = "Use Mouse"
+    static let mouseUseNote = "Works only while a mouse is connected"
+    static let mouseWorking = "A mouse is connected"
+    static let mouseNone = "No mouse is connected"
+    static let mouseRefused = "Snugbar needs your permission"
+    static let mouseWheel = "Wheel"
+    static let mouseReverse = "Scroll the other way"
+    static let mouseReverseNote = "Opposite to the scroll direction in System Settings"
+    static let mouseSideways = "Also sideways"
+    static let mouseLines = "Lines for each click of the wheel"
+    static let mouseButtons = "Buttons"
+    static let mouseMiddle = "Middle button"
+    static let mouseFourth = "Button 4"
+    static let mouseFifth = "Button 5"
+    static let mouseExcluded = "Leave these apps alone"
+    static let mouseFooter =
+        "A Magic Mouse scrolls like a trackpad, so Snugbar doesn't change it yet. Quit other apps that change the mouse, or both will reverse it."
+
+    static func title(of use: MouseButtonUse) -> String {
+        switch use {
+        case .asMac: asMac
+        case .back: "Back"
+        case .forward: "Forward"
+        case .missionControl: missionControl
+        case .appWindows: appWindows
+        case .showDesktop: showDesktop
+        }
+    }
+
     static let keepAwake = "Keep awake"
     static let awakePaneNote = "For long downloads, builds and talks"
     static let awakeUse = "Use Keep awake"
     static let awakeUseNote = "Adds it to the menu bar menu and to the actions for trackpad buttons"
-    static let awakeNow = "Now"
+    static let now = "Now"
     static let awakeIdle = "Your Mac sleeps as usual"
     static let awakeStart = "Keep awake"
     static let start = "Start"

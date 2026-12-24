@@ -43,11 +43,8 @@ final class KeepAwake: Tool {
     private var options: AwakeSettings { settings.settings.awake }
 
     func run(_ action: ToolAction) throws(ActionFailure) {
-        switch action {
-        case .toggleAwake:
-            if isAwake { turnOff() } else { turnOn(for: options.length) }
-            if let stopped { throw .awake(stopped) }
-        }
+        if isAwake { turnOff() } else { turnOn(for: options.length) }
+        if let stopped { throw .awake(stopped) }
     }
 
     func turnOn(for length: AwakeLength) {

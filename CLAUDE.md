@@ -19,12 +19,17 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Hard constraints
 - Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names
-  (one exception: the clipboard history keeps the app a copy came from).
+  (two exceptions: the clipboard history keeps the app a copy came from, and `DeviceWatch` keeps which apps used the
+  microphone or camera, in its own file that is deleted when the tool goes off).
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides
   first. Never log clipboard content. Copied files are saved as links, never duplicated;
   only the words `WordReader` finds in images are kept. Tests use their own pasteboard and file, never the user's.
 - The event tap is enabled only during a hold, the glide after a swipe, and a touch on a button or slider of an
   always-on pad (plus 0.4 s for a late click). It must fail open: a stuck pointer is the worst bug we can ship.
+- The Mouse tool has its own event tap, only while a mouse is connected. It never touches trackpad or synthetic events, and
+  sits after the pad's tap.
+- The microphone is never recorded, only muted. The camera runs only while the mirror is open.
+- No SwiftUI `App` or scene: macOS can open an empty window for it. Windows are made in AppKit.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load private frameworks with `dlopen` and handle missing symbols. Never link them.

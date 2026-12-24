@@ -36,14 +36,19 @@ final class StatusItem: NSObject {
 
     private func follow() {
         withObservationTracking {
-            let symbol = Self.symbol(for: model, isPaused: history.model.isPaused)
+            let isMuted = tools.micMute?.isMuted == true
+            let symbol = Self.symbol(
+                for: model, isPaused: history.model.isPaused,
+                isMuted: isMuted && model.store.settings.mic.showsSign)
             let paused = history.model.isPaused ? Strings.historyPaused : nil
             let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake(until: $0.end) : nil }
             item.button?.image = Self.image(
                 symbol, hasSign: awake != nil && model.store.settings.awake.showsSign)
-            item.button?.toolTip = awake ?? Strings.appName
+            let muted = isMuted ? Strings.micMuted : nil
+            let facts = [muted, awake].compactMap(\.self)
+            item.button?.toolTip = facts.isEmpty ? Strings.appName : facts.joined(separator: ", ")
             item.button?.setAccessibilityLabel(
-                [Strings.appName, paused, awake].compactMap(\.self).joined(separator: ", "))
+                ([Strings.appName] + [paused].compactMap(\.self) + facts).joined(separator: ", "))
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
@@ -68,8 +73,9 @@ final class StatusItem: NSObject {
         return image
     }
 
-    static func symbol(for model: PadModel, isPaused: Bool) -> String {
+    static func symbol(for model: PadModel, isPaused: Bool, isMuted: Bool = false) -> String {
         if model.isEnabled, model.problem?.stopsThePad == true { return "exclamationmark.triangle" }
+        if isMuted { return "mic.slash.fill" }
         if isPaused { return "pause.rectangle" }
         let symbol = model.store.settings.menuIcon.symbol
         return model.isPadVisible ? symbol + ".fill" : symbol
@@ -129,6 +135,17 @@ final class StatusItem: NSObject {
                 actions.setPadEnabled(!model.isEnabled)
             })
         if let awake = tools.awake { menu.addItem(awakeItem(awake)) }
+        if let mic = tools.micMute {
+            menu.addItem(ActionItem(Strings.micMute, isOn: mic.isMuted) { mic.toggle() })
+        }
+        if let mirror = tools.mirror {
+            menu.addItem(ActionItem(Strings.mirror, isOn: mirror.isOpen) { mirror.toggle() })
+        }
+        for use in tools.watch?.current ?? [] {
+            let line = NSMenuItem(title: Strings.uses(use.user), action: nil, keyEquivalent: "")
+            line.isEnabled = false
+            menu.addItem(line)
+        }
         menu.addItem(.separator())
         menu.addItem(ActionItem(Strings.settingsMenu, key: ",", actions.openSettings))
         menu.addItem(ActionItem(Strings.quit, key: "q") { NSApplication.shared.terminate(nil) })

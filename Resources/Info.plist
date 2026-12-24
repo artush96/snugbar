@@ -14,6 +14,8 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSCameraUsageDescription</key><string>Snugbar shows you in its mirror while it is open. No picture is saved.</string>
+    <key>NSCameraUseContinuityCameraDeviceType</key><true/>
     <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
     <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac.</string>

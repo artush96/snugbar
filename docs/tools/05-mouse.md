@@ -40,6 +40,14 @@ but both change together.
 - Acceleration: a value of the pointer system per device. The old value is kept and restored on stop.
 - **Off:** no tap, old acceleration back.
 
+## State, 2026-12-24
+Built: reversing (also sideways), lines per click, middle button and buttons 4 and 5, exceptions per app.
+
+- Back and forward press ⌘[ and ⌘]. Apps without these shortcuts don't react.
+- The tap sits at the session, after the pad's tap, so a swipe on the pad never gets here.
+- Not built: Magic Mouse, pointer acceleration, hold to scroll sideways or zoom, smooth wheel, settings per mouse.
+- Not tested: a real mouse. None was connected.
+
 ## Steps
 1. `WheelRules` in the core. 2. Tap with connect and remove. 3. Page with a test area to scroll in. 4. Buttons.
 5. Acceleration. 6. Exceptions per app. 7. Smooth wheel.

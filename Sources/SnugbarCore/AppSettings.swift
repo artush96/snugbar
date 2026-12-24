@@ -92,6 +92,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var menuIcon = MenuIcon.grid
     public var clipboard = ClipboardSettings()
     public var awake = AwakeSettings()
+    public var mic = MicSettings()
+    public var watch = WatchSettings()
+    public var mirror = MirrorSettings()
+    public var mouse = MouseSettings()
 
     public init() {}
 
@@ -110,6 +114,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
         clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
         awake = (try? values.decode(AwakeSettings.self, forKey: .awake)) ?? awake
+        mic = (try? values.decode(MicSettings.self, forKey: .mic)) ?? mic
+        watch = (try? values.decode(WatchSettings.self, forKey: .watch)) ?? watch
+        mirror = (try? values.decode(MirrorSettings.self, forKey: .mirror)) ?? mirror
+        mouse = (try? values.decode(MouseSettings.self, forKey: .mouse)) ?? mouse
     }
 
     /// The sliders of a grid. A control pad brings its own.

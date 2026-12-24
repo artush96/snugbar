@@ -10,7 +10,13 @@ protocol Tool: AnyObject {
     func settingsChanged()
     /// Gives back everything: timers, listeners, shortcuts, windows. The tool is not used again.
     func stop()
+    /// Called after `stop` when the user turned the switch off, and not when Snugbar quits.
+    func forget()
     func run(_ action: ToolAction) throws(ActionFailure)
+}
+
+extension Tool {
+    func forget() {}
 }
 
 /// Keeps exactly the tools whose switch is on.
@@ -19,29 +25,43 @@ protocol Tool: AnyObject {
 final class ToolHost {
     private(set) var tools: [ToolID: any Tool] = [:]
     @ObservationIgnored private let settings: ConfigStore
-    @ObservationIgnored private let make: @MainActor (ToolID, ConfigStore) -> any Tool
+    @ObservationIgnored private let make: (@MainActor (ToolID, ConfigStore) -> any Tool)?
     @ObservationIgnored private var isRunning = false
 
     @ObservationIgnored var isSuspended = false {
         didSet { for tool in tools.values { tool.isSuspended = isSuspended } }
     }
 
-    init(
-        settings: ConfigStore,
-        make: @escaping @MainActor (ToolID, ConfigStore) -> any Tool = { id, settings in
-            switch id {
-            case .keepAwake: KeepAwake(settings: settings)
-            }
-        }
-    ) {
+    /// - Parameter make: tests replace the tools.
+    init(settings: ConfigStore, make: (@MainActor (ToolID, ConfigStore) -> any Tool)? = nil) {
         self.settings = settings
         self.make = make
     }
 
-    var awake: KeepAwake? { tools[.keepAwake] as? KeepAwake }
+    private func create(_ id: ToolID) -> any Tool {
+        if let make { return make(id, settings) }
+        return switch id {
+        case .keepAwake: KeepAwake(settings: settings)
+        case .micMute: MicMute(settings: settings)
+        case .watch:
+            DeviceWatch(settings: settings, isOwnCamera: { [weak self] in self?.mirror?.isOpen == true })
+        case .mirror: Mirror(settings: settings)
+        case .mouse: Mouse(settings: settings)
+        }
+    }
 
+    var awake: KeepAwake? { tools[.keepAwake] as? KeepAwake }
+    var micMute: MicMute? { tools[.micMute] as? MicMute }
+    var watch: DeviceWatch? { tools[.watch] as? DeviceWatch }
+    var mirror: Mirror? { tools[.mirror] as? Mirror }
+    var mouse: Mouse? { tools[.mouse] as? Mouse }
+
+    /// Again after the permission was given, so a tool that needs it can go on.
     func start() {
-        guard !isRunning else { return }
+        guard !isRunning else {
+            for tool in tools.values { tool.settingsChanged() }
+            return
+        }
         isRunning = true
         follow()
     }
@@ -66,11 +86,13 @@ final class ToolHost {
         }
         for id in ToolID.allCases {
             if !current.isOn(id) {
-                tools.removeValue(forKey: id)?.stop()
+                guard let tool = tools.removeValue(forKey: id) else { continue }
+                tool.stop()
+                tool.forget()
             } else if let tool = tools[id] {
                 tool.settingsChanged()
             } else {
-                let tool = make(id, settings)
+                let tool = create(id)
                 tool.isSuspended = isSuspended
                 tools[id] = tool
                 tool.settingsChanged()

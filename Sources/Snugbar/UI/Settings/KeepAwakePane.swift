@@ -18,7 +18,7 @@ struct KeepAwakePane: View {
                     title: Strings.awakeUse, note: Strings.awakeUseNote, isOn: store.binding(\.awake.isOn))
             }
             if settings.isOn, let awake = tools.awake {
-                Section(Strings.awakeNow) {
+                Section(Strings.now) {
                     now(awake)
                     until(awake)
                 }

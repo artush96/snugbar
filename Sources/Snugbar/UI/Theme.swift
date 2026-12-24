@@ -1,3 +1,4 @@
+import SnugbarCore
 import SwiftUI
 
 /// Colours, sizes and type from the approved mockup. Components use these and nothing else.
@@ -124,6 +125,17 @@ enum Theme {
         static let rowIcon: CGFloat = 28
         static let rowTitle: CGFloat = 90
         static let smallIcon: CGFloat = 18
+
+        static func mirror(_ size: MirrorSettings.Size, _ shape: MirrorSettings.Shape) -> CGSize {
+            let height: CGFloat =
+                switch size {
+                case .small: 200
+                case .medium: 300
+                case .large: 420
+                }
+            return CGSize(width: shape == .circle ? height : height * 4 / 3, height: height)
+        }
+
         static let appChip: CGFloat = 170
         static let hitTarget: CGFloat = 44
         static let historyBar: CGFloat = 64

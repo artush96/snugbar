@@ -36,6 +36,14 @@ Left out: photos, effects, drawing. macOS has these.
 ## States
 Asking for access; access refused, with a button to System Settings; no camera; camera used by an iPhone that left; lid closed.
 
+## State, 2026-12-24
+Built: window below the menu bar in the middle, menu line, shortcut, trackpad action, pin, choice of camera, real mirror or
+as others see you, two shapes, three sizes, closing by itself.
+
+- macOS is asked for the camera before the window opens.
+- Not built: zoom, size by dragging, microphone level, opening at the last place.
+- Not tested: a real camera. The owner has to try it, because it needs the permission.
+
 ## Steps
 1. Window and session. 2. Permission states. 3. Settings. 4. Shortcut and zone action. 5. Pinned window.
 
