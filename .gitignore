@@ -1,0 +1,24 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.xcuserstate
+xcuserdata/
+
+# Build output
+.build/
+.swiftpm/
+build/
+DerivedData/
+
+# Secrets and signing material: never commit
+.env*
+!.env.example
+*.p8
+*.p12
+*.cer
+*.pem
+*.key
+*.keychain*
+*.mobileprovision
+*.provisionprofile

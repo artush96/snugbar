@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// Colours, sizes and type from the approved mockup. Components use these and nothing else.
+enum Theme {
+    enum Palette {
+        static let accent = Color(red: 0.835, green: 0.949, blue: 0.290)
+        static let pad = Color(red: 0.125, green: 0.137, blue: 0.153)
+        static let zone = Color(red: 0.204, green: 0.224, blue: 0.251)
+        static let zoneRaised = Color(red: 0.322, green: 0.349, blue: 0.380)
+        static let edge = Color(red: 0.290, green: 0.310, blue: 0.337)
+        static let ink = Color(red: 0.086, green: 0.094, blue: 0.106)
+        static let onPad = Color(red: 0.953, green: 0.957, blue: 0.961)
+        static let onPadMuted = Color(red: 0.765, green: 0.784, blue: 0.808)
+        static let window = Color.white
+        static let onWindowMuted = Color(red: 0.290, green: 0.314, blue: 0.345)
+        static let quiet = Color(red: 0.925, green: 0.933, blue: 0.941)
+        static let finger = Color(red: 0.851, green: 0.553, blue: 0.424)
+        static let fingernail = Color(red: 0.965, green: 0.804, blue: 0.714)
+    }
+
+    enum Space {
+        static let small: CGFloat = 8
+        static let medium: CGFloat = 12
+        static let large: CGFloat = 20
+        static let extraLarge: CGFloat = 32
+    }
+
+    enum Radius {
+        static let control: CGFloat = 12
+        static let zone: CGFloat = 15
+        static let pad: CGFloat = 28
+    }
+
+    enum Size {
+        /// The pad keeps the built-in trackpad's proportions, about 143 by 85 mm.
+        static let pad = CGSize(width: 640, height: 381)
+        static let padBottomMargin: CGFloat = 56
+        static let shadowRoom: CGFloat = 40
+        static let menuWidth: CGFloat = 340
+        static let menuPad: CGFloat = 176
+        static let permissionWidth: CGFloat = 640
+        static let permissionPicture: CGFloat = 180
+        static let hitTarget: CGFloat = 44
+    }
+
+    enum Typeface {
+        static let title = Font.system(size: 26, weight: .bold)
+        static let heading = Font.system(size: 16, weight: .bold)
+        static let body = Font.system(size: 15)
+        static let label = Font.system(size: 14, weight: .semibold)
+        static let note = Font.system(size: 13)
+        static let zoneIcon = Font.system(size: 26)
+        static let smallIcon = Font.system(size: 16)
+    }
+}
