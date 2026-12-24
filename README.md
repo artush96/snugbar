@@ -8,10 +8,11 @@ Let go of the key and the trackpad is a trackpad again.
 ## What it does
 - **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
   brightness, open Mission Control, or run an Apple Shortcut.
-- **Control pad:** buttons along the top, brightness and volume at the sides, and a normal trackpad in the middle. Turn
-  on **Always on** and it works without holding a key.
+- **Control pad:** a normal trackpad with a slider or buttons at the top, bottom, left and right. Sliders change screen
+  brightness, keyboard light, volume or the time in a song or video. Turn on **Always on** and it works without holding
+  a key.
 - **Several actions at once:** one button can open three apps, or open an app and then press a shortcut.
-- **Edge sliders:** slide a finger along the left or right edge for volume or brightness.
+- **Edge sliders:** slide a finger along the left or right edge of a button grid for the same things.
 - **Several layouts:** swipe with two fingers while holding the key to change layout.
 - **A layout per app:** link a layout to Safari or Figma and it opens first there.
 - **Your shape:** three grid sizes, and buttons up to four columns wide.

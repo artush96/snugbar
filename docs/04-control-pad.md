@@ -1,12 +1,17 @@
 # 04: Control pad and always on
 
-**Goal:** a layout with buttons on top, a slider at each side and a normal trackpad in the middle, which can work
-without holding the key.
+**Goal:** a layout with sliders or buttons around a normal trackpad, which can work without holding the key.
 
 ## Layout
 - A second layout style next to the grid. Both keep their setup when the user switches between them.
-- 2 to 4 buttons in the top 20% of the trackpad, about 17 mm. They work like zones: any action, name, icon and width.
-- Each side is volume, brightness or off, 9% of the width, about 13 mm. A side that is off belongs to the trackpad.
+- Four places: top, bottom, left and right. Each is a slider, 1 to 4 buttons, or off. The middle is always trackpad.
+- A slider changes screen brightness, keyboard light, volume or media time. Up and right mean more.
+- Buttons work like zones: any action, name and icon. Wide buttons work at the top and bottom only.
+- Sliders are 12 to 13 mm deep and buttons 17 to 20 mm. A place that is off belongs to the trackpad.
+- Top and bottom reach from side to side. Left and right fill the space between them.
+- By default: media buttons on top, brightness on the left, volume on the right, bottom off.
+- Changing a place keeps its other setup, so switching back loses nothing. The layout's 16 zones belong to the places
+  in fours: top, bottom, left, right.
 - New users get it as their first layout. An older settings file gets it once, at the end.
 
 ## Rules for a finger (`PadMachine`)
@@ -15,10 +20,18 @@ without holding the key.
 | Trackpad | anything | The whole trackpad is normal until every finger lifts |
 | Button | lifts | The action runs |
 | Button | moves over 6 mm, or rests over 0.8 s | It steers the pointer; nothing runs |
-| Slider | moves over 6 mm up or down | It slides: about 4 mm per step, 16 steps from bottom to top |
-| Slider | moves over 6 mm sideways, or rests over 0.8 s | It steers the pointer |
+| Slider | moves over 6 mm along it | It slides: 20 steps along the whole edge, 200 for media time |
+| Slider | moves over 6 mm across it, or rests over 0.8 s | It steers the pointer |
 | Any | a second finger lands | Normal trackpad when always on, layout swipe while the key is held |
 | Any, within 0.5 s of typing | anything | Normal trackpad |
+
+## Media time
+- Works with any app that shows up in macOS's Now Playing, such as Music, Spotify and most browser videos.
+- A full slide moves 10 minutes, or through the whole thing when it is shorter.
+- The slider shows the new time. The jump happens when the finger lifts, so a video doesn't load every place on the
+  way. A second finger cancels it.
+- Reads the position and length only, when the pad with this slider appears or a slide starts. Never the title.
+- Nothing playing, or a live stream without a length: it shows –:–– and does nothing.
 
 ## Always on
 - Off until the user turns it on, for one control pad at a time. A grid can't be always on, because it would leave no
@@ -41,12 +54,25 @@ without holding the key.
 - Volume is read with CoreAudio and brightness with the private DisplayServices framework, loaded at run time.
   Without it the slider still works and shows no level.
 
+- Media, macOS 27.2: an app may ask for a jump (`MRMediaRemoteSetElapsedTime`) but, since macOS 15.4, may not read the
+  position. Apple's own programs may, so a short script in `/usr/bin/osascript` reads it in about 0.1 s. The
+  mediaremote-adapter project does the same through `/usr/bin/perl`. EdgePad presses the arrow keys instead, which only
+  reaches the app in front.
+- Checked with a silent test player: a jump of 20 steps in 10 minutes of audio arrived as exactly 60 s.
+- Keyboard light uses the same keys as old Mac keyboards (16 steps). Its level comes from the private CoreBrightness
+  framework.
+
 ## Known limits
+- Media time depends on private parts of macOS. If Apple closes them, the slider stops working and the rest goes on.
+- Some players ignore jumps, for example during adverts.
 - Three fingers and more still belong to macOS.
 - A palm that taps the top or slides along a side quickly can still trigger it.
 - Tap to click is off on the owner's Mac, so the late click was only checked with automatic tests.
 
 ## Hands-on check
+- [ ] Each place works as a slider, as buttons and off
+- [ ] Media time jumps in a browser video and in a music app
+- [ ] Keyboard light changes in a dark room
 - [ ] Buttons and both sliders work without the key, and while holding it
 - [ ] Starting in the middle and moving over a button or slider does nothing special
 - [ ] Moving off a button steers the pointer

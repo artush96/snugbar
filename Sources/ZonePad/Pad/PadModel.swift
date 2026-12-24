@@ -24,6 +24,8 @@ final class PadModel {
     var slidingEdge: PadEdge?
     /// How loud and bright the Mac is, for the sliders of a control pad.
     var levels: [EdgeSlider: Double] = [:]
+    /// Where the media is, or where it will jump to while a finger slides. Nil when nothing plays.
+    var media: MediaTime?
     /// The control pad works without the key right now.
     var isAlwaysOn = false
     var problem: Problem?
@@ -36,4 +38,9 @@ final class PadModel {
     var layoutIndex: Int { store.configuration.index(of: layoutID) ?? 0 }
     var layouts: [PadLayout] { store.configuration.layouts }
     var layout: PadLayout { layouts[layoutIndex] }
+
+    /// A control pad brings its own sliders. A grid uses the ones from the settings.
+    func slider(on edge: PadEdge) -> EdgeSlider {
+        layout.style == .controls ? layout.controls.slider(on: edge) : store.settings.slider(on: edge)
+    }
 }

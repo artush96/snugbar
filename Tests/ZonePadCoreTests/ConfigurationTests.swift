@@ -180,9 +180,9 @@ struct ConfigurationTests {
         var layout = PadLayout(name: "A")
         layout.setZone(11, Zone(name: "Last"))
         layout.grid = .small
-        #expect(layout.shape.visibleZones.count == 6)
+        #expect(layout.shape().visibleZones.count == 6)
         layout.grid = .large
-        #expect(layout.shape.visibleZones.last == 11 && layout.zones[11].name == "Last")
+        #expect(layout.shape().visibleZones.last == 11 && layout.zones[11].name == "Last")
     }
 
     @Test func swipeDirectionsShareOneList() {

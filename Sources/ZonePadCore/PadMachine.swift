@@ -13,8 +13,8 @@ public struct PadMachine: Sendable {
         case pressing(Landing, zone: Int)
         /// One finger is on a slider of a control pad and hasn't moved far yet.
         case gripping(Landing, edge: PadEdge)
-        /// One finger is sliding along an edge. `y` is where the last step was counted.
-        case sliding(touch: Int, edge: PadEdge, y: Double)
+        /// One finger is sliding along an edge. `place` is where on it the last step was counted.
+        case sliding(touch: Int, edge: PadEdge, step: Double, place: Double)
         /// Two fingers are down and may turn into a swipe.
         case swiping(touches: Set<Int>, startX: Double, startY: Double)
         /// Nothing more happens until all fingers are lifted.
@@ -35,7 +35,7 @@ public struct PadMachine: Sendable {
         case entered(zone: Int)
         case fired(zone: Int)
         case swiped(SwipeDirection)
-        /// Positive steps go up.
+        /// Positive steps go up or right.
         case slid(PadEdge, steps: Int)
     }
 
@@ -48,10 +48,8 @@ public struct PadMachine: Sendable {
 
     /// How far in an edge reaches, as a share of the trackpad's width: about 7 mm.
     static let edgeWidth = 0.05
-    /// Distance, as a share of the height, that turns a touch on an edge into a slide: about 6 mm.
-    static let slideStart = 0.07
-    /// One step of volume or brightness: about 4 mm. The whole edge covers macOS's 16 steps.
-    static let slideStep = 0.05
+    /// Distance, as a share of the width, that turns a touch on an edge into a slide: about 6 mm.
+    static let slideStart = 0.042
 
     /// On a control pad, a finger that moves this far from a button is steering the pointer: about 6 mm.
     static let buttonSlack = 0.04
@@ -63,7 +61,7 @@ public struct PadMachine: Sendable {
     /// Fingers that land before this time are ignored on a control pad, for example while typing.
     public var quietUntil = 0.0
     /// The edges of a grid that work as sliders.
-    public var edges: Set<PadEdge> = []
+    public var edges: [PadEdge: EdgeSlider] = [:]
     public private(set) var state: State = .idle
     public private(set) var surface: PadSurface
 
@@ -154,8 +152,8 @@ public struct PadMachine: Sendable {
             return press(landing, on: zone, contacts: contacts)
         case .gripping(let landing, let edge):
             return grip(landing, on: edge, contacts: contacts)
-        case .sliding(let id, let edge, let y):
-            return slide(id, along: edge, from: y, contacts: contacts)
+        case .sliding(let id, let edge, let step, let place):
+            return slide(id, along: edge, step: step, from: place, contacts: contacts)
         case .swiping(let ids, let startX, let startY):
             return swipe(ids, startX: startX, startY: startY, down: down)
         }
@@ -214,11 +212,13 @@ public struct PadMachine: Sendable {
             return nil
         }
         guard let finger = only(landing.touch, in: contacts) else { return nil }
-        if (finger.x - landing.x).magnitude > Self.buttonSlack {
+        let dx = (finger.x - landing.x).magnitude
+        let dy = (finger.y - landing.y).magnitude * Self.heightToWidth
+        if (edge.isHorizontal ? dy : dx) > Self.buttonSlack {
             state = .yielded
-        } else if (finger.y - landing.y).magnitude >= Self.slideStart {
-            state = .sliding(touch: finger.id, edge: edge, y: finger.y)
-            return .slid(edge, steps: finger.y > landing.y ? 1 : -1)
+        } else if (edge.isHorizontal ? dx : dy) >= Self.slideStart {
+            let place = Self.place(of: finger.x, finger.y, on: edge)
+            return beginSlide(finger, along: edge, up: place > Self.place(of: landing.x, landing.y, on: edge))
         }
         return nil
     }
@@ -246,9 +246,8 @@ public struct PadMachine: Sendable {
         if let landing {
             if edge(at: finger.x, slack: Self.edgeWidth) != landing.edge {
                 self.landing = nil
-            } else if abs(finger.y - landing.y) >= Self.slideStart {
-                state = .sliding(touch: id, edge: landing.edge, y: finger.y)
-                return .slid(landing.edge, steps: finger.y > landing.y ? 1 : -1)
+            } else if abs(finger.y - landing.y) * Self.heightToWidth >= Self.slideStart {
+                return beginSlide(finger, along: landing.edge, up: finger.y > landing.y)
             }
         }
         let next = shape.zone(x: finger.x, y: finger.y, current: zone)
@@ -257,8 +256,17 @@ public struct PadMachine: Sendable {
         return .entered(zone: next)
     }
 
+    private mutating func beginSlide(_ finger: Touch, along edge: PadEdge, up: Bool) -> Event {
+        state = .sliding(
+            touch: finger.id, edge: edge, step: slider(on: edge).step,
+            place: Self.place(of: finger.x, finger.y, on: edge))
+        return .slid(edge, steps: up ? 1 : -1)
+    }
+
     /// Lifting ends a slide without running the zone underneath.
-    private mutating func slide(_ id: Int, along edge: PadEdge, from y: Double, contacts: [Touch]) -> Event? {
+    private mutating func slide(
+        _ id: Int, along edge: PadEdge, step: Double, from place: Double, contacts: [Touch]
+    ) -> Event? {
         guard let finger = contacts.first else {
             state = .armed
             return nil
@@ -267,16 +275,28 @@ public struct PadMachine: Sendable {
             state = .yielded
             return nil
         }
-        let steps = Int((finger.y - y) / Self.slideStep)
+        let steps = Int((Self.place(of: finger.x, finger.y, on: edge) - place) / step)
         guard steps != 0 else { return nil }
-        state = .sliding(touch: id, edge: edge, y: y + Double(steps) * Self.slideStep)
+        state = .sliding(touch: id, edge: edge, step: step, place: place + Double(steps) * step)
         return .slid(edge, steps: steps)
+    }
+
+    private static func place(of x: Double, _ y: Double, on edge: PadEdge) -> Double {
+        edge.isHorizontal ? x : y
+    }
+
+    private func slider(on edge: PadEdge) -> EdgeSlider {
+        if case .controls(let shape) = surface {
+            if case .slider(let slider) = shape.edges[edge] { return slider }
+            return .off
+        }
+        return edges[edge] ?? .off
     }
 
     private func edge(at x: Double, slack: Double = 0) -> PadEdge? {
         let width = Self.edgeWidth + slack
         let edge: PadEdge? = x <= width ? .left : x >= 1 - width ? .right : nil
-        return edge.flatMap { edges.contains($0) ? $0 : nil }
+        return edge.flatMap { edges[$0] == nil ? nil : $0 }
     }
 
     private mutating func beginSwipe(_ touches: [Touch]) {

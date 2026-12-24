@@ -48,7 +48,8 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
 
     public static let maxNameLength = 30
     /// Every layout stores this many zones, so a smaller grid hides zones without losing them.
-    public static let capacity = 12
+    /// A control pad uses four for each edge.
+    public static let capacity = 16
 
     public let id: UUID
     public var name: String
@@ -86,16 +87,52 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
             apps: (try? values.decode([LinkedApp].self, forKey: .apps)) ?? [])
     }
 
-    /// The buttons: the whole grid, or the top row of a control pad.
-    public var shape: PadShape {
-        let grid = style == .grid ? grid : PadGrid(columns: controls.buttons, rows: 1)
-        return PadShape(grid: grid, widths: zones.prefix(grid.zoneCount).map(\.width))
+    /// The buttons of the grid, or of one edge of a control pad. Buttons on a side are always one column.
+    public func shape(on edge: PadEdge? = nil) -> PadShape {
+        guard let edge else {
+            return PadShape(grid: grid, widths: zones.prefix(grid.zoneCount).map(\.width))
+        }
+        let count = controls[edge].buttons
+        return PadShape(
+            grid: edge.isHorizontal ? PadGrid(columns: count, rows: 1) : PadGrid(columns: 1, rows: count),
+            widths: zones[edge.firstZone..<edge.firstZone + count].map(\.width))
     }
 
     public var surface: PadSurface {
-        guard style == .controls else { return .grid(shape) }
-        let sliders = PadEdge.allCases.filter { controls.slider(on: $0) != .off }
-        return .controls(ControlPadShape(buttons: shape, sliders: Set(sliders)))
+        guard style == .controls else { return .grid(shape()) }
+        var edges: [PadEdge: ControlPadShape.Content] = [:]
+        for edge in PadEdge.allCases {
+            switch controls[edge].kind {
+            case .off: break
+            case .slider: edges[edge] = .slider(controls[edge].slider)
+            case .buttons: edges[edge] = .buttons(shape(on: edge))
+            }
+        }
+        return .controls(ControlPadShape(edges: edges))
+    }
+
+    /// The edge a zone belongs to. Nil in a grid.
+    public func edge(of index: Int) -> PadEdge? {
+        style == .controls ? PadEdge(rawValue: index / PadEdge.maxButtons) ?? .top : nil
+    }
+
+    /// The visible zone at a place: itself, or the wider one hiding it. An edge without buttons has only its first.
+    public func owner(of index: Int) -> Int {
+        guard let edge = edge(of: index) else { return shape().owner(of: index) }
+        guard controls[edge].kind == .buttons else { return edge.firstZone }
+        return edge.firstZone + shape(on: edge).owner(of: index - edge.firstZone)
+    }
+
+    public func columns(of index: Int) -> Int {
+        let edge = edge(of: index)
+        let widths = shape(on: edge).widths
+        let place = index - (edge?.firstZone ?? 0)
+        return widths.indices.contains(place) ? widths[place] : 1
+    }
+
+    public func maxColumns(at index: Int) -> Int {
+        let edge = edge(of: index)
+        return shape(on: edge).maxWidth(at: index - (edge?.firstZone ?? 0))
     }
 
     /// The same layout under a new name, without its linked apps.

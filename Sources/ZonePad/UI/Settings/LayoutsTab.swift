@@ -26,7 +26,7 @@ struct LayoutsTab: View {
         return layouts[store.configuration.index(of: layoutID) ?? 0]
     }
 
-    private var selectedZone: Int { layout.shape.owner(of: zone) }
+    private var selectedZone: Int { layout.owner(of: zone) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -166,9 +166,7 @@ struct LayoutsTab: View {
             if layout.style == .grid {
                 choices(Strings.gridSize, PadGrid.choices, \.grid) { "\($0.columns) × \($0.rows)" }
             } else {
-                choices(Strings.topButtons, ControlPad.buttonChoices, \.controls.buttons) { "\($0)" }
-                choices(Strings.leftEdge, EdgeSlider.allCases, \.controls.left) { $0.title }
-                choices(Strings.rightEdge, EdgeSlider.allCases, \.controls.right) { $0.title }
+                placeRow
             }
             ZoneBoard(
                 layout: layout, layouts: store.configuration.layouts, selected: selectedZone,
@@ -199,6 +197,21 @@ struct LayoutsTab: View {
                     Text(label(value))
                 }
                 .accessibilityLabel("\(title), \(label(value))")
+            }
+        }
+    }
+
+    private var placeRow: some View {
+        HStack(spacing: Theme.Space.small) {
+            Text(Strings.place).font(Theme.Typeface.label)
+                .frame(width: Theme.Size.rowTitle, alignment: .leading)
+            ForEach(PadEdge.allCases, id: \.self) { edge in
+                ChoiceButton(isOn: layout.edge(of: selectedZone) == edge, fill: Theme.Palette.ink) {
+                    zone = edge.firstZone
+                } content: {
+                    Text(edge.title)
+                }
+                .accessibilityLabel(Strings.placeTitle(edge.title))
             }
         }
     }
@@ -244,19 +257,15 @@ private struct ZoneBoard: View {
     var body: some View {
         Group {
             if layout.style == .grid {
-                buttons
+                buttons(on: nil)
             } else {
-                ControlPadFrame(controls: layout.controls, spacing: Theme.Space.small) {
-                    buttons
-                } slider: { edge in
-                    let slider = layout.controls.slider(on: edge)
-                    Image(systemName: slider.symbol)
-                        .font(Theme.Typeface.zoneIcon)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(
-                            Theme.Palette.quiet, in: RoundedRectangle(cornerRadius: Theme.Radius.zone)
-                        )
-                        .accessibilityLabel(slider.title)
+                ControlPadFrame(controls: layout.controls, spacing: Theme.Space.small, showsOff: true) {
+                    edge in
+                    if layout.controls[edge].kind == .buttons {
+                        buttons(on: edge)
+                    } else {
+                        place(edge)
+                    }
                 } trackpad: {
                     Text(Strings.trackpadArea)
                         .font(Theme.Typeface.label)
@@ -272,9 +281,36 @@ private struct ZoneBoard: View {
         .background(Theme.Palette.trackpad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 
-    private var buttons: some View {
-        ZoneGrid(shape: layout.shape, spacing: Theme.Space.small) {
-            ForEach(layout.shape.visibleZones, id: \.self) { index in
+    /// An edge that is a slider or off.
+    private func place(_ edge: PadEdge) -> some View {
+        let slider = layout.controls.slider(on: edge)
+        let isSelected = edge.firstZone == selected
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.zone)
+        return Image(systemName: slider == .off ? "plus" : slider.symbol)
+            .font(slider == .off ? Theme.Typeface.smallIcon : Theme.Typeface.zoneIcon)
+            .foregroundStyle(isSelected || slider != .off ? Theme.Palette.ink : Theme.Palette.onWindowMuted)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                isSelected ? Theme.Palette.accent : slider == .off ? .clear : Theme.Palette.quiet, in: shape
+            )
+            .overlay {
+                if slider == .off, !isSelected {
+                    shape.strokeBorder(Theme.Palette.fieldEdge, style: StrokeStyle(dash: [5, 4]))
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { select(edge.firstZone) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(Strings.placeTitle(edge.title)), \(slider.title)")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { select(edge.firstZone) }
+    }
+
+    private func buttons(on edge: PadEdge?) -> some View {
+        let shape = layout.shape(on: edge)
+        let first = edge?.firstZone ?? 0
+        return ZoneGrid(shape: shape, spacing: Theme.Space.small) {
+            ForEach(shape.visibleZones.map { first + $0 }, id: \.self) { index in
                 cell(index)
                     .onTapGesture { select(index) }
                     .draggable(DragItem.zone(index).text)
@@ -295,11 +331,17 @@ private struct ZoneBoard: View {
 
     private func cell(_ index: Int) -> some View {
         let zone = layout.zones[index]
-        return VStack(alignment: .leading) {
-            ZoneIcon(zone: zone, size: 24)
-            Spacer(minLength: Theme.Space.small)
-            Text(zone.title(in: layouts)).font(Theme.Typeface.label).lineLimit(layout.style == .grid ? 2 : 1)
+        // Buttons at a side can be too low for a title.
+        return ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading) {
+                ZoneIcon(zone: zone, size: 24)
+                Spacer(minLength: Theme.Space.small)
+                Text(zone.title(in: layouts)).font(Theme.Typeface.label)
+                    .lineLimit(layout.style == .grid ? 2 : 1)
+            }
+            ZoneIcon(zone: zone, size: 24).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .help(zone.title(in: layouts))
         .foregroundStyle(zone.action == nil ? Theme.Palette.onWindowMuted : Theme.Palette.ink)
         .padding(Theme.Space.medium)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -55,6 +55,7 @@ public struct Shortcut: Codable, Equatable, Sendable {
 
 public enum MediaKey: String, Codable, CaseIterable, Sendable {
     case previous, playPause, next, volumeDown, volumeUp, mute, brightnessDown, brightnessUp
+    case keyboardDown, keyboardUp
 }
 
 public enum SystemAction: String, Codable, CaseIterable, Sendable {

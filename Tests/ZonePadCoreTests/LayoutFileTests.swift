@@ -61,7 +61,7 @@ struct LayoutFileTests {
         #expect(problem("") == .notLayouts)
         #expect(problem(#"{"version":1,"layouts":[]}"#) == .notLayouts)
         #expect(problem(#"{"format":"zonepad-layouts","version":1,"layouts":[]}"#) == .notLayouts)
-        #expect(problem(#"{"format":"zonepad-layouts","version":2,"pages":[]}"#) == .newerVersion)
+        #expect(problem(#"{"format":"zonepad-layouts","version":99,"pages":[]}"#) == .newerVersion)
         #expect(problem(String(repeating: " ", count: LayoutFile.maxBytes + 1)) == .notLayouts)
     }
 

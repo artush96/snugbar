@@ -157,6 +157,15 @@ struct AppTests {
         #expect(SystemLevels.read(.off) == nil)
     }
 
+    @Test func mediaTimesAreReadFromTheScript() {
+        #expect(NowPlaying.parse("{\"position\":12.5,\"duration\":60}\n")?.position == 12.5)
+        #expect(NowPlaying.parse("{\"position\":12.5,\"duration\":null}") == nil)
+        #expect(NowPlaying.parse("") == nil)
+        #expect(Strings.mediaTime(MediaTime(position: 65.9, duration: 600)) == "1:05")
+        #expect(Strings.mediaTime(MediaTime(position: 65.9, duration: 7200)) == "0:01:05")
+        #expect(Strings.mediaTime(nil) == "–:––")
+    }
+
     @Test func framesFromAnEndedSessionAreNotCurrent() {
         let relay = FrameRelay()
         let first = relay.open { _, _, _ in }
@@ -205,6 +214,30 @@ struct AppTests {
         try save(OverlayContent(model: controls), to: folder.appending(path: "controls.png"))
         try save(menu(controls), to: folder.appending(path: "menu-controls.png"))
         let pad = store.configuration.layouts[0].id
+        let everywhere = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        everywhere.store.edit {
+            $0.update($0.layouts[0].id) {
+                $0.controls[.bottom] = EdgePart(.slider, slider: .media)
+                $0.controls[.right] = EdgePart(.buttons, buttons: 4)
+                $0.setZone(12, Zone(action: .media(.keyboardUp)))
+                $0.setZone(13, Zone(action: .media(.keyboardDown)))
+                $0.setZone(14, Zone(action: .openApp(bundleID: "com.apple.Safari", name: "Safari")))
+            }
+        }
+        everywhere.levels = [.brightness: 0.6]
+        everywhere.media = MediaTime(position: 1890, duration: 3700)
+        everywhere.slidingEdge = .bottom
+        try save(OverlayContent(model: everywhere), to: folder.appending(path: "edges.png"))
+        for (name, zone) in [("edges-slider", 4), ("edges-buttons", 12)] {
+            try save(
+                LayoutsTab(
+                    store: everywhere.store, startLayout: everywhere.layout.id, zone: zone,
+                    setSuspended: { _ in }
+                )
+                .frame(width: Theme.Size.settingsWindow.width, height: 1000)
+                .background(Theme.Palette.window),
+                to: folder.appending(path: "\(name).png"))
+        }
         try save(
             SettingsView(store: store, startLayout: pad, setSuspended: { _ in }, tab: .layouts)
                 .frame(width: Theme.Size.settingsWindow.width, height: 1180),

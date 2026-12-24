@@ -2,8 +2,8 @@ import Foundation
 
 /// Everything the user can set up. There is always at least one layout.
 public struct Configuration: Codable, Equatable, Sendable {
-    /// 2 added the control pad.
-    public static let currentVersion = 2
+    /// 2 added the control pad, 3 its four edges.
+    public static let currentVersion = 3
     public static let maxLayouts = 20
     public static let maxAppsPerLayout = 20
 

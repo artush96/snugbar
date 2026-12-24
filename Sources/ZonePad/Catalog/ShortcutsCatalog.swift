@@ -32,7 +32,10 @@ final class ShortcutsCatalog {
 
     func refresh() async {
         state = .loading
-        guard let output = await Self.launch(["list", "--show-identifiers"], timeout: Self.listTimeout) else {
+        guard
+            let output = await CommandTool.run(
+                Self.tool, ["list", "--show-identifiers"], timeout: Self.listTimeout)
+        else {
             state = .failed
             return
         }
@@ -41,37 +44,6 @@ final class ShortcutsCatalog {
 
     /// No timeout: a shortcut may wait for the user.
     static func run(_ id: String) async throws(ActionFailure) {
-        guard await launch(["run", id], timeout: nil) != nil else { throw .shortcutFailed }
-    }
-
-    /// - Returns: what the tool printed, or nil when it failed or took too long.
-    nonisolated private static func launch(_ arguments: [String], timeout: Duration?) async -> String? {
-        let process = Process()
-        let output = Pipe()
-        process.executableURL = tool
-        process.arguments = arguments
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            Log.actions.error(
-                "The shortcuts tool did not start: \(error.localizedDescription, privacy: .private)")
-            return nil
-        }
-        let id = process.processIdentifier
-        let limit = timeout.map { timeout in
-            Task.detached {
-                try await Task.sleep(for: timeout)
-                kill(id, SIGTERM)
-            }
-        }
-        let data = await Task.detached { () -> Data in
-            (try? output.fileHandleForReading.readToEnd()) ?? Data()
-        }.value
-        limit?.cancel()
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
+        guard await CommandTool.run(tool, ["run", id], timeout: nil) != nil else { throw .shortcutFailed }
     }
 }

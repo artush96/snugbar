@@ -11,16 +11,16 @@ struct PadView: View {
     var style = Style.overlay
     var slidingEdge: PadEdge?
     var levels: [EdgeSlider: Double] = [:]
+    var media: MediaTime?
 
     var body: some View {
         if layout.style == .controls {
-            ControlPadFrame(controls: layout.controls, spacing: gap) {
-                buttons
-            } slider: { edge in
-                let slider = layout.controls.slider(on: edge)
-                SliderCell(
-                    slider: slider, level: levels[slider], isActive: edge == slidingEdge,
-                    isLarge: style == .overlay)
+            ControlPadFrame(controls: layout.controls, spacing: gap) { edge in
+                if layout.controls[edge].kind == .buttons {
+                    buttons(on: edge)
+                } else {
+                    slider(on: edge)
+                }
             } trackpad: {
                 RoundedRectangle(
                     cornerRadius: style == .overlay ? Theme.Radius.zone : Theme.Radius.control / 2
@@ -30,16 +30,28 @@ struct PadView: View {
                 .accessibilityLabel(Strings.trackpadArea)
             }
         } else {
-            buttons
+            buttons(on: nil)
         }
     }
 
-    private var buttons: some View {
-        ZoneGrid(shape: layout.shape, spacing: gap) {
-            ForEach(layout.shape.visibleZones, id: \.self) { index in
+    private func slider(on edge: PadEdge) -> some View {
+        let slider = layout.controls.slider(on: edge)
+        let isActive = edge == slidingEdge
+        return SliderCell(
+            slider: slider, level: slider == .media ? media?.share : levels[slider],
+            time: slider == .media && style == .overlay ? Strings.mediaTime(media) : nil,
+            isHorizontal: edge.isHorizontal, isActive: isActive, isLarge: style == .overlay)
+    }
+
+    private func buttons(on edge: PadEdge?) -> some View {
+        let shape = layout.shape(on: edge)
+        let first = edge?.firstZone ?? 0
+        return ZoneGrid(shape: shape, spacing: gap) {
+            ForEach(shape.visibleZones, id: \.self) { place in
+                let zone = layout.zones[first + place]
                 ZoneCell(
-                    zone: layout.zones[index], title: layout.zones[index].title(in: layouts),
-                    isHighlighted: index == highlighted, isLarge: style == .overlay)
+                    zone: zone, title: zone.title(in: layouts),
+                    isHighlighted: first + place == highlighted, isLarge: style == .overlay)
             }
         }
     }
@@ -51,27 +63,55 @@ struct PadView: View {
 private struct SliderCell: View {
     let slider: EdgeSlider
     let level: Double?
+    let time: String?
+    let isHorizontal: Bool
     let isActive: Bool
     let isLarge: Bool
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             isLarge ? Theme.Palette.zone : Theme.Palette.zoneRaised
-            GeometryReader { area in
-                (isActive ? Theme.Palette.accent : Theme.Palette.sliderFill)
-                    .frame(height: area.size.height * (level ?? 0))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-            Image(systemName: slider.symbol)
-                .font(.system(size: isLarge ? 20 : 12))
-                .foregroundStyle(isActive && (level ?? 0) > 0.5 ? Theme.Palette.ink : Theme.Palette.onPad)
-                .frame(maxHeight: .infinity)
+            fill.foregroundStyle(isActive ? Theme.Palette.accent : Theme.Palette.sliderFill)
+            content.foregroundStyle(Theme.Palette.onPad)
+            // Dark on the bright part, so it stays readable wherever the fill ends.
+            if isActive { content.foregroundStyle(Theme.Palette.ink).mask { fill } }
         }
         .clipShape(RoundedRectangle(cornerRadius: isLarge ? Theme.Radius.zone : Theme.Radius.control / 2))
         .animation(.snappy(duration: 0.15), value: level)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(slider.title)
-        .accessibilityValue(level.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "")
+        .accessibilityValue(time ?? level.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "")
+    }
+
+    private var fill: some View {
+        GeometryReader { area in
+            let share = level ?? 0
+            Rectangle()
+                .frame(
+                    width: isHorizontal ? area.size.width * share : nil,
+                    height: isHorizontal ? nil : area.size.height * share
+                )
+                .frame(
+                    maxWidth: .infinity, maxHeight: .infinity, alignment: isHorizontal ? .leading : .bottom)
+        }
+    }
+
+    private var content: some View {
+        let stack =
+            isHorizontal
+            ? AnyLayout(HStackLayout(spacing: Theme.Space.small))
+            : AnyLayout(VStackLayout(spacing: Theme.Space.small))
+        return stack {
+            Image(systemName: slider.symbol).font(.system(size: isLarge ? 20 : 12))
+            if let time {
+                Text(time)
+                    .font(Theme.Typeface.label.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .padding(Theme.Space.small / 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -82,16 +122,20 @@ private struct ZoneCell: View {
     let isLarge: Bool
 
     var body: some View {
-        VStack(spacing: Theme.Space.small) {
+        // Buttons at a side can be too low for a title.
+        ViewThatFits(in: .vertical) {
             if zone.action != nil {
-                ZoneIcon(zone: zone, size: isLarge ? 26 : 15)
                 if isLarge {
-                    Text(title)
-                        .font(Theme.Typeface.label)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, Theme.Space.small / 2)
+                    VStack(spacing: Theme.Space.small) {
+                        icon
+                        Text(title)
+                            .font(Theme.Typeface.label)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, Theme.Space.small / 2)
+                    }
                 }
+                icon
             }
         }
         .foregroundStyle(isHighlighted ? Theme.Palette.ink : Theme.Palette.onPad)
@@ -103,6 +147,8 @@ private struct ZoneCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
     }
+
+    private var icon: some View { ZoneIcon(zone: zone, size: isLarge ? 26 : 15) }
 
     private var fill: Color {
         if isHighlighted { return Theme.Palette.accent }

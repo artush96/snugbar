@@ -1,3 +1,5 @@
+import ZonePadCore
+
 /// Every word the user sees. Supported locales: en.
 enum Strings {
     static let appName = "ZonePad"
@@ -13,6 +15,8 @@ enum Strings {
 
     static let brightnessDown = "Brightness down"
     static let brightnessUp = "Brightness up"
+    static let keyboardDown = "Keyboard light down"
+    static let keyboardUp = "Keyboard light up"
     static let missionControl = "Mission Control"
     static let appWindows = "App windows"
     static let showDesktop = "Show desktop"
@@ -52,10 +56,23 @@ enum Strings {
     static let layoutStyle = "Style"
     static let styleGrid = "Button grid"
     static let styleControls = "Control pad"
-    static let topButtons = "Top buttons"
+    static let place = "Place"
+    static let top = "Top"
+    static let bottomPlace = "Bottom"
+    static let left = "Left"
+    static let right = "Right"
+    static func placeTitle(_ place: String) -> String { "\(place) edge" }
+    static let slider = "Slider"
+    static let buttons = "Buttons"
+    static let slides = "What it changes"
+    static let buttonCount = "How many"
+    static func buttonTitle(_ number: Int) -> String { "Button \(number)" }
+    static let offNote = "This place works as part of your normal trackpad."
+    static let mediaNote =
+        "Slide to see the new time, then lift to jump there. A full slide moves up to 10 minutes. A second finger cancels."
     static let trackpadArea = "Trackpad"
     static let controlsHint =
-        "Click a button to change it. Slide along a side. The middle works as your normal trackpad."
+        "Click a place to change it. Drag a button onto another to swap them. The middle is always your normal trackpad."
     static let alwaysOn = "Always on"
     static let alwaysOnNote =
         "Works without holding the key while ZonePad is open. Start in the middle to use the whole trackpad as usual."
@@ -174,6 +191,14 @@ enum Strings {
     static let rightEdge = "Right edge"
     static let volume = "Volume"
     static let brightness = "Brightness"
+    static let keyboardLight = "Keyboard light"
+    static let mediaSlider = "Media time"
+    static func mediaTime(_ time: MediaTime?) -> String {
+        guard let time else { return "–:––" }
+        let pattern: Duration.TimeFormatStyle.Pattern =
+            time.duration >= 3600 ? .hourMinuteSecond : .minuteSecond
+        return Duration.seconds(time.position.rounded(.down)).formatted(.time(pattern: pattern))
+    }
     static let startTitle = "Start on"
     static let startFirst = "First layout"
     static let startLast = "Last used layout"

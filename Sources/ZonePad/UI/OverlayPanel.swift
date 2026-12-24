@@ -82,7 +82,7 @@ struct OverlayContent: View {
             ZStack {
                 PadView(
                     layout: model.layout, layouts: model.layouts, highlighted: model.highlighted,
-                    slidingEdge: model.slidingEdge, levels: model.levels
+                    slidingEdge: model.slidingEdge, levels: model.levels, media: model.media
                 )
                 .padding(Theme.Space.medium)
                 .id(model.layout.id)
@@ -136,6 +136,13 @@ private struct EdgeBar: View {
             .foregroundStyle(Theme.Palette.ink)
             .frame(width: Theme.Size.edgeBadge, height: Theme.Size.edgeBadge)
             .background(Theme.Palette.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.zone))
+            .overlay(alignment: .bottom) {
+                if slider == .media {
+                    Text(Strings.mediaTime(model.media))
+                        .font(Theme.Typeface.note.monospacedDigit())
+                        .foregroundStyle(Theme.Palette.ink)
+                }
+            }
             .accessibilityLabel(slider.title)
     }
 }

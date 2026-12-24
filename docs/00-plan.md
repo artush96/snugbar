@@ -16,7 +16,8 @@
 | 2d | Automatic layout per app | Done, checked by the owner |
 | 2e | Edge sliders, several actions, wide zones, import and export, Magic Trackpad (`03-sliders-steps-sharing.md`) | Built, waiting for the hands-on check |
 | 2f | Control pad and always on (`04-control-pad.md`) | Built, waiting for the hands-on check |
-| 2g | Later: ready-made layout templates, zones taller than one row | Not started |
+| 2g | Sliders or buttons at all four edges, keyboard light, media time (`04-control-pad.md`) | Built, waiting for the hands-on check |
+| 2h | Later: ready-made layout templates, zones taller than one row | Not started |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |

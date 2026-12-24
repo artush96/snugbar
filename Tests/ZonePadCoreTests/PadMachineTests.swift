@@ -141,7 +141,7 @@ struct PadMachineTests {
 
     private func edgeMachine() -> PadMachine {
         var pad = machine()
-        pad.edges = [.left]
+        pad.edges = [.left: .volume]
         return pad
     }
 

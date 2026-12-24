@@ -16,22 +16,24 @@ public enum StartLayout: String, Codable, CaseIterable, Sendable {
     case first, lastUsed
 }
 
-public enum PadEdge: CaseIterable, Sendable {
-    case left, right
-}
-
-/// What sliding a finger up or down an edge changes.
+/// What sliding a finger along an edge changes. Up and right mean more.
 public enum EdgeSlider: String, Codable, CaseIterable, Sendable {
-    case off, volume, brightness
+    case off, brightness, keyboard, volume, media
 
-    /// The key that does one step up or down.
+    public static let functions = allCases.filter { $0 != .off }
+
+    /// The key that does one step up or down. Media has no such key.
     public func key(up: Bool) -> MediaKey? {
         switch self {
-        case .off: nil
+        case .off, .media: nil
         case .volume: up ? .volumeUp : .volumeDown
         case .brightness: up ? .brightnessUp : .brightnessDown
+        case .keyboard: up ? .keyboardUp : .keyboardDown
         }
     }
+
+    /// How far a finger moves for one step, as a share of the edge. macOS has 16 steps for its levels.
+    var step: Double { self == .media ? 0.005 : 0.05 }
 }
 
 public enum SwipeDirection: CaseIterable, Sendable {
@@ -99,7 +101,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
     }
 
+    /// The sliders of a grid. A control pad brings its own.
     public func slider(on edge: PadEdge) -> EdgeSlider {
-        edge == .left ? leftEdge : rightEdge
+        switch edge {
+        case .left: leftEdge
+        case .right: rightEdge
+        case .top, .bottom: .off
+        }
     }
 }

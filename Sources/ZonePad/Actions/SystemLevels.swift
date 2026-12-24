@@ -4,7 +4,7 @@ import CoreGraphics
 import Foundation
 import ZonePadCore
 
-/// Reads how loud and how bright the Mac is now, from 0 to 1. Nil when this Mac doesn't say.
+/// Reads how loud and how bright the Mac and its keyboard are now, from 0 to 1. Nil when this Mac doesn't say.
 @MainActor
 enum SystemLevels {
     private typealias GetBrightness = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
@@ -19,10 +19,30 @@ enum SystemLevels {
 
     static func read(_ slider: EdgeSlider) -> Double? {
         switch slider {
-        case .off: nil
+        // `NowPlaying` reads media, because that takes a moment.
+        case .off, .media: nil
         case .volume: volume()
         case .brightness: brightness()
+        case .keyboard: keyboard()
         }
+    }
+
+    private typealias GetKeyboard = @convention(c) (AnyObject, Selector, UInt64) -> Float
+
+    /// Private like the screen's, and missing on a Mac without a lit keyboard.
+    private static let keyboardClient: NSObject? = {
+        dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_NOW)
+        return (NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type)?.init()
+    }()
+
+    private static func keyboard() -> Double? {
+        let list = NSSelectorFromString("copyKeyboardBacklightIDs")
+        let get = NSSelectorFromString("brightnessForKeyboard:")
+        guard let keyboardClient, keyboardClient.responds(to: list), keyboardClient.responds(to: get),
+            let ids = keyboardClient.perform(list)?.takeRetainedValue() as? [NSNumber], let id = ids.first
+        else { return nil }
+        let read = unsafeBitCast(keyboardClient.method(for: get), to: GetKeyboard.self)
+        return clamp(read(keyboardClient, get, id.uint64Value))
     }
 
     private static func brightness() -> Double? {

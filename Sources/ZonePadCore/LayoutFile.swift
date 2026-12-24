@@ -4,7 +4,7 @@ import Foundation
 public struct LayoutFile: Codable, Equatable, Sendable {
     public static let maxBytes = 1_000_000
     private static let knownFormat = "zonepad-layouts"
-    private static let currentVersion = 1
+    private static let currentVersion = 2
 
     public enum Invalid: Error, Equatable {
         case notLayouts

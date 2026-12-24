@@ -1,7 +1,7 @@
 # ZonePad
 
 macOS menu bar app. Hold a key (Right Command by default) and the trackpad becomes a grid of buttons. A control pad
-(buttons on top, sliders at the sides, trackpad in the middle) can also work without the key. An action runs when the
+(sliders or buttons at the four edges, trackpad in the middle) can also work without the key. An action runs when the
 finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Commands
@@ -23,7 +23,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   always-on pad (plus 0.4 s for a late click). It must fail open: a stuck pointer is the worst bug we can ship.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
-- Load MultitouchSupport with `dlopen` and handle missing symbols. Never link it.
+- Load private frameworks with `dlopen` and handle missing symbols. Never link them.
+- `NowPlaying` reads times only, never titles or which app plays.
 - Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.
 - Imported layouts are untrusted: check them in `LayoutFile` and show every action before adding them. No script action.
 - Ask for the permission only from a button (`Permission.request`).

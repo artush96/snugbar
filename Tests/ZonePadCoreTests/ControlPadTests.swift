@@ -33,7 +33,7 @@ struct ControlPadTests {
 
     @Test func aSideWithoutASliderIsTrackpad() {
         var layout = layout
-        layout.controls.left = .off
+        layout.controls[.left].kind = .off
         guard case .controls(let shape) = layout.surface else { return }
         #expect(shape.part(x: 0.02, y: 0.5) == .trackpad)
     }
@@ -154,17 +154,106 @@ struct ControlPadTests {
         #expect(config.alwaysOnLayout == nil)
     }
 
+    private func decode(_ text: String) throws -> ControlPad {
+        try JSONDecoder().decode(ControlPad.self, from: Data(text.utf8))
+    }
+
     @Test func badValuesInAFileFallBack() throws {
-        let text = #"{"buttons":99,"left":"rocket","right":"off"}"#
-        let pad = try JSONDecoder().decode(ControlPad.self, from: Data(text.utf8))
-        #expect(pad.buttons == 3)
-        #expect(pad.left == .brightness)
-        #expect(pad.right == .off)
+        let pad = try decode(
+            #"{"top":{"kind":"buttons","buttons":99},"left":"rocket","right":{"kind":"slider","slider":"off"}}"#
+        )
+        #expect(pad[.top] == EdgePart(.buttons, buttons: 4))
+        #expect(pad[.left] == ControlPad()[.left])
+        #expect(pad[.right].slider == .volume)
+        #expect(pad[.bottom].kind == .off)
+    }
+
+    @Test func aPadFromVersionTwoKeepsItsSetup() throws {
+        let pad = try decode(#"{"buttons":2,"left":"volume","right":"off"}"#)
+        #expect(pad[.top] == EdgePart(.buttons, buttons: 2))
+        #expect(pad.slider(on: .left) == .volume)
+        #expect(pad[.right].kind == .off)
+        #expect(pad[.bottom].kind == .off)
+    }
+
+    /// Every edge set to the same kind.
+    private func full(_ kind: EdgePart.Kind, slider: EdgeSlider = .volume) -> PadLayout {
+        var layout = layout
+        for edge in PadEdge.allCases { layout.controls[edge] = EdgePart(kind, slider: slider, buttons: 4) }
+        return layout
+    }
+
+    @Test func everyEdgeCanHaveButtonsWithTheirOwnZones() {
+        guard case .controls(let shape) = full(.buttons).surface else { return }
+        #expect(shape.part(x: 0.9, y: 0.95) == .button(3))
+        #expect(shape.part(x: 0.1, y: 0.05) == .button(4))
+        #expect(shape.part(x: 0.05, y: 0.75) == .button(8))
+        #expect(shape.part(x: 0.05, y: 0.25) == .button(11))
+        #expect(shape.part(x: 0.95, y: 0.55) == .button(13))
+        #expect(shape.part(x: 0.5, y: 0.5) == .trackpad)
+        #expect(shape.part(x: 0.16, y: 0.22) == .trackpad)
+    }
+
+    @Test func aPadWithEverythingOffIsAllTrackpad() {
+        guard case .controls(let shape) = full(.off).surface else { return }
+        for (x, y) in [(0.0, 0.0), (1, 1), (0, 1), (0.5, 0), (1, 0.5)] {
+            #expect(shape.part(x: x, y: y) == .trackpad)
+        }
+    }
+
+    @Test(arguments: [PadEdge.top, .bottom, .left, .right])
+    func eachEdgeSlidesAlongItsOwnDirection(edge: PadEdge) {
+        var pad = PadMachine(surface: full(.slider).surface)
+        pad.press()
+        let depth = edge == .top || edge == .right ? 0.97 : 0.03
+        func at(_ place: Double, _ phase: Touch.Phase = .touching) -> [Touch] {
+            [edge.isHorizontal ? touch(1, phase, x: place, y: depth) : touch(1, phase, x: depth, y: place)]
+        }
+        #expect(pad.touches(at(0.4, .began)) == nil)
+        #expect(pad.touches(at(0.48)) == .slid(edge, steps: 1))
+        #expect(pad.touches(at(0.59)) == .slid(edge, steps: 2))
+        #expect(pad.touches(at(0.47)) == .slid(edge, steps: -2))
+        #expect(pad.touches([]) == nil)
+    }
+
+    @Test func leavingAHorizontalSliderHandsThePointerBack() {
+        var pad = PadMachine(surface: full(.slider).surface)
+        pad.press()
+        _ = pad.touches([touch(1, .began, x: 0.5, y: 0.05)])
+        #expect(pad.touches([touch(x: 0.5, y: 0.2)]) == nil)
+        #expect(!pad.isTracking)
+    }
+
+    @Test func mediaMovesInMuchSmallerSteps() {
+        var pad = PadMachine(surface: full(.slider, slider: .media).surface)
+        pad.press()
+        _ = pad.touches([touch(1, .began, x: 0.4, y: 0.03)])
+        _ = pad.touches([touch(x: 0.45, y: 0.03)])
+        #expect(pad.touches([touch(x: 0.5012, y: 0.03)]) == .slid(.bottom, steps: 10))
+    }
+
+    @Test func zonesKnowTheirEdgeAndWidth() {
+        var layout = full(.buttons)
+        layout.setZone(4, Zone(width: 3))
+        layout.setZone(8, Zone(width: 3))
+        #expect(layout.edge(of: 13) == .right)
+        #expect(layout.owner(of: 6) == 4)
+        #expect(layout.columns(of: 4) == 3)
+        #expect(layout.maxColumns(at: 6) == 2)
+        #expect(layout.columns(of: 8) == 1)
+        #expect(layout.maxColumns(at: 9) == 1)
+        layout.controls[.bottom].kind = .slider
+        #expect(layout.owner(of: 6) == 4)
+        layout.controls[.right].buttons = 2
+        #expect(layout.owner(of: 15) == 13)
+        layout.style = .grid
+        #expect(layout.edge(of: 13) == nil)
+        #expect(layout.owner(of: 15) == 11)
     }
 
     @Test func copiesAndSharedFilesKeepTheStyle() throws {
         var layout = layout
-        layout.controls.buttons = 4
+        layout.controls[.top].buttons = 4
         #expect(layout.copy(named: "B").surface == layout.surface)
         let file = try JSONEncoder().encode(LayoutFile(exporting: [layout], home: "/Users/a"))
         #expect(try LayoutFile.read(file, home: "/Users/b")[0].surface == layout.surface)

@@ -49,6 +49,8 @@ extension MediaKey {
         case .mute: Strings.mute
         case .brightnessDown: Strings.brightnessDown
         case .brightnessUp: Strings.brightnessUp
+        case .keyboardDown: Strings.keyboardDown
+        case .keyboardUp: Strings.keyboardUp
         }
     }
 
@@ -62,6 +64,8 @@ extension MediaKey {
         case .mute: "speaker.slash"
         case .brightnessDown: "sun.min"
         case .brightnessUp: "sun.max"
+        case .keyboardDown: "light.min"
+        case .keyboardUp: "light.max"
         }
     }
 }
@@ -90,6 +94,8 @@ extension EdgeSlider {
         case .off: Strings.off
         case .volume: Strings.volume
         case .brightness: Strings.brightness
+        case .keyboard: Strings.keyboardLight
+        case .media: Strings.mediaSlider
         }
     }
 
@@ -98,6 +104,29 @@ extension EdgeSlider {
         case .off: "slash.circle"
         case .volume: "speaker.wave.2"
         case .brightness: "sun.max"
+        case .keyboard: "light.max"
+        case .media: "clock"
+        }
+    }
+}
+
+extension PadEdge {
+    var title: String {
+        switch self {
+        case .top: Strings.top
+        case .bottom: Strings.bottomPlace
+        case .left: Strings.left
+        case .right: Strings.right
+        }
+    }
+}
+
+extension EdgePart.Kind {
+    var title: String {
+        switch self {
+        case .off: Strings.off
+        case .slider: Strings.slider
+        case .buttons: Strings.buttons
         }
     }
 }

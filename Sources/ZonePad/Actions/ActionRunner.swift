@@ -107,6 +107,8 @@ extension MediaKey {
         case .playPause: 16
         case .next: 17
         case .previous: 18
+        case .keyboardUp: 21
+        case .keyboardDown: 22
         }
     }
 

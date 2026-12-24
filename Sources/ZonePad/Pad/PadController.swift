@@ -20,6 +20,12 @@ final class PadController {
     private enum Mode { case off, alwaysOn, hold }
     private enum Pause { case sleep, otherUser, lockScreen }
 
+    /// A slide through media. Reading where it starts takes a moment, and a quick slide may end before that.
+    private struct Scrub {
+        let start: Task<MediaTime?, Never>
+        var steps = 0
+    }
+
     let model: PadModel
 
     private let touches = TouchReader()
@@ -38,6 +44,7 @@ final class PadController {
     private var hide: Task<Void, Never>?
     private var restCheck: Timer?
     private var lastFrame: TimeInterval = 0
+    private var scrub: Scrub?
     private var observers: [any NSObjectProtocol] = []
 
     /// True while the settings window records a shortcut, so the hold key can be part of it.
@@ -99,7 +106,7 @@ final class PadController {
         }
         keys.key = settings.holdKey
         pointer.swipeAxis = settings.swipe.axis
-        machine.edges = Set(PadEdge.allCases.filter { settings.slider(on: $0) != .off })
+        machine.edges = [.left: settings.leftEdge, .right: settings.rightEdge].filter { $0.value != .off }
         updateAlwaysOn()
     }
 
@@ -221,6 +228,7 @@ final class PadController {
 
     /// Ends whatever a finger is doing and frees the pointer.
     private func letGo() {
+        endScrub(jumps: true)
         machine.release()
         pointer.setTracking(false)
         restCheck?.invalidate()
@@ -254,7 +262,14 @@ final class PadController {
 
     private func readLevels() {
         guard model.layout.style == .controls else { return }
-        for slider in EdgeSlider.allCases { model.levels[slider] = SystemLevels.read(slider) }
+        let sliders = Set(PadEdge.allCases.map(model.slider))
+        for slider in sliders { model.levels[slider] = SystemLevels.read(slider) }
+        if sliders.contains(.media), scrub == nil {
+            Task {
+                let time = await NowPlaying.read()
+                if scrub == nil { model.media = time }
+            }
+        }
     }
 
     private func handle(_ frame: [Touch]) {
@@ -288,17 +303,17 @@ final class PadController {
         case .slid(let edge, let steps):
             model.highlighted = nil
             model.slidingEdge = edge
+            // First, so that showing the pad doesn't read the media a second time.
+            slide(model.slider(on: edge), steps: steps)
             showPad()
-            let layout = model.layout
-            slide(
-                layout.style == .controls
-                    ? layout.controls.slider(on: edge) : model.store.settings.slider(on: edge), steps: steps)
         case nil:
             if !machine.isTracking { settle() }
         }
     }
 
     private func settle() {
+        // A second finger gives the trackpad back, so it also cancels the jump.
+        endScrub(jumps: machine.state != .yielded)
         model.slidingEdge = nil
         if mode == .alwaysOn, model.isPadVisible {
             hidePadSoon()
@@ -368,6 +383,10 @@ final class PadController {
     }
 
     private func slide(_ slider: EdgeSlider, steps: Int) {
+        if slider == .media {
+            moveScrub(by: steps)
+            return
+        }
         guard let key = slider.key(up: steps > 0) else { return }
         tick(.alignment)
         run(Array(repeating: .media(key), count: abs(steps)), title: key.title)
@@ -375,6 +394,35 @@ final class PadController {
         Task {
             try? await Task.sleep(for: .milliseconds(80))
             readLevels()
+        }
+    }
+
+    private func moveScrub(by steps: Int) {
+        if scrub == nil {
+            tick(.alignment)
+            let start = Task { await NowPlaying.read() }
+            scrub = Scrub(start: start)
+        }
+        scrub?.steps += steps
+        Task { await showScrub() }
+    }
+
+    private func showScrub() async {
+        guard let start = scrub?.start else { return }
+        let time = await start.value
+        guard let scrub, scrub.start == start else { return }
+        model.media = time?.moved(by: scrub.steps)
+    }
+
+    /// The jump waits for the finger to lift, so a video doesn't load every place on the way.
+    private func endScrub(jumps: Bool) {
+        guard let ended = scrub else { return }
+        scrub = nil
+        Task {
+            guard let start = await ended.start.value else { return }
+            let end = jumps ? start.moved(by: ended.steps) : start
+            if jumps { NowPlaying.jump(to: end) }
+            if scrub == nil { model.media = end }
         }
     }
 
