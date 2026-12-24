@@ -48,6 +48,18 @@ enum Strings {
     static let duplicate = "Duplicate"
     static let delete = "Delete"
     static let layoutName = "Layout name"
+    static let controlPad = "Control pad"
+    static let layoutStyle = "Style"
+    static let styleGrid = "Button grid"
+    static let styleControls = "Control pad"
+    static let topButtons = "Top buttons"
+    static let trackpadArea = "Trackpad"
+    static let controlsHint =
+        "Click a button to change it. Slide along a side. The middle works as your normal trackpad."
+    static let alwaysOn = "Always on"
+    static let alwaysOnNote =
+        "Works without holding the key while ZonePad is open. Start in the middle to use the whole trackpad as usual."
+    static func alwaysOnNow(_ name: String) -> String { "\(name) is always on." }
     static let gridSize = "Grid size"
     static let moveUp = "Move up"
     static let moveDown = "Move down"
@@ -182,7 +194,8 @@ enum Strings {
     static let permissionTitle = "Allow ZonePad to work"
     static let permissionReason =
         "macOS needs your permission so ZonePad can hold the pointer still, stop accidental clicks and run your actions."
-    static let permissionPrivacy = "Touches are read only on this Mac, and only while you hold the key."
+    static let permissionPrivacy =
+        "Touches are read only on this Mac and never stored. That happens while you hold the key, or all the time if you turn on an always-on layout."
     static let openSettings = "Open System Settings"
     static let notNow = "Not now"
     static let stepOpen = "Open System Settings, Privacy & Security"

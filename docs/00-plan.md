@@ -15,7 +15,8 @@
 | 2c | Settings and more actions | Done, checked by the owner |
 | 2d | Automatic layout per app | Done, checked by the owner |
 | 2e | Edge sliders, several actions, wide zones, import and export, Magic Trackpad (`03-sliders-steps-sharing.md`) | Built, waiting for the hands-on check |
-| 2f | Later: ready-made layout templates, zones taller than one row | Not started |
+| 2f | Control pad and always on (`04-control-pad.md`) | Built, waiting for the hands-on check |
+| 2g | Later: ready-made layout templates, zones taller than one row | Not started |
 | 3 | Developer ID signing, notarization, updates | Postponed: starting free |
 | 4 | Performance and safety audit | Not started |
 | 5 | License, README, privacy note, icon, GitHub checks | Done. The owner creates the repository and the first release |
@@ -36,6 +37,8 @@
 - 2026-12-24: edge sliders are off until the user turns them on, so a tap near an edge never changes meaning by itself.
 - 2026-12-24: a failed step stops the rest, so a shortcut is never pressed in the wrong app.
 - 2026-12-24: an import lists every action before it is added, because layout files can come from strangers.
+- 2026-12-24: the owner asked for a control pad that can work without the key. This replaces the rule that touches are
+  read only during a hold: they are also read all the time, but only after the user turns on Always on.
 
 ## Accepted risks
 - MultitouchSupport is private, so a macOS update can break it. ZonePad then reports that it can't read the trackpad.

@@ -11,3 +11,4 @@ By design, ZonePad:
 - opens only `http` and `https` links
 - has no network code
 - turns off its pointer control when you release the key, or up to three seconds later if a scroll is still gliding
+- with Always on, controls the pointer only while one finger is on a button or slider, and pauses on the lock screen

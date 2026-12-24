@@ -8,6 +8,8 @@ import ZonePadCore
 final class HoldKeyMonitor {
     enum Signal: Equatable {
         case pressed, released, interrupted
+        /// Some key was pressed while the activation key was up.
+        case typed
     }
 
     /// Marks events ZonePad sends itself, so its own shortcuts don't count as another key.
@@ -59,7 +61,7 @@ final class HoldKeyMonitor {
     private func handle(_ event: NSEvent) {
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == Self.ownEventMark { return }
         guard event.type == .flagsChanged else {
-            if isHeld { onSignal?(.interrupted) }
+            onSignal?(isHeld ? .interrupted : .typed)
             return
         }
         let keys = ModifierKeys(flags: event.modifierFlags.rawValue, holdKey: key)

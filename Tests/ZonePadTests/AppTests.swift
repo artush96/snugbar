@@ -150,6 +150,13 @@ struct AppTests {
         }
     }
 
+    @Test func levelsAreSharesOrMissing() {
+        for slider in EdgeSlider.allCases {
+            if let level = SystemLevels.read(slider) { #expect((0...1).contains(level)) }
+        }
+        #expect(SystemLevels.read(.off) == nil)
+    }
+
     @Test func framesFromAnEndedSessionAreNotCurrent() {
         let relay = FrameRelay()
         let first = relay.open { _, _, _ in }
@@ -166,19 +173,20 @@ struct AppTests {
     func snapshots() throws {
         let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["ZONEPAD_SNAPSHOTS"]))
         let store = ConfigStore(file: folder.appending(path: "none.json"))
-        let first = store.configuration.layouts[0].id
+        let first = store.configuration.layouts[1].id
         store.edit {
             $0.link(LinkedApp(bundleID: "com.apple.Safari", name: "Safari"), to: first)
             $0.link(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"), to: first)
         }
         store.edit { $0.settings.rightEdge = .volume }
-        let apps = store.configuration.layouts[0].zones.compactMap(\.action).suffix(3)
+        let apps = store.configuration.layouts[1].zones.compactMap(\.action).suffix(3)
         store.edit {
             $0.update(first) {
                 $0.setZone(0, Zone(name: "Start work", action: .sequence(Array(apps)), width: 2))
             }
         }
         let model = PadModel(store: store)
+        model.layoutID = first
         model.highlighted = 0
         let blocked = PadModel(store: store)
         blocked.problem = .needsPermission
@@ -187,8 +195,20 @@ struct AppTests {
         }
         try save(OverlayContent(model: model), to: folder.appending(path: "overlay.png"))
         let sliding = PadModel(store: store)
+        sliding.layoutID = first
         sliding.slidingEdge = .right
         try save(OverlayContent(model: sliding), to: folder.appending(path: "slider.png"))
+        let controls = PadModel(store: store)
+        controls.levels = [.volume: 0.45, .brightness: 0.8]
+        controls.slidingEdge = .right
+        controls.isAlwaysOn = true
+        try save(OverlayContent(model: controls), to: folder.appending(path: "controls.png"))
+        try save(menu(controls), to: folder.appending(path: "menu-controls.png"))
+        let pad = store.configuration.layouts[0].id
+        try save(
+            SettingsView(store: store, startLayout: pad, setSuspended: { _ in }, tab: .layouts)
+                .frame(width: Theme.Size.settingsWindow.width, height: 1180),
+            to: folder.appending(path: "controls-editor.png"))
         try save(menu(model), to: folder.appending(path: "menu.png"))
         try save(menu(blocked), to: folder.appending(path: "menu-permission.png"))
         try save(

@@ -77,6 +77,8 @@ extension PadLayout {
             }
             return changed.action == nil ? Zone(width: zone.width) : changed
         }
-        return PadLayout(id: id ?? self.id, name: name, grid: grid, zones: zones, apps: apps)
+        return PadLayout(
+            id: id ?? self.id, name: name, style: style, grid: grid, controls: controls, zones: zones,
+            apps: apps)
     }
 }

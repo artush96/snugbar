@@ -4,7 +4,7 @@ import Testing
 
 struct PadMachineTests {
     private func machine(held: Bool = true) -> PadMachine {
-        var machine = PadMachine(shape: PadShape(grid: .large))
+        var machine = PadMachine(surface: .grid(PadShape(grid: .large)))
         if held { machine.press() }
         return machine
     }
@@ -134,7 +134,7 @@ struct PadMachineTests {
     @Test func changingTheGridAbandonsAChoice() {
         var pad = machine()
         _ = pad.touches([touch(1, .began)])
-        pad.setShape(PadShape(grid: .small))
+        pad.setSurface(.grid(PadShape(grid: .small)))
         #expect(pad.touches([touch(1, .ended)]) == nil)
         #expect(pad.touches([touch(2, .began, x: 0.9, y: 0.1)]) == .entered(zone: 5))
     }
@@ -186,7 +186,7 @@ struct PadMachineTests {
     }
 
     @Test func aWideZoneIsOneZone() {
-        var pad = PadMachine(shape: PadShape(grid: .large, widths: [2]))
+        var pad = PadMachine(surface: .grid(PadShape(grid: .large, widths: [2])))
         pad.press()
         #expect(pad.touches([touch(1, .began, x: 0.1)]) == .entered(zone: 0))
         #expect(pad.touches([touch(1, .touching, x: 0.45)]) == nil)

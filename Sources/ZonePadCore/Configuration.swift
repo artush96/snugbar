@@ -2,7 +2,8 @@ import Foundation
 
 /// Everything the user can set up. There is always at least one layout.
 public struct Configuration: Codable, Equatable, Sendable {
-    public static let currentVersion = 1
+    /// 2 added the control pad.
+    public static let currentVersion = 2
     public static let maxLayouts = 20
     public static let maxAppsPerLayout = 20
 
@@ -56,6 +57,11 @@ public struct Configuration: Codable, Equatable, Sendable {
         if let bundleID, let own = layout(linkedTo: bundleID) { return own }
         if settings.startLayout == .lastUsed, let index = index(of: lastUsed) { return layouts[index] }
         return layouts[0]
+    }
+
+    /// Only a control pad can be always on: a grid would leave no room for the normal trackpad.
+    public var alwaysOnLayout: PadLayout? {
+        layouts.first { $0.id == settings.alwaysOn && $0.style == .controls }
     }
 
     public func layout(linkedTo bundleID: String) -> PadLayout? {

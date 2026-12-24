@@ -149,7 +149,7 @@ struct LayoutsTab: View {
                 TextBox(title: Strings.layoutName, prompt: Strings.layoutName, text: name)
                 FilledButton(title: Strings.duplicate, kind: .plain) {
                     add(
-                        PadLayout(name: Strings.copyName(layout.name), grid: layout.grid, zones: layout.zones)
+                        layout.copy(named: Strings.copyName(layout.name))
                     )
                 }
                 .disabled(!store.configuration.canAddLayout)
@@ -160,16 +160,15 @@ struct LayoutsTab: View {
                 .disabled(!store.configuration.canDeleteLayout)
                 .opacity(store.configuration.canDeleteLayout ? 1 : 0.4)
             }
-            HStack(spacing: Theme.Space.small) {
-                Text(Strings.gridSize).font(Theme.Typeface.label)
-                ForEach(PadGrid.choices, id: \.self) { grid in
-                    ChoiceButton(isOn: layout.grid == grid, fill: Theme.Palette.ink) {
-                        let id = layout.id
-                        store.edit { $0.update(id) { $0.grid = grid } }
-                    } content: {
-                        Text("\(grid.columns) × \(grid.rows)")
-                    }
-                }
+            choices(Strings.layoutStyle, PadLayout.Style.allCases, \.style) {
+                $0 == .grid ? Strings.styleGrid : Strings.styleControls
+            }
+            if layout.style == .grid {
+                choices(Strings.gridSize, PadGrid.choices, \.grid) { "\($0.columns) × \($0.rows)" }
+            } else {
+                choices(Strings.topButtons, ControlPad.buttonChoices, \.controls.buttons) { "\($0)" }
+                choices(Strings.leftEdge, EdgeSlider.allCases, \.controls.left) { $0.title }
+                choices(Strings.rightEdge, EdgeSlider.allCases, \.controls.right) { $0.title }
             }
             ZoneBoard(
                 layout: layout, layouts: store.configuration.layouts, selected: selectedZone,
@@ -179,9 +178,38 @@ struct LayoutsTab: View {
                     store.edit { $0.update(id) { $0.swapZones(first, second) } }
                     zone = second
                 })
-            Text(Strings.zonesHint).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+            Text(layout.style == .grid ? Strings.zonesHint : Strings.controlsHint).font(Theme.Typeface.note)
+                .foregroundStyle(Theme.Palette.onWindowMuted)
+            if layout.style == .controls { alwaysOnSwitch }
             LinkedApps(store: store, layout: layout)
         }
+    }
+
+    private func choices<Value: Hashable>(
+        _ title: String, _ values: [Value], _ path: WritableKeyPath<PadLayout, Value> & Sendable,
+        label: @escaping (Value) -> String
+    ) -> some View {
+        HStack(spacing: Theme.Space.small) {
+            Text(title).font(Theme.Typeface.label).frame(width: Theme.Size.rowTitle, alignment: .leading)
+            ForEach(values, id: \.self) { value in
+                ChoiceButton(isOn: layout[keyPath: path] == value, fill: Theme.Palette.ink) {
+                    let id = layout.id
+                    store.edit { $0.update(id) { $0[keyPath: path] = value } }
+                } content: {
+                    Text(label(value))
+                }
+                .accessibilityLabel("\(title), \(label(value))")
+            }
+        }
+    }
+
+    private var alwaysOnSwitch: some View {
+        let id = layout.id
+        return SwitchRow(
+            title: Strings.alwaysOn, note: Strings.alwaysOnNote,
+            isOn: Binding(
+                get: { store.settings.alwaysOn == id },
+                set: { isOn in store.edit { $0.settings.alwaysOn = isOn ? id : nil } }))
     }
 
     private var name: Binding<String> {
@@ -207,8 +235,44 @@ private struct ZoneBoard: View {
     let select: (Int) -> Void
     let swap: (Int, Int) -> Void
 
-    var body: some View {
+    private var height: CGFloat {
+        guard layout.style == .grid else { return Theme.Size.controlsEditor }
         let rows = CGFloat(layout.grid.rows)
+        return rows * Theme.Size.editorRow + (rows - 1) * Theme.Space.small
+    }
+
+    var body: some View {
+        Group {
+            if layout.style == .grid {
+                buttons
+            } else {
+                ControlPadFrame(controls: layout.controls, spacing: Theme.Space.small) {
+                    buttons
+                } slider: { edge in
+                    let slider = layout.controls.slider(on: edge)
+                    Image(systemName: slider.symbol)
+                        .font(Theme.Typeface.zoneIcon)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(
+                            Theme.Palette.quiet, in: RoundedRectangle(cornerRadius: Theme.Radius.zone)
+                        )
+                        .accessibilityLabel(slider.title)
+                } trackpad: {
+                    Text(Strings.trackpadArea)
+                        .font(Theme.Typeface.label)
+                        .foregroundStyle(Theme.Palette.onWindowMuted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(
+                            Theme.Palette.sidebar, in: RoundedRectangle(cornerRadius: Theme.Radius.zone))
+                }
+            }
+        }
+        .frame(height: height)
+        .padding(Theme.Space.medium)
+        .background(Theme.Palette.trackpad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+    }
+
+    private var buttons: some View {
         ZoneGrid(shape: layout.shape, spacing: Theme.Space.small) {
             ForEach(layout.shape.visibleZones, id: \.self) { index in
                 cell(index)
@@ -227,9 +291,6 @@ private struct ZoneBoard: View {
                     .accessibilityAction { select(index) }
             }
         }
-        .frame(height: rows * Theme.Size.editorRow + (rows - 1) * Theme.Space.small)
-        .padding(Theme.Space.medium)
-        .background(Theme.Palette.trackpad, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 
     private func cell(_ index: Int) -> some View {
@@ -237,7 +298,7 @@ private struct ZoneBoard: View {
         return VStack(alignment: .leading) {
             ZoneIcon(zone: zone, size: 24)
             Spacer(minLength: Theme.Space.small)
-            Text(zone.title(in: layouts)).font(Theme.Typeface.label).lineLimit(2)
+            Text(zone.title(in: layouts)).font(Theme.Typeface.label).lineLimit(layout.style == .grid ? 2 : 1)
         }
         .foregroundStyle(zone.action == nil ? Theme.Palette.onWindowMuted : Theme.Palette.ink)
         .padding(Theme.Space.medium)

@@ -1,6 +1,7 @@
 # ZonePad
 
-macOS menu bar app. Hold a key (Right Command by default) and the trackpad becomes a grid of buttons. An action runs when the
+macOS menu bar app. Hold a key (Right Command by default) and the trackpad becomes a grid of buttons. A control pad
+(buttons on top, sliders at the sides, trackpad in the middle) can also work without the key. An action runs when the
 finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 
 ## Commands
@@ -17,8 +18,9 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - `docs/00-plan.md` is the plan. `docs/NN-*.md` holds one document per feature.
 
 ## Hard constraints
-- Read the trackpad only while the key is held. Never log or store key codes, touch positions or app names.
-- The event tap is enabled only during a hold and the glide after a swipe, and must fail open: a stuck pointer is the worst bug we can ship.
+- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
+- The event tap is enabled only during a hold, the glide after a swipe, and a touch on a button or slider of an
+  always-on pad (plus 0.4 s for a late click). It must fail open: a stuck pointer is the worst bug we can ship.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load MultitouchSupport with `dlopen` and handle missing symbols. Never link it.

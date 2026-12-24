@@ -42,20 +42,31 @@ public struct LinkedApp: Codable, Equatable, Identifiable, Sendable {
 }
 
 public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
+    public enum Style: String, Codable, CaseIterable, Sendable {
+        case grid, controls
+    }
+
     public static let maxNameLength = 30
     /// Every layout stores this many zones, so a smaller grid hides zones without losing them.
     public static let capacity = 12
 
     public let id: UUID
     public var name: String
+    public var style: Style
+    /// Used by the grid style. Both styles keep their setup, so switching back loses nothing.
     public var grid: PadGrid
+    /// Used by the controls style.
+    public var controls: ControlPad
     public private(set) var zones: [Zone]
     /// Changed only through `Configuration`, which keeps each app on one layout.
     public internal(set) var apps: [LinkedApp]
 
     public init(
-        id: UUID = UUID(), name: String, grid: PadGrid = .large, zones: [Zone] = [], apps: [LinkedApp] = []
+        id: UUID = UUID(), name: String, style: Style = .grid, grid: PadGrid = .large,
+        controls: ControlPad = ControlPad(), zones: [Zone] = [], apps: [LinkedApp] = []
     ) {
+        self.style = style
+        self.controls = controls
         self.apps = apps
         self.id = id
         self.name = String(name.prefix(Self.maxNameLength))
@@ -68,12 +79,29 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
         self.init(
             id: try values.decode(UUID.self, forKey: .id),
             name: try values.decode(String.self, forKey: .name),
+            style: (try? values.decode(Style.self, forKey: .style)) ?? .grid,
             grid: (try? values.decode(PadGrid.self, forKey: .grid)) ?? .large,
+            controls: (try? values.decode(ControlPad.self, forKey: .controls)) ?? ControlPad(),
             zones: try values.decode([Zone].self, forKey: .zones),
             apps: (try? values.decode([LinkedApp].self, forKey: .apps)) ?? [])
     }
 
-    public var shape: PadShape { PadShape(grid: grid, widths: zones.prefix(grid.zoneCount).map(\.width)) }
+    /// The buttons: the whole grid, or the top row of a control pad.
+    public var shape: PadShape {
+        let grid = style == .grid ? grid : PadGrid(columns: controls.buttons, rows: 1)
+        return PadShape(grid: grid, widths: zones.prefix(grid.zoneCount).map(\.width))
+    }
+
+    public var surface: PadSurface {
+        guard style == .controls else { return .grid(shape) }
+        let sliders = PadEdge.allCases.filter { controls.slider(on: $0) != .off }
+        return .controls(ControlPadShape(buttons: shape, sliders: Set(sliders)))
+    }
+
+    /// The same layout under a new name, without its linked apps.
+    public func copy(named name: String) -> PadLayout {
+        PadLayout(name: name, style: style, grid: grid, controls: controls, zones: zones)
+    }
 
     public mutating func setZone(_ index: Int, _ zone: Zone) {
         guard zones.indices.contains(index) else { return }

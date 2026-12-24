@@ -34,7 +34,7 @@ Ready, paused, needs permission, trackpad unavailable, pointer hold refused, act
 network, so loading and offline are N/A.
 
 ## Privacy
-Nothing leaves the Mac and nothing is stored except the on/off switch. ZonePad learns that another key was pressed,
+Nothing leaves the Mac. See `PRIVACY.md` for what is stored. ZonePad learns that another key was pressed,
 never which one.
 
 ## Hands-on check

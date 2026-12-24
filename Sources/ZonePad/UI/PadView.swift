@@ -9,8 +9,32 @@ struct PadView: View {
     let layouts: [PadLayout]
     let highlighted: Int?
     var style = Style.overlay
+    var slidingEdge: PadEdge?
+    var levels: [EdgeSlider: Double] = [:]
 
     var body: some View {
+        if layout.style == .controls {
+            ControlPadFrame(controls: layout.controls, spacing: gap) {
+                buttons
+            } slider: { edge in
+                let slider = layout.controls.slider(on: edge)
+                SliderCell(
+                    slider: slider, level: levels[slider], isActive: edge == slidingEdge,
+                    isLarge: style == .overlay)
+            } trackpad: {
+                RoundedRectangle(
+                    cornerRadius: style == .overlay ? Theme.Radius.zone : Theme.Radius.control / 2
+                )
+                .fill(Theme.Palette.trackpadArea)
+                .accessibilityElement()
+                .accessibilityLabel(Strings.trackpadArea)
+            }
+        } else {
+            buttons
+        }
+    }
+
+    private var buttons: some View {
         ZoneGrid(shape: layout.shape, spacing: gap) {
             ForEach(layout.shape.visibleZones, id: \.self) { index in
                 ZoneCell(
@@ -21,6 +45,34 @@ struct PadView: View {
     }
 
     private var gap: CGFloat { style == .overlay ? Theme.Space.small : Theme.Space.small / 2 }
+}
+
+/// A slider of a control pad, filled up to the current level.
+private struct SliderCell: View {
+    let slider: EdgeSlider
+    let level: Double?
+    let isActive: Bool
+    let isLarge: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            isLarge ? Theme.Palette.zone : Theme.Palette.zoneRaised
+            GeometryReader { area in
+                (isActive ? Theme.Palette.accent : Theme.Palette.sliderFill)
+                    .frame(height: area.size.height * (level ?? 0))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            Image(systemName: slider.symbol)
+                .font(.system(size: isLarge ? 20 : 12))
+                .foregroundStyle(isActive && (level ?? 0) > 0.5 ? Theme.Palette.ink : Theme.Palette.onPad)
+                .frame(maxHeight: .infinity)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: isLarge ? Theme.Radius.zone : Theme.Radius.control / 2))
+        .animation(.snappy(duration: 0.15), value: level)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(slider.title)
+        .accessibilityValue(level.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "")
+    }
 }
 
 private struct ZoneCell: View {

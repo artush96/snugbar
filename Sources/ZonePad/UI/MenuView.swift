@@ -47,7 +47,8 @@ struct MenuView: View {
     private var status: String {
         guard model.isEnabled else { return Strings.paused }
         return model.problem.map(Strings.problem)
-            ?? Strings.ready(model.store.settings.holdKey.title.lowercased())
+            ?? (model.isAlwaysOn ? Strings.alwaysOnNow(model.layout.name) + " " : "")
+            + Strings.ready(model.store.settings.holdKey.title.lowercased())
     }
 
     @ViewBuilder private var fixButton: some View {

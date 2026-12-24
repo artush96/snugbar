@@ -6,8 +6,19 @@ import ZonePadCore
 final class PadController {
     /// Quick shortcuts such as Right Command-C finish before this, so the pad doesn't flash.
     private static let revealDelay = Duration.milliseconds(140)
+    /// How long an always-on pad stays on screen after use.
+    private static let showTime = Duration.milliseconds(900)
+    /// Fingers that land this soon after a key press are probably still typing, in seconds.
+    private static let typingPause = 0.5
+    private static let wakeDelay = Duration.milliseconds(1500)
+    private static let restCheckInterval = 0.25
+    /// A finger that is down is reported many times a second. This much silence means the report was lost.
+    private static let silenceLimit = 0.5
     private static let enabledKey = "isEnabled"
     private static let lastLayoutKey = "lastLayout"
+
+    private enum Mode { case off, alwaysOn, hold }
+    private enum Pause { case sleep, otherUser, lockScreen }
 
     let model: PadModel
 
@@ -17,8 +28,16 @@ final class PadController {
     private let runner: any ActionRunning
     private let defaults: UserDefaults
     private var lastUsedLayout: UUID?
-    private var machine = PadMachine(shape: PadShape(grid: .large))
+    private var machine = PadMachine(surface: .grid(PadShape(grid: .large)))
+    private var mode = Mode.off
+    private var isRunning = false
+    private var pauses: Set<Pause> = []
+    /// A control pad reached with "Go to layout" from the one chosen in settings.
+    private var jump: (from: UUID, to: UUID)?
     private var reveal: Task<Void, Never>?
+    private var hide: Task<Void, Never>?
+    private var restCheck: Timer?
+    private var lastFrame: TimeInterval = 0
     private var observers: [any NSObjectProtocol] = []
 
     /// True while the settings window records a shortcut, so the hold key can be part of it.
@@ -34,8 +53,9 @@ final class PadController {
         lastUsedLayout = defaults.string(forKey: Self.lastLayoutKey).flatMap(UUID.init)
         model.layoutID = model.store.configuration.startLayout(forApp: nil, lastUsed: lastUsedLayout).id
         keys.onSignal = { [weak self] in self?.handle($0) }
+        touches.onDevicesChanged = { [weak self] in self?.restartAlwaysOn() }
         followSettings()
-        endHoldWhenSessionPauses()
+        pauseWithTheSession()
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -59,11 +79,15 @@ final class PadController {
             return
         }
         model.problem = nil
+        isRunning = true
         keys.start()
+        updateAlwaysOn()
     }
 
     func stop() {
+        isRunning = false
         keys.stop()
+        updateAlwaysOn()
         pointer.uninstall()
     }
 
@@ -76,33 +100,32 @@ final class PadController {
         keys.key = settings.holdKey
         pointer.swipeAxis = settings.swipe.axis
         machine.edges = Set(PadEdge.allCases.filter { settings.slider(on: $0) != .off })
+        updateAlwaysOn()
     }
 
     private func handle(_ signal: HoldKeyMonitor.Signal) {
         switch signal {
         case .pressed:
             if !isSuspended { beginHold() }
-        case .released:
-            machine.release()
+        case .released, .interrupted:
             endHold()
-        case .interrupted:
-            machine.otherKey()
-            endHold()
+        case .typed:
+            machine.quietUntil = now + Self.typingPause
         }
     }
 
+    // MARK: Holding the key
+
     private func beginHold() {
-        do {
-            try touches.start { [weak self] in self?.handle($0) }
-        } catch {
-            Log.input.error("Trackpad unavailable: \(String(describing: error), privacy: .public)")
-            model.problem = .trackpadUnavailable
-            return
-        }
-        model.problem = nil
+        guard mode != .hold, readTrackpad() else { return }
+        letGo()
+        mode = .hold
+        model.isAlwaysOn = false
         let frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         model.layoutID = model.store.configuration.startLayout(forApp: frontApp, lastUsed: lastUsedLayout).id
-        machine.setShape(model.layout.shape)
+        machine.allowsSwipes = true
+        machine.quietUntil = 0
+        machine.setSurface(model.layout.surface)
         machine.press()
         pointer.begin()
         reveal = Task { [weak self] in
@@ -113,10 +136,97 @@ final class PadController {
     }
 
     private func endHold() {
+        guard mode == .hold else { return }
         reveal?.cancel()
         reveal = nil
-        touches.stop()
+        letGo()
         pointer.end()
+        mode = .off
+        updateAlwaysOn()
+        if mode == .off { touches.stop() }
+    }
+
+    // MARK: Always on
+
+    /// The control pad to run without the key, if any.
+    private var alwaysOnLayout: PadLayout? {
+        guard let chosen = model.store.configuration.alwaysOnLayout else { return nil }
+        guard let jump, jump.from == chosen.id else { return chosen }
+        return model.layouts.first { $0.id == jump.to && $0.style == .controls } ?? chosen
+    }
+
+    /// Starts, changes or ends always on, whichever the settings and the Mac's state ask for.
+    private func updateAlwaysOn() {
+        guard mode != .hold else { return }
+        guard isRunning, pauses.isEmpty, let layout = alwaysOnLayout else {
+            guard mode == .alwaysOn else { return }
+            letGo()
+            touches.stop()
+            mode = .off
+            model.isAlwaysOn = false
+            return
+        }
+        if mode == .off {
+            guard readTrackpad() else { return }
+            machine.allowsSwipes = false
+            machine.setSurface(layout.surface)
+            machine.press()
+            mode = .alwaysOn
+            model.isAlwaysOn = true
+        } else if machine.surface != layout.surface {
+            machine.setSurface(layout.surface)
+        }
+        model.layoutID = layout.id
+    }
+
+    /// Reads a changed set of trackpads, or the same ones again after sleep.
+    private func restartAlwaysOn() {
+        guard mode == .alwaysOn else { return }
+        letGo()
+        touches.stop()
+        mode = .off
+        updateAlwaysOn()
+    }
+
+    private func pause(_ reason: Pause) {
+        pauses.insert(reason)
+        keys.endHold()
+        updateAlwaysOn()
+    }
+
+    /// The trackpad needs a moment after waking before it reports touches again.
+    private func resume(_ reason: Pause) {
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.wakeDelay)
+            self?.pauses.remove(reason)
+            self?.updateAlwaysOn()
+        }
+    }
+
+    // MARK: Touches
+
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    private func readTrackpad() -> Bool {
+        do {
+            try touches.start { [weak self] in self?.handle($0) }
+        } catch {
+            Log.input.error("Trackpad unavailable: \(String(describing: error), privacy: .public)")
+            model.problem = .trackpadUnavailable
+            return false
+        }
+        if model.problem == .trackpadUnavailable { model.problem = nil }
+        return true
+    }
+
+    /// Ends whatever a finger is doing and frees the pointer.
+    private func letGo() {
+        machine.release()
+        pointer.setTracking(false)
+        restCheck?.invalidate()
+        restCheck = nil
+        hide?.cancel()
+        hide = nil
         model.highlighted = nil
         model.slidingEdge = nil
         model.isPadVisible = false
@@ -124,20 +234,51 @@ final class PadController {
 
     private func showPad() {
         guard machine.isPadActive else { return }
+        hide?.cancel()
+        hide = nil
+        if !model.isPadVisible { readLevels() }
         model.isPadVisible = true
     }
 
+    /// An always-on pad shows what happened and then gets out of the way.
+    private func hidePadSoon() {
+        guard hide == nil else { return }
+        hide = Task { [weak self] in
+            try? await Task.sleep(for: Self.showTime)
+            guard !Task.isCancelled, let self else { return }
+            self.hide = nil
+            self.model.isPadVisible = false
+            self.model.highlighted = nil
+        }
+    }
+
+    private func readLevels() {
+        guard model.layout.style == .controls else { return }
+        for slider in EdgeSlider.allCases { model.levels[slider] = SystemLevels.read(slider) }
+    }
+
     private func handle(_ frame: [Touch]) {
-        let event = machine.touches(frame)
-        pointer.setTracking(machine.isTracking)
+        lastFrame = now
+        let event = machine.touches(frame, at: lastFrame)
+        if case .fired = event {
+            pointer.expectLateClick()
+        } else if machine.state == .yielded {
+            pointer.forgetLateClick()
+        }
+        followTracking()
         switch event {
         case .entered(let zone):
-            showPad()
+            if mode == .hold { showPad() }
             let hasAction = model.layout.zones[zone].action != nil
             model.highlighted = hasAction ? zone : nil
             if hasAction { tick(.alignment) }
         case .fired(let zone):
-            model.highlighted = nil
+            if mode == .alwaysOn {
+                showPad()
+                hidePadSoon()
+            } else {
+                model.highlighted = nil
+            }
             fire(model.layout.zones[zone])
         case .swiped(let direction):
             guard let step = model.store.settings.swipe.step(for: direction),
@@ -148,13 +289,45 @@ final class PadController {
             model.highlighted = nil
             model.slidingEdge = edge
             showPad()
-            slide(model.store.settings.slider(on: edge), steps: steps)
+            let layout = model.layout
+            slide(
+                layout.style == .controls
+                    ? layout.controls.slider(on: edge) : model.store.settings.slider(on: edge), steps: steps)
         case nil:
-            if !machine.isTracking {
-                model.highlighted = nil
-                model.slidingEdge = nil
-            }
+            if !machine.isTracking { settle() }
         }
+    }
+
+    private func settle() {
+        model.slidingEdge = nil
+        if mode == .alwaysOn, model.isPadVisible {
+            hidePadSoon()
+        } else {
+            model.highlighted = nil
+        }
+    }
+
+    /// Holds the pointer while a finger is busy, and makes sure it is never held for longer.
+    private func followTracking() {
+        pointer.setTracking(machine.isTracking)
+        guard machine.isTracking else {
+            restCheck?.invalidate()
+            restCheck = nil
+            return
+        }
+        guard restCheck == nil else { return }
+        let timer = Timer(timeInterval: Self.restCheckInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkRest() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        restCheck = timer
+    }
+
+    private func checkRest() {
+        machine.expire(at: now)
+        if mode == .alwaysOn, now - lastFrame > Self.silenceLimit { machine.forgetTouches() }
+        followTracking()
+        if !machine.isTracking { settle() }
     }
 
     private func show(_ layout: PadLayout, step: Int) {
@@ -162,7 +335,8 @@ final class PadController {
         model.layoutID = layout.id
         lastUsedLayout = layout.id
         defaults.set(layout.id.uuidString, forKey: Self.lastLayoutKey)
-        machine.setShape(layout.shape)
+        machine.setSurface(layout.surface)
+        readLevels()
         showPad()
         tick(.levelChange)
     }
@@ -171,16 +345,37 @@ final class PadController {
         guard let action = zone.action else { return }
         if case .goToLayout(let id) = action {
             guard let index = model.store.configuration.index(of: id) else { return }
+            if mode == .alwaysOn {
+                jumpAlwaysOn(to: model.layouts[index])
+                return
+            }
             show(model.layouts[index], step: index < model.layoutIndex ? -1 : 1)
             return
         }
         run([action], title: zone.title(in: model.layouts))
     }
 
+    /// Always on can only move to another control pad: a grid would leave no room for the normal trackpad.
+    private func jumpAlwaysOn(to layout: PadLayout) {
+        guard layout.style == .controls, let chosen = model.store.settings.alwaysOn else {
+            NSSound.beep()
+            return
+        }
+        jump = (chosen, layout.id)
+        model.highlighted = nil
+        updateAlwaysOn()
+        readLevels()
+    }
+
     private func slide(_ slider: EdgeSlider, steps: Int) {
         guard let key = slider.key(up: steps > 0) else { return }
         tick(.alignment)
         run(Array(repeating: .media(key), count: abs(steps)), title: key.title)
+        // macOS changes the level a moment after the key.
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            readLevels()
+        }
     }
 
     private func run(_ actions: [ZoneAction], title: String) {
@@ -200,15 +395,22 @@ final class PadController {
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
 
-    private func endHoldWhenSessionPauses() {
-        let center = NSWorkspace.shared.notificationCenter
-        let names = [
-            NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
-            NSWorkspace.sessionDidResignActiveNotification,
+    private func pauseWithTheSession() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let session = DistributedNotificationCenter.default()
+        let events: [(NotificationCenter, Notification.Name, Pause, isPause: Bool)] = [
+            (workspace, NSWorkspace.willSleepNotification, .sleep, true),
+            (workspace, NSWorkspace.screensDidSleepNotification, .sleep, true),
+            (workspace, NSWorkspace.didWakeNotification, .sleep, false),
+            (workspace, NSWorkspace.screensDidWakeNotification, .sleep, false),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, .otherUser, true),
+            (workspace, NSWorkspace.sessionDidBecomeActiveNotification, .otherUser, false),
+            (session, Notification.Name("com.apple.screenIsLocked"), .lockScreen, true),
+            (session, Notification.Name("com.apple.screenIsUnlocked"), .lockScreen, false),
         ]
-        observers = names.map { name in
+        observers = events.map { center, name, reason, isPause in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.keys.endHold() }
+                MainActor.assumeIsolated { isPause ? self?.pause(reason) : self?.resume(reason) }
             }
         }
     }

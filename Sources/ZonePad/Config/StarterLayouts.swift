@@ -4,7 +4,7 @@ import ZonePadCore
 extension Configuration {
     @MainActor static let starter: Configuration = {
         do {
-            return try Configuration(layouts: [.everyday, .editing])
+            return try Configuration(layouts: [.controlPad, .everyday, .editing])
         } catch {
             preconditionFailure("The starter layouts must be valid")
         }
@@ -12,6 +12,14 @@ extension Configuration {
 }
 
 extension PadLayout {
+    /// Media buttons on top, brightness on the left, volume on the right.
+    @MainActor static let controlPad = PadLayout(
+        name: Strings.controlPad, style: .controls,
+        zones: [
+            .init(action: .media(.previous)), .init(action: .media(.playPause)), .init(action: .media(.next)),
+            preset(.screenshotArea),
+        ])
+
     @MainActor static let everyday = PadLayout(
         name: Strings.everyday,
         zones: [

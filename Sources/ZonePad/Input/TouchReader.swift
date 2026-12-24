@@ -30,12 +30,16 @@ final class TouchReader {
     private var trackpads: [UInt64: ZPDevice] = [:]
     private var running: [ZPDevice] = []
     private var filter = DeviceFilter()
+    private var notifications: IONotificationPortRef?
+    /// Called shortly after a touch device was connected or removed.
+    var onDevicesChanged: (() -> Void)?
 
     func start(onFrame: @escaping @MainActor ([Touch]) -> Void) throws(Failure) {
         guard running.isEmpty else { return }
         let driver: Driver
         if let loaded = self.driver { driver = loaded } else { driver = try load() }
         self.driver = driver
+        watchDevices()
         findTrackpads(driver)
         guard !trackpads.isEmpty else { throw .noTrackpad }
         filter = DeviceFilter()
@@ -88,6 +92,22 @@ final class TouchReader {
             _ = Unmanaged<CFTypeRef>.fromOpaque(pointer).retain()
             driver.register(device, receiveContacts)
             trackpads[id] = device
+        }
+    }
+
+    private func watchDevices() {
+        guard notifications == nil, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        notifications = port
+        CFRunLoopAddSource(
+            CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port).takeUnretainedValue(), .commonModes)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        for event in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+            var iterator: io_iterator_t = 0
+            IOServiceAddMatchingNotification(
+                port, event, IOServiceMatching("AppleMultitouchDevice"), touchDevicesChanged, context,
+                &iterator)
+            // Emptying the list is what arms the notification.
+            emptyDeviceList(iterator)
         }
     }
 
@@ -159,6 +179,21 @@ final class FrameRelay: @unchecked Sendable {
     func send(_ touches: [Touch], from device: UInt64) {
         let (session, handler) = lock.withLock { (self.session, self.handler) }
         handler?(session, device, touches)
+    }
+}
+
+private func emptyDeviceList(_ iterator: io_iterator_t) {
+    while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
+}
+
+/// Runs on the main run loop. The reader lives as long as the app.
+private func touchDevicesChanged(_ context: UnsafeMutableRawPointer?, _ iterator: io_iterator_t) {
+    emptyDeviceList(iterator)
+    guard let context else { return }
+    let address = UInt(bitPattern: context)
+    MainActor.assumeIsolated {
+        guard let pointer = UnsafeRawPointer(bitPattern: address) else { return }
+        Unmanaged<TouchReader>.fromOpaque(pointer).takeUnretainedValue().onDevicesChanged?()
     }
 }
 

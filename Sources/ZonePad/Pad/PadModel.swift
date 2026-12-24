@@ -22,6 +22,10 @@ final class PadModel {
     var highlighted: Int?
     /// The edge a finger is sliding along.
     var slidingEdge: PadEdge?
+    /// How loud and bright the Mac is, for the sliders of a control pad.
+    var levels: [EdgeSlider: Double] = [:]
+    /// The control pad works without the key right now.
+    var isAlwaysOn = false
     var problem: Problem?
 
     init(store: ConfigStore) {

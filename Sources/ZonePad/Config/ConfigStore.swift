@@ -12,6 +12,8 @@ final class ConfigStore {
         case notSaved
     }
 
+    private struct FileVersion: Decodable { let version: Int }
+
     private static let undoLimit = 50
     private static let saveDelay = Duration.milliseconds(300)
 
@@ -37,7 +39,12 @@ final class ConfigStore {
     init(file: URL = ConfigStore.defaultFile) {
         self.file = file
         do {
-            configuration = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: file))
+            let data = try Data(contentsOf: file)
+            var loaded = try JSONDecoder().decode(Configuration.self, from: data)
+            let isBeforeControlPad = try JSONDecoder().decode(FileVersion.self, from: data).version < 2
+            if isBeforeControlPad { loaded.add(.controlPad) }
+            configuration = loaded
+            if isBeforeControlPad { saveSoon() }
         } catch CocoaError.fileReadNoSuchFile {
             configuration = .starter
         } catch {

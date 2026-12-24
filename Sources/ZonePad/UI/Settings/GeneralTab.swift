@@ -131,7 +131,7 @@ struct GeneralTab: View {
     }
 }
 
-private struct SwitchRow: View {
+struct SwitchRow: View {
     let title: String
     let note: String
     @Binding var isOn: Bool

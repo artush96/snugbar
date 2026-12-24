@@ -8,6 +8,7 @@ struct PointerGuardTests {
     /// Acts like macOS: every "off", even a repeated one, is reported back as an event.
     private final class FakeTap {
         var isOn = false
+        var isPointerHeld = false
         var reports = 0
         var changes = 0
     }
@@ -15,6 +16,7 @@ struct PointerGuardTests {
     private func make() -> (PointerGuard, FakeTap) {
         let guardian = PointerGuard()
         let tap = FakeTap()
+        guardian.holdPointer = { tap.isPointerHeld = $0 }
         guardian.tapSwitch = .init(
             set: { isOn in
                 tap.changes += 1
@@ -58,6 +60,43 @@ struct PointerGuardTests {
         #expect(guardian.decide(.scroll(.began)) == .swallow)
         deliverReports(guardian, tap)
         #expect(guardian.decide(.scroll(.moving)) == .swallow)
+    }
+
+    @Test func alwaysOnUsesTheTapOnlyWhileAFingerIsBusy() {
+        let (guardian, tap) = make()
+        guardian.setTracking(true)
+        #expect(tap.isOn)
+        #expect(tap.isPointerHeld)
+        #expect(guardian.decide(.pointer(.moved)) == .swallow)
+        // A normal scroll must never be caught without the key.
+        #expect(guardian.decide(.scroll(.began)) == .pass)
+        guardian.setTracking(false)
+        #expect(!tap.isOn)
+        #expect(!tap.isPointerHeld)
+    }
+
+    @Test func theClickOfATapIsSwallowedAfterTheFingerLifts() {
+        let (guardian, tap) = make()
+        guardian.setTracking(true)
+        guardian.expectLateClick()
+        guardian.setTracking(false)
+        #expect(tap.isOn)
+        #expect(guardian.decide(.pointer(.moved)) == .pass)
+        #expect(guardian.decide(.pointer(.down(button: 0))) == .swallow)
+        guardian.forgetLateClick()
+        #expect(tap.isOn)
+        #expect(guardian.decide(.pointer(.up(button: 0))) == .swallow)
+        #expect(!tap.isOn)
+    }
+
+    @Test func aClickAfterANewTouchIsReal() {
+        let (guardian, tap) = make()
+        guardian.setTracking(true)
+        guardian.expectLateClick()
+        guardian.setTracking(false)
+        guardian.forgetLateClick()
+        #expect(!tap.isOn)
+        #expect(guardian.decide(.pointer(.down(button: 0))) == .pass)
     }
 
     @Test func theTapStaysOnForTheGlideThenTurnsOff() {

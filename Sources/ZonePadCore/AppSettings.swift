@@ -1,3 +1,5 @@
+import Foundation
+
 public enum HoldKey: String, Codable, CaseIterable, Sendable {
     case rightCommand, rightOption, leftControl, function
 }
@@ -70,6 +72,8 @@ public struct SwipeSettings: Codable, Equatable, Sendable {
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
+    /// The layout that works without the key. See `Configuration.alwaysOnLayout`.
+    public var alwaysOn: UUID?
     public var holdKey = HoldKey.rightCommand
     public var position = PadPosition.bottom
     public var size = PadSize.medium
@@ -90,6 +94,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         startLayout = (try? values.decode(StartLayout.self, forKey: .startLayout)) ?? startLayout
         tapFeedback = (try? values.decode(Bool.self, forKey: .tapFeedback)) ?? tapFeedback
         swipe = (try? values.decode(SwipeSettings.self, forKey: .swipe)) ?? swipe
+        alwaysOn = try? values.decode(UUID.self, forKey: .alwaysOn)
         leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
     }

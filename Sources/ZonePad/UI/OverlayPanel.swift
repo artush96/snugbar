@@ -74,16 +74,19 @@ struct OverlayContent: View {
     var body: some View {
         let scale = model.store.settings.size.scale
         VStack(spacing: 0) {
-            if model.layouts.count > 1 {
+            if model.layouts.count > 1, !model.isAlwaysOn {
                 LayoutHeader(layouts: model.layouts, index: model.layoutIndex)
                     .frame(height: Theme.Size.padHeader)
                     .padding(.top, Theme.Space.small / 2)
             }
             ZStack {
-                PadView(layout: model.layout, layouts: model.layouts, highlighted: model.highlighted)
-                    .padding(Theme.Space.medium)
-                    .id(model.layout.id)
-                    .transition(slide)
+                PadView(
+                    layout: model.layout, layouts: model.layouts, highlighted: model.highlighted,
+                    slidingEdge: model.slidingEdge, levels: model.levels
+                )
+                .padding(Theme.Space.medium)
+                .id(model.layout.id)
+                .transition(slide)
             }
             .frame(width: Theme.Size.pad.width, height: Theme.Size.pad.height)
             .clipped()
@@ -112,7 +115,8 @@ private struct EdgeBar: View {
     let model: PadModel
 
     var body: some View {
-        let slider = model.store.settings.slider(on: edge)
+        // A control pad brings its own sliders.
+        let slider = model.layout.style == .grid ? model.store.settings.slider(on: edge) : .off
         let isActive = model.slidingEdge == edge
         if slider != .off {
             HStack(spacing: Theme.Space.small) {

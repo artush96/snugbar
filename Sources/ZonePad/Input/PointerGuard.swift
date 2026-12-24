@@ -3,7 +3,7 @@ import ZonePadCore
 
 /// Keeps the pointer still while a finger chooses a zone, and the page still while two fingers swipe.
 ///
-/// The event tap is off except during a hold and the glide after a swipe. If ZonePad stalls, macOS
+/// The event tap is off except during a hold, the glide after a swipe, and a touch on an always-on pad. If ZonePad stalls, macOS
 /// disables the tap by itself and the pointer works again.
 @MainActor
 final class PointerGuard {
@@ -11,6 +11,9 @@ final class PointerGuard {
 
     /// Longest time the tap may stay on after a hold to catch a glide.
     private static let glideLimit = Duration.seconds(3)
+
+    /// With tap to click, macOS sends the click a moment after the finger lifts.
+    private static let lateClickLimit = Duration.milliseconds(400)
 
     /// The on and off switch of the system's event tap. Tests replace it.
     struct Switch {
@@ -20,6 +23,8 @@ final class PointerGuard {
 
     var swipeAxis = SwipeSettings.Axis.both
     var tapSwitch: Switch?
+    /// Holds the pointer in place, or lets it go. Tests replace it.
+    var holdPointer: (Bool) -> Void = { CGAssociateMouseAndMouseCursorPosition($0 ? 0 : 1) }
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -28,6 +33,7 @@ final class PointerGuard {
     private var glide: Task<Void, Never>?
     private var isActive = false
     private var isTracking = false
+    private var lateClick: Task<Void, Never>?
 
     func install() throws(Failure) {
         guard tap == nil else { return }
@@ -55,6 +61,7 @@ final class PointerGuard {
     func uninstall() {
         end()
         glide?.cancel()
+        forgetLateClick()
         clicks = ClickFilter()
         scrolls.reset()
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
@@ -86,7 +93,31 @@ final class PointerGuard {
     func setTracking(_ tracking: Bool) {
         guard tracking != isTracking else { return }
         isTracking = tracking
-        CGAssociateMouseAndMouseCursorPosition(tracking ? 0 : 1)
+        holdPointer(tracking)
+        if tracking { setTap(true) } else { turnOffWhenDone() }
+    }
+
+    /// Swallows the click macOS may still send for a tap that ran a button.
+    func expectLateClick() {
+        lateClick?.cancel()
+        lateClick = Task { [weak self] in
+            try? await Task.sleep(for: Self.lateClickLimit)
+            guard !Task.isCancelled else { return }
+            self?.forgetLateClick()
+        }
+    }
+
+    /// A new touch or time has made any later click a real one.
+    func forgetLateClick() {
+        guard lateClick != nil else { return }
+        lateClick?.cancel()
+        lateClick = nil
+        turnOffWhenDone()
+    }
+
+    /// The tap must be on while any of this is true.
+    private var isNeeded: Bool {
+        isActive || isTracking || lateClick != nil || clicks.isWaitingForRelease || scrolls.isCapturing
     }
 
     func decide(_ event: TapEvent) -> ScrollFilter.Decision {
@@ -94,7 +125,7 @@ final class PointerGuard {
         switch event {
         case .disabled:
             // macOS also reports the times we turn the tap off ourselves. Only a tap that should be on matters.
-            guard isActive || clicks.isWaitingForRelease || scrolls.isCapturing, tapSwitch?.isOn() == false
+            guard isNeeded, tapSwitch?.isOn() == false
             else {
                 return .pass
             }
@@ -102,10 +133,12 @@ final class PointerGuard {
             // Events were missed, so a remembered press or glide may already be over.
             clicks = ClickFilter()
             scrolls.reset()
-            if isActive { setTap(true) }
+            if isNeeded { setTap(true) }
             return .pass
         case .pointer(let event):
-            return clicks.shouldSwallow(event, isTracking: isTracking) ? .swallow : .pass
+            var isOurs = isTracking
+            if case .down = event, lateClick != nil { isOurs = true }
+            return clicks.shouldSwallow(event, isTracking: isOurs) ? .swallow : .pass
         case .scroll(let phase):
             return scrolls.decide(phase, isPadActive: isActive, axis: swipeAxis)
         case .other:
@@ -114,7 +147,7 @@ final class PointerGuard {
     }
 
     private func turnOffWhenDone() {
-        if !isActive, !clicks.isWaitingForRelease, !scrolls.isCapturing { setTap(false) }
+        if !isNeeded { setTap(false) }
     }
 
     private func setTap(_ enabled: Bool) {

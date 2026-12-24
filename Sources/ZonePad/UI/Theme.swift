@@ -7,6 +7,8 @@ enum Theme {
         static let pad = Color(red: 0.125, green: 0.137, blue: 0.153)
         static let zone = Color(red: 0.204, green: 0.224, blue: 0.251)
         static let zoneRaised = Color(red: 0.322, green: 0.349, blue: 0.380)
+        static let trackpadArea = Color(red: 0.161, green: 0.176, blue: 0.200)
+        static let sliderFill = Color(red: 0.451, green: 0.482, blue: 0.522)
         static let edge = Color(red: 0.290, green: 0.310, blue: 0.337)
         static let ink = Color(red: 0.086, green: 0.094, blue: 0.106)
         static let onPad = Color(red: 0.953, green: 0.957, blue: 0.961)
@@ -55,6 +57,7 @@ enum Theme {
         static let sidebar: CGFloat = 220
         static let inspector: CGFloat = 330
         static let editorRow: CGFloat = 118
+        static let controlsEditor: CGFloat = 440
         static let generalWidth: CGFloat = 780
         static let picker = CGSize(width: 420, height: 520)
         static let stepPicker = CGSize(width: 420, height: 640)

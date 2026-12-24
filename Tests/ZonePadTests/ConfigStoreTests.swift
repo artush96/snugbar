@@ -73,4 +73,18 @@ struct ConfigStoreTests {
             #expect(!store.canUndo)
         }
     }
+
+    @Test func anOlderFileGetsTheControlPadOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "config.json")
+        let old = #"{"version":1,"layouts":[{"id":"\#(UUID().uuidString)","name":"Mine","zones":[]}]}"#
+        try Data(old.utf8).write(to: file)
+        let store = ConfigStore(file: file)
+        #expect(store.configuration.layouts.map(\.name) == ["Mine", Strings.controlPad])
+        #expect(store.settings.alwaysOn == nil)
+        store.flush()
+        #expect(ConfigStore(file: file).configuration == store.configuration)
+    }
 }

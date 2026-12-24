@@ -8,6 +8,8 @@ Let go of the key and the trackpad is a trackpad again.
 ## What it does
 - **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
   brightness, open Mission Control, or run an Apple Shortcut.
+- **Control pad:** buttons along the top, brightness and volume at the sides, and a normal trackpad in the middle. Turn
+  on **Always on** and it works without holding a key.
 - **Several actions at once:** one button can open three apps, or open an app and then press a shortcut.
 - **Edge sliders:** slide a finger along the left or right edge for volume or brightness.
 - **Several layouts:** swipe with two fingers while holding the key to change layout.
@@ -16,6 +18,8 @@ Let go of the key and the trackpad is a trackpad again.
 - **Share layouts:** export them to a file, and see what a file does before you import it.
 - **Stays out of the way:** the pointer stays still while you choose, and normal shortcuts with the key still work.
 - **Private:** no account, no network access, no tracking. See [PRIVACY.md](PRIVACY.md).
+
+![The control pad, with the volume slider in use](docs/images/control-pad.png)
 
 ![The layout editor](docs/images/layouts.png)
 
