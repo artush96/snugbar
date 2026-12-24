@@ -82,6 +82,35 @@ struct ClipRulesTests {
         #expect(ClipRules.words(in: " \n ").isEmpty)
     }
 
+    @Test func chosenAppsAreLeftOut() {
+        var settings = ClipboardSettings()
+        let bank = LinkedApp(bundleID: "com.example.bank", name: "Bank")
+        settings.exclude(bank)
+        settings.exclude(bank)
+        #expect(settings.excludedApps == [bank])
+        #expect(!ClipRules.maySave(types: [], fromApp: bank.bundleID, excluding: settings.excludedApps))
+        #expect(ClipRules.maySave(types: [], fromApp: "com.example.notes", excluding: settings.excludedApps))
+        #expect(!ClipRules.maySave(types: [], fromApp: "com.apple.Passwords", excluding: []))
+    }
+
+    @Test func everyClipboardSettingSurvivesSavingAndOddValuesDoNot() throws {
+        var settings = ClipboardSettings()
+        settings.savesText = false
+        settings.savesImages = false
+        settings.savesFiles = false
+        settings.copiesScreenshots = false
+        settings.maxAge = 7
+        settings.space = 0
+        settings.limit = 250
+        settings.clearsOnQuit = true
+        settings.returnPastes = false
+        settings.exclude(LinkedApp(bundleID: "a", name: "A"))
+        let data = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(ClipboardSettings.self, from: data) == settings)
+        let odd = #"{"maxAge":-1,"space":99999999999,"excludedApps":5,"clearsOnQuit":"yes"}"#
+        #expect(try JSONDecoder().decode(ClipboardSettings.self, from: Data(odd.utf8)) == ClipboardSettings())
+    }
+
     @Test func settingsDefaultToOffAndOneHundred() throws {
         let old = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(!old.clipboard.isOn)

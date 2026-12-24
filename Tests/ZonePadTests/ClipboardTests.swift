@@ -52,6 +52,35 @@ struct ClipStoreTests {
         #expect(try await store.count() == 203)
     }
 
+    @Test func oldCopiesAreRemovedUnlessTheyWereUsed() async throws {
+        let file = newFile()
+        let store = ClipStore(file: file)
+        for text in ["unused", "used", "new"] {
+            try await store.add(clip(text), limits: ClipLimits(count: 0))
+        }
+        let twoDaysAgo = Date.now.timeIntervalSince1970 - 2 * 86_400
+        try Database(file: file).run(
+            "UPDATE item SET copied_at = ? WHERE title != 'new'", [.real(twoDaysAgo)])
+        let used = try #require(
+            try await store.clips(matching: "used", count: 9).first { $0.title == "used" })
+        try await store.moveToTop(used.id)
+        let limits = ClipLimits(count: 0, age: 86_400)
+        #expect(try await store.removedCount(by: limits) == 1)
+        #expect(try await store.count() == 3)
+        try await store.trim(to: limits)
+        #expect(try await titles(store) == ["used", "new"])
+    }
+
+    @Test func unlimitedSpaceKeepsEveryPicture() async throws {
+        let store = ClipStore(file: newFile())
+        for width in 10...12 {
+            try await store.add(.image(try picture(width, 10)), limits: ClipLimits(count: 0, space: 0))
+        }
+        #expect(try await store.count() == 3)
+        #expect(try await store.usedSpace() > 0)
+        #expect(try await store.removedCount(by: ClipLimits(count: 0, space: 1)) == 3)
+    }
+
     @Test func searchNeedsEveryWordInAnyOrder() async throws {
         let store = ClipStore(file: newFile())
         for text in ["Meet at the Café on Friday", "Friday invoice", "100% _done_", "Բարեւ աշխարհ"] {
@@ -326,6 +355,28 @@ struct ClipboardWatcherTests {
         #expect(found == ["two"])
     }
 
+    @Test func onlyTheChosenKindsAreSaved() throws {
+        let watcher = ClipboardWatcher(pasteboard: pasteboard)
+        var count = 0
+        watcher.onCopy = { _ in count += 1 }
+        let image = try picture(4, 3)
+        let writes: [(WritableKeyPath<ClipboardSettings, Bool>, (NSPasteboard) -> Void)] = [
+            (\.savesText, { $0.setString("text", forType: .string) }),
+            (\.savesImages, { $0.setData(image, forType: .png) }),
+            (\.savesFiles, { $0.writeObjects([URL(filePath: "/tmp/a.txt") as NSURL]) }),
+        ]
+        for (path, write) in writes {
+            for isOn in [false, true] {
+                watcher.settings[keyPath: path] = isOn
+                count = 0
+                pasteboard.clearContents()
+                write(pasteboard)
+                watcher.check()
+                #expect(count == (isOn ? 1 : 0))
+            }
+        }
+    }
+
     @Test func whatIsAlreadyThereIsNotSaved() {
         pasteboard.clearContents()
         pasteboard.setString("before", forType: .string)
@@ -421,8 +472,11 @@ struct HistoryTests {
         try await Task.sleep(for: .milliseconds(400))
         await history.model.load()
         #expect(history.model.clips.map(\.title) == ["first", "second"])
-        #expect(await history.removedCount(byLimit: 1) == 1)
-        #expect(await history.removedCount(byLimit: ClipboardSettings.unlimited) == 0)
+        var fewer = ClipboardSettings()
+        fewer.limit = 1
+        #expect(await history.removedCount(by: fewer) == 1)
+        #expect(await history.removedCount(by: ClipboardSettings()) == 0)
+        #expect(try await store.count() == 2)
         history.stop()
     }
 
@@ -522,6 +576,11 @@ struct HistoryTests {
         history.stop()
     }
 
+    /// Other tests may keep the main thread busy, so a fixed pause is not enough.
+    private func waitUntil(_ isDone: () -> Bool) async throws {
+        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+    }
+
     @Test func aFolderThatIsRefusedIsReported() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "zonepad-\(UUID())")
         try FileManager.default.createDirectory(
@@ -530,12 +589,12 @@ struct HistoryTests {
         var answers: [Bool] = []
         watcher.onAccessChanged = { answers.append($0) }
         watcher.start()
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { answers.count == 1 }
         #expect(answers == [false])
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
         watcher.retry()
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { answers.count == 2 }
         #expect(answers == [false, true])
         watcher.stop()
     }
@@ -558,6 +617,37 @@ struct HistoryTests {
         }
         #expect(try await store.clips(matching: "", count: 9).map(\.title) == ["after", "before"])
         history.stop()
+    }
+
+    @Test func theHistoryIsClearedOnQuitOnlyWhenAsked() async throws {
+        for clears in [false, true] {
+            let settings = ConfigStore(file: newFile())
+            settings.edit { $0.settings.clipboard.clearsOnQuit = clears }
+            let file = newFile()
+            let history = HistoryController(
+                settings: settings, store: ClipStore(file: file), runner: Runner(),
+                pasteboard: .withUniqueName(), screenshots: noScreenshots)
+            try await ClipStore(file: file).add(clip("one"), limits: ClipLimits(count: 100))
+            await history.finish()
+            #expect(try await ClipStore(file: file).count() == (clears ? 0 : 1))
+            // After a crash the next start does it.
+            try await ClipStore(file: file).add(clip("two"), limits: ClipLimits(count: 100))
+            let next = HistoryController(
+                settings: settings, store: ClipStore(file: file), runner: Runner(),
+                pasteboard: .withUniqueName(), screenshots: noScreenshots)
+            #expect(await next.removedCount(by: ClipboardSettings()) == 0)
+            #expect(try await ClipStore(file: file).count() == (clears ? 0 : 2))
+            next.stop()
+        }
+    }
+
+    @Test func returnCanCopyInsteadOfPaste() async throws {
+        let (_, model) = try await filled(["a"])
+        var commands: [HistoryModel.Command] = []
+        model.onCommand = { commands.append($0) }
+        model.returnPastes = false
+        model.use()
+        #expect(commands == [.use(model.clips[0], pastes: false)])
     }
 
     @Test func theMenuShowsWhatIsPossibleNow() throws {

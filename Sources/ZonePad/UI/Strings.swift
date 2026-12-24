@@ -254,7 +254,9 @@ enum Strings {
         return type?.conforms(to: .image) == true ? "file image" : "file"
     }
     static let historyOff = "New copies are not saved"
-    static let historyKeys = "Return pastes   ⌘Return copies"
+    static func historyKeys(returnPastes: Bool) -> String {
+        returnPastes ? "Return pastes   ⌘Return copies" : "Return copies   ⌘Return pastes"
+    }
     static let historyKeysCopyOnly = "Pasting needs your permission"
     static let historyPause = "Pause saving copies"
     static let historyResume = "Resume saving copies"
@@ -273,6 +275,41 @@ enum Strings {
         "The file stays where it is, and the picture is ready to paste. Screen recordings only join the history"
     static let screenshotsDenied =
         "macOS doesn't let ZonePad see the folder with your screenshots. Allow it under Files & Folders"
+    static let historyKinds = "What to keep"
+    static let historyText = "Text"
+    static let historyTextNote = "With its formatting"
+    static let historyImages = "Images"
+    static let historyImagesNote = "Pictures without a file, such as from a web page"
+    static let historyFiles = "Files and videos"
+    static let historyFilesNote = "Everything you copy in Finder, as links"
+    static let historyReturn = "What Return does"
+    static let historyReturnPastes = "Pastes"
+    static let historyReturnCopies = "Only copies"
+    static let historyReturnNote = "⌘Return does the other one"
+    static let historyOtherLimit = "Another number"
+    static let set = "Set"
+    static func historyLimitNow(_ limit: Int) -> String { "Now \(limit.formatted())" }
+    static let historyAge = "Remove after"
+    static let historyAgeNote = "Counted from the last time you copied or used it"
+    static func age(_ days: Int) -> String {
+        switch days {
+        case 0: "Never"
+        case 1: "1 day"
+        case 7: "1 week"
+        case 30: "1 month"
+        case 365: "1 year"
+        default: "\(days) days"
+        }
+    }
+    static let historySpace = "Space for pictures without a file"
+    static func gigabytes(_ count: Int) -> String { "\(count) GB" }
+    static func historySpaceNote(_ used: Int) -> String {
+        "\(used.formatted(.byteCount(style: .file, spellsOutZero: false))) used. When it is full, the oldest pictures are removed"
+    }
+    static let historyExcluded = "Never save from these apps"
+    static let historyExcludedNote = "Common password apps are always left out"
+    static let historyClearsOnQuit = "Clear when quitting"
+    static let historyClearsOnQuitNote = "Also when you shut down or restart the Mac"
     static let historyLimit = "How many to keep"
     static let historyUnlimited = "Unlimited"
     static let historyClear = "Clear history"

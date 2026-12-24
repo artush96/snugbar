@@ -136,7 +136,11 @@ struct HistoryView: View {
             Text(note).lineLimit(1)
             if model.isPaused { footerButton(Strings.resume, .resume) }
             Spacer(minLength: 0)
-            Text(model.canPaste ? Strings.historyKeys : Strings.historyKeysCopyOnly).lineLimit(1)
+            Text(
+                model.canPaste
+                    ? Strings.historyKeys(returnPastes: model.returnPastes) : Strings.historyKeysCopyOnly
+            )
+            .lineLimit(1)
             if !model.canPaste { footerButton(Strings.allowAccess, .allowAccess) }
         }
         .font(Theme.Typeface.note)

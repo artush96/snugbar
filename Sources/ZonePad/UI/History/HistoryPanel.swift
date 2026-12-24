@@ -101,7 +101,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             case kVK_UpArrow: model.move(by: -1)
             case kVK_PageDown: model.move(by: 8)
             case kVK_PageUp: model.move(by: -8)
-            case kVK_Return, kVK_ANSI_KeypadEnter: if !event.isARepeat { model.use(pastes: !isCommand) }
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if !event.isARepeat { model.use(pastes: model.returnPastes != isCommand) }
             case kVK_Escape: model.cancel()
             default: return false
             }

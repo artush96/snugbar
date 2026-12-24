@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Step 3 too. Step 4 is built and waits for the
+**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 and 4 too. Step 5 is built and waits for the
 hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
@@ -43,6 +43,16 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - An old screenshot that is moved or renamed is not a new one.
 - If macOS refuses the folder, the Clipboard settings say so, with buttons to allow it and to try again.
 - No recording was found on the owner's Mac, so it is not confirmed that macOS marks recordings in the same way.
+
+## Notes on step 5
+- A lower limit, a shorter age or less space first says how many copies it would delete, and asks.
+- Age counts from the last time a copy was made or used. It is checked every hour and when the history opens.
+- **Clear when quitting** also runs at the next start, in case ZonePad was forced to quit. Quitting waits at most 3 s.
+- Turning a kind off stops new copies of it. What is already saved stays.
+- Excluded apps are recognised by the app in front when the copy is noticed. Screenshots don't belong to an app, so
+  this list doesn't affect them.
+- Not in this step: a recorded shortcut for opening, and clearing only the last hour or day (step 6). Plain paste is in
+  step 6 and words in images in step 7, each with its setting.
 
 ## Scope
 | Group | Features |
@@ -133,15 +143,15 @@ Passwords is not saved.
 
 ### Step 5: Settings and privacy
 1. The Clipboard tab with everything in the table above.
-2. Excluded apps, type switches, clear now, clear by time, clear when quitting.
+2. Excluded apps, type switches, clear now, clear when quitting.
 3. First-run screen: what is saved, where, and the Siri setting if step 0 needs it.
-4. `PRIVACY.md`, `SECURITY.md`, `README.md` and `CLAUDE.md`. The rule "never store app names" changes: the history
-   stores which app a copy came from.
+4. `PRIVACY.md`, `SECURITY.md`, `README.md` and `CLAUDE.md`. The history does not store which app a copy came from,
+   so the rule "never store app names" stays. The settings hold only the apps the user chose to leave out.
 
 **Done when:** each setting has a test or a hands-on check, and lowering the limit says how many items it removes first.
 
 ### Step 6: Everyday actions
-1. Pins with names, folded section.
+1. Pins with names, folded section. Clear the last hour or day. A recorded shortcut for opening.
 2. Type filter, ⌘1 to ⌘9, plain paste, copy only, delete with undo, ⌘K menu.
 3. Links, email addresses and colours recognised, with Open link and a colour sample.
 4. Select several and paste them in order.

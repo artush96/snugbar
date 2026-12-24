@@ -57,7 +57,7 @@ actor ClipStore {
                 kind: .image, title: title, search: ClipRules.searchText(of: title), identity: picture)
             if try moveUp(entry) { return }
             let compact = ClipFiles.compact(picture)
-            guard compact.count <= limits.space else { return }
+            guard limits.space == 0 || compact.count <= limits.space else { return }
             entry.size = compact.count
             entry.folder = UUID().uuidString
             try files.write(compact, to: entry.folder)
@@ -196,13 +196,33 @@ actor ClipStore {
     func moveToTop(_ id: Int) throws {
         try use { (database) throws(Database.Failure) in
             try database.run(
-                "UPDATE item SET position = (SELECT MAX(position) + 1 FROM item) WHERE id = ?", [.int(id)])
+                "UPDATE item SET position = (SELECT MAX(position) + 1 FROM item), copied_at = ? WHERE id = ?",
+                [.real(Date.now.timeIntervalSince1970), .int(id)])
         }
     }
 
     func trim(to limits: ClipLimits) throws {
         files.remove(try use { (database) throws(Database.Failure) in try Self.trim(database, to: limits) })
     }
+
+    /// How many copies `trim` would delete. Changes nothing.
+    func removedCount(by limits: ClipLimits) throws -> Int {
+        try use { (database) throws(Database.Failure) in
+            try database.run("BEGIN IMMEDIATE")
+            defer { try? database.run("ROLLBACK") }
+            return try Self.trim(database, to: limits).count
+        }
+    }
+
+    /// Bytes of the stored pictures.
+    func usedSpace() throws -> Int {
+        try use { (database) throws(Database.Failure) in
+            try database.query("SELECT IFNULL(SUM(size), 0) FROM item") { $0.int(0) }.first ?? 0
+        }
+    }
+
+    /// False until something was saved. Asking for anything else would create the file.
+    nonisolated var hasFile: Bool { ClipFiles.exists(file) }
 
     func count() throws -> Int {
         try use { (database) throws(Database.Failure) in
@@ -223,6 +243,12 @@ actor ClipStore {
         _ database: Database, to limits: ClipLimits
     ) throws(Database.Failure) -> [String] {
         var removed: [String] = []
+        if limits.age > 0 {
+            removed += try database.query(
+                "DELETE FROM item WHERE copied_at < ? RETURNING folder",
+                [.real(Date.now.timeIntervalSince1970 - Double(limits.age))]
+            ) { $0.text(0) }
+        }
         if limits.count != ClipboardSettings.unlimited {
             removed += try database.query(
                 """
@@ -231,6 +257,7 @@ actor ClipStore {
                 """, [.int(limits.count)]
             ) { $0.text(0) }
         }
+        guard limits.space > 0 else { return removed }
         // The newest stored pictures that fit stay. Text and links are not affected.
         removed += try database.query(
             """

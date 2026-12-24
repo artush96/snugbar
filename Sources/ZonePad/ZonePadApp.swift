@@ -19,6 +19,8 @@ struct ZonePadApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let longestQuit = 3.0
+
     let model = PadModel(store: ConfigStore())
     private(set) lazy var controller = PadController(model: model, runner: ActionRunner())
     private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
@@ -29,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var overlay: OverlayPanel?
     private var statusItem: StatusItem?
+    private var hasReplied = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -50,6 +53,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         controller.start()
         history.start()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Quitting never hangs: after a few seconds it goes on without the rest. This is a timer and not a task,
+        // because tasks can't run here when quitting was itself started by one.
+        let limit = Timer(timeInterval: Self.longestQuit, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reply() }
+        }
+        RunLoop.main.add(limit, forMode: .common)
+        RunLoop.main.add(limit, forMode: .modalPanel)
+        Task {
+            await history.finish()
+            reply()
+        }
+        return .terminateLater
+    }
+
+    private func reply() {
+        guard !hasReplied else { return }
+        hasReplied = true
+        NSApplication.shared.reply(toApplicationShouldTerminate: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

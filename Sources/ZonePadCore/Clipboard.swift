@@ -7,6 +7,11 @@ public enum HistoryKey: String, Codable, CaseIterable, Sendable {
 
 public struct ClipboardSettings: Codable, Equatable, Sendable {
     public static let limits = [50, 100, 500, 1000, 5000, unlimited]
+    public static let largestLimit = 1_000_000
+    /// Days. `unlimited` keeps copies for ever.
+    public static let ages = [unlimited, 1, 7, 30, 365]
+    /// Gigabytes for pictures that have no file.
+    public static let spaces = [1, 2, 5, 10, unlimited]
     /// A plain number, so a missing value in the file is never taken for "no limit".
     public static let unlimited = 0
 
@@ -18,6 +23,17 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var limit = 100
     /// New screenshots go on the clipboard and join the history.
     public var copiesScreenshots = true
+    public var savesText = true
+    /// Pictures that have no file.
+    public var savesImages = true
+    public var savesFiles = true
+    public var maxAge = unlimited
+    public var space = 2
+    /// Besides the password apps, which are always left out.
+    public var excludedApps: [LinkedApp] = []
+    public var clearsOnQuit = false
+    /// Whether Return pastes or only copies. ⌘Return does the other.
+    public var returnPastes = true
 
     public var savesCopies: Bool { isOn && !isPaused }
     public var savesScreenshots: Bool { savesCopies && copiesScreenshots }
@@ -31,8 +47,23 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         key = (try? values.decode(HistoryKey.self, forKey: .key)) ?? key
         copiesScreenshots =
             (try? values.decode(Bool.self, forKey: .copiesScreenshots)) ?? copiesScreenshots
-        let saved = (try? values.decode(Int.self, forKey: .limit)) ?? limit
-        limit = saved >= 0 ? saved : limit
+        savesText = (try? values.decode(Bool.self, forKey: .savesText)) ?? savesText
+        savesImages = (try? values.decode(Bool.self, forKey: .savesImages)) ?? savesImages
+        savesFiles = (try? values.decode(Bool.self, forKey: .savesFiles)) ?? savesFiles
+        excludedApps = (try? values.decode([LinkedApp].self, forKey: .excludedApps)) ?? excludedApps
+        clearsOnQuit = (try? values.decode(Bool.self, forKey: .clearsOnQuit)) ?? clearsOnQuit
+        returnPastes = (try? values.decode(Bool.self, forKey: .returnPastes)) ?? returnPastes
+        func number(_ key: CodingKeys, or usual: Int) -> Int {
+            let saved = (try? values.decode(Int.self, forKey: key)) ?? usual
+            return (0...Self.largestLimit).contains(saved) ? saved : usual
+        }
+        limit = number(.limit, or: limit)
+        maxAge = number(.maxAge, or: maxAge)
+        space = number(.space, or: space)
+    }
+
+    public mutating func exclude(_ app: LinkedApp) {
+        if !excludedApps.contains(where: { $0.id == app.id }) { excludedApps.append(app) }
     }
 }
 
@@ -59,8 +90,12 @@ public enum ClipRules {
         "com.markmcguill.strongbox.mac", "me.proton.pass.electron",
     ]
 
-    public static func maySave(types: [String], fromApp app: String?) -> Bool {
-        secretTypes.isDisjoint(with: types) && !(app.map(secretApps.contains) ?? false)
+    public static func maySave(
+        types: [String], fromApp app: String?, excluding excluded: [LinkedApp] = []
+    ) -> Bool {
+        guard secretTypes.isDisjoint(with: types) else { return false }
+        guard let app else { return true }
+        return !secretApps.contains(app) && !excluded.contains { $0.bundleID == app }
     }
 
     /// True for nothing, or for one web address and nothing else.

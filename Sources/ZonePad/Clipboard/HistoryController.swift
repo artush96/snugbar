@@ -4,6 +4,8 @@ import ZonePadCore
 /// Connects the clipboard, the saved copies, the shortcut and the history window.
 @MainActor
 final class HistoryController {
+    /// How often copies that became too old are looked for.
+    private static let ageCheck = 3600.0
     /// Gives the app in front a moment to get the keyboard back before ⌘V.
     private static let pasteDelay = Duration.milliseconds(80)
     private nonisolated static let largestScreenshot = 200_000_000
@@ -26,6 +28,7 @@ final class HistoryController {
     private lazy var panel = HistoryPanel(model: model)
     /// Copies are saved one after another, in the order they were made.
     private var saving: Task<Void, Never>?
+    private var ageTimer: Timer?
 
     /// True while the settings window records a shortcut.
     var isSuspended = false
@@ -50,6 +53,10 @@ final class HistoryController {
             self.toggle()
         }
         model.onCommand = { [weak self] in self?.handle($0) }
+        // Left over when ZonePad was forced to quit.
+        if settings.settings.clipboard.clearsOnQuit, store.hasFile {
+            enqueue { [store] in try await store.clear() }
+        }
         followSettings()
     }
 
@@ -63,6 +70,15 @@ final class HistoryController {
         taps.stop()
         watcher.stop()
         screenshots.stop()
+        ageTimer?.invalidate()
+        ageTimer = nil
+    }
+
+    /// Waits for the last copies to be saved, and clears the history if the user wants that. Call before quitting.
+    func finish() async {
+        stop()
+        await saving?.value
+        if settings.settings.clipboard.clearsOnQuit, store.hasFile { _ = await clear() }
     }
 
     /// Looks at the screenshot folder again after macOS refused it.
@@ -82,6 +98,7 @@ final class HistoryController {
         // Something copied less than a moment ago belongs in the list too.
         if settings.settings.clipboard.savesCopies { watcher.check() }
         model.canPaste = Permission.isGranted
+        if settings.settings.clipboard.maxAge != ClipboardSettings.unlimited { trim() }
         model.reset()
         panel.show(below: icon)
         Task {
@@ -94,10 +111,16 @@ final class HistoryController {
 
     // MARK: For the settings window
 
-    /// How many copies a lower limit would delete.
-    func removedCount(byLimit limit: Int) async -> Int {
-        guard limit != ClipboardSettings.unlimited else { return 0 }
-        return max(0, ((try? await store.count()) ?? 0) - limit)
+    /// How many copies these settings would delete.
+    func removedCount(by settings: ClipboardSettings) async -> Int {
+        guard store.hasFile else { return 0 }
+        await saving?.value
+        return (try? await store.removedCount(by: ClipLimits(settings))) ?? 0
+    }
+
+    func usedSpace() async -> Int {
+        guard store.hasFile else { return 0 }
+        return (try? await store.usedSpace()) ?? 0
     }
 
     func clear() async -> Bool {
@@ -119,17 +142,33 @@ final class HistoryController {
             Task { @MainActor in self?.followSettings() }
         }
         taps.key = clipboard.key
+        watcher.settings = clipboard
+        model.returnPastes = clipboard.returnPastes
         clipboard.savesCopies ? watcher.start() : watcher.stop()
         clipboard.savesScreenshots ? screenshots.start() : screenshots.stop()
         model.isOn = clipboard.isOn
         model.isPaused = clipboard.isOn && clipboard.isPaused
         model.key = clipboard.key
-        guard clipboard.isOn else { return }
-        enqueue { [store] in try await store.trim(to: ClipLimits(count: clipboard.limit)) }
+        trim()
+        ageTimer?.invalidate()
+        ageTimer = nil
+        guard clipboard.maxAge != ClipboardSettings.unlimited else { return }
+        let timer = Timer(timeInterval: Self.ageCheck, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.trim() }
+        }
+        timer.tolerance = Self.ageCheck / 10
+        RunLoop.main.add(timer, forMode: .common)
+        ageTimer = timer
+    }
+
+    private func trim() {
+        guard store.hasFile else { return }
+        let limits = ClipLimits(settings.settings.clipboard)
+        enqueue { [store] in try await store.trim(to: limits) }
     }
 
     private func save(_ clip: NewClip) {
-        let limits = ClipLimits(count: settings.settings.clipboard.limit)
+        let limits = ClipLimits(settings.settings.clipboard)
         enqueue { [store] in try await store.add(clip, limits: limits) }
         Task {
             await saving?.value

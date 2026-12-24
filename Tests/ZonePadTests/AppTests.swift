@@ -199,7 +199,10 @@ struct AppTests {
             settings: store, store: ClipStore(file: folder.appending(path: "none/history.sqlite")),
             runner: ActionRunner(), pasteboard: .withUniqueName(),
             screenshots: ScreenshotWatcher { folder })
-        store.edit { $0.settings.clipboard.isOn = true }
+        store.edit {
+            $0.settings.clipboard.isOn = true
+            $0.settings.clipboard.exclude(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"))
+        }
         let model = PadModel(store: store)
         model.layoutID = first
         model.highlighted = 0
@@ -267,7 +270,7 @@ struct AppTests {
             to: folder.appending(path: "import.png"))
         for (name, tab, height) in [
             ("layouts", SettingsPlace.Tab.layouts, 940.0), ("general", .general, 1400),
-            ("clipboard", .clipboard, 900),
+            ("clipboard", .clipboard, 1560),
         ] {
             let view = SettingsView(
                 store: store, startLayout: model.layout.id, setSuspended: { _ in }, history: history,

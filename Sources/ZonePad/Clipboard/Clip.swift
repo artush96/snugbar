@@ -1,4 +1,5 @@
 import Foundation
+import ZonePadCore
 
 /// A copy as it was on the clipboard.
 enum NewClip: Sendable, Equatable {
@@ -30,10 +31,18 @@ enum SavedClip: Sendable, Equatable {
     case gone
 }
 
-/// How much to keep.
+/// How much to keep. 0 means unlimited everywhere, as in `ClipboardSettings`.
 struct ClipLimits: Sendable, Equatable {
-    /// 0 means unlimited, as in `ClipboardSettings`.
     var count: Int
     /// Bytes for pictures that have no file.
     var space = 2_000_000_000
+    /// Seconds since a copy was made or last used.
+    var age = 0
+}
+
+extension ClipLimits {
+    init(_ settings: ClipboardSettings) {
+        self.init(
+            count: settings.limit, space: settings.space * 1_000_000_000, age: settings.maxAge * 86_400)
+    }
 }

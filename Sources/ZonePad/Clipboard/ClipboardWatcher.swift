@@ -18,6 +18,8 @@ final class ClipboardWatcher {
     var onAccessChanged: ((Bool) -> Void)?
     /// Leaves out the next copy, whatever it is.
     var skipsNext = false
+    /// What to save, and from which apps.
+    var settings = ClipboardSettings()
 
     private let pasteboard: NSPasteboard
     private var timer: Timer?
@@ -74,18 +76,20 @@ final class ClipboardWatcher {
     private func read() -> NewClip? {
         let types = pasteboard.types ?? []
         let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        guard ClipRules.maySave(types: types.map(\.rawValue), fromApp: app) else { return nil }
+        guard ClipRules.maySave(types: types.map(\.rawValue), fromApp: app, excluding: settings.excludedApps)
+        else { return nil }
         // Copied files also carry their names as text and an icon as a picture, so they come first.
-        if types.contains(.fileURL) { return files() }
+        if types.contains(.fileURL) { return settings.savesFiles ? files() : nil }
         let text = pasteboard.string(forType: .string) ?? ""
         let pictureType = Self.pictureTypes.first(where: types.contains)
         // A spreadsheet adds a picture of its cells to the text. A browser adds a picture's address to the picture.
         if let pictureType, ClipRules.isEmptyOrAddress(text) {
-            guard let picture = pasteboard.data(forType: pictureType), picture.count <= Self.largestPicture
+            guard settings.savesImages, let picture = pasteboard.data(forType: pictureType),
+                picture.count <= Self.largestPicture
             else { return nil }
             return .image(picture)
         }
-        return self.text(text, types: types)
+        return settings.savesText ? self.text(text, types: types) : nil
     }
 
     private func files() -> NewClip? {

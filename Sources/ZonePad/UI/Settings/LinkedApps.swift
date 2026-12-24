@@ -17,12 +17,7 @@ struct LinkedApps: View {
                     .opacity(canAdd ? 1 : 0.4)
             }
             if !layout.apps.isEmpty {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: Theme.Size.appChip), spacing: Theme.Space.small)],
-                    alignment: .leading, spacing: Theme.Space.small
-                ) {
-                    ForEach(layout.apps) { chip($0) }
-                }
+                AppChips(apps: layout.apps) { app in store.edit { $0.unlink(app.bundleID) } }
             }
             Text(layout.apps.isEmpty ? Strings.autoEmpty : Strings.autoNote)
                 .font(Theme.Typeface.note)
@@ -42,6 +37,21 @@ struct LinkedApps: View {
     }
 
     private var canAdd: Bool { layout.apps.count < Configuration.maxAppsPerLayout }
+}
+
+/// Chosen apps, each with a button to remove it.
+struct AppChips: View {
+    let apps: [LinkedApp]
+    let remove: (LinkedApp) -> Void
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: Theme.Size.appChip), spacing: Theme.Space.small)],
+            alignment: .leading, spacing: Theme.Space.small
+        ) {
+            ForEach(apps) { chip($0) }
+        }
+    }
 
     private func chip(_ app: LinkedApp) -> some View {
         HStack(spacing: Theme.Space.small) {
@@ -49,7 +59,7 @@ struct LinkedApps: View {
             Text(app.name).font(Theme.Typeface.body).lineLimit(1)
             Spacer(minLength: 0)
             Button {
-                store.edit { $0.unlink(app.bundleID) }
+                remove(app)
             } label: {
                 Image(systemName: "xmark")
                     .font(Theme.Typeface.note)
