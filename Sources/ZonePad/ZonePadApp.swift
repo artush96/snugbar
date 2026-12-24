@@ -22,7 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let longestQuit = 3.0
 
     let model = PadModel(store: ConfigStore())
-    private(set) lazy var controller = PadController(model: model, runner: ActionRunner())
+    private(set) lazy var controller = PadController(
+        model: model, runner: ActionRunner(copies: history), copies: history)
     private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
     private(set) lazy var permissionWindow = PermissionWindow { [weak self] in self?.start() }
     private(set) lazy var settingsWindow = SettingsWindow(model: model, history: history) { [weak self] in

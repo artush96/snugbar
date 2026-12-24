@@ -9,10 +9,14 @@ public enum ZoneAction: Codable, Equatable, Sendable {
     case system(SystemAction)
     case runShortcut(id: String, name: String)
     case goToLayout(UUID)
+    case openClipboard
+    /// 1 is the newest copy in the clipboard history.
+    case pasteCopy(Int)
     /// Runs one after the other. A failure stops the rest.
     case sequence([ZoneAction])
 
     public static let maxSteps = 10
+    public static let copyNumbers = 1...PadLayout.capacity
 
     /// Whether this can be part of a sequence.
     public var canBeStep: Bool {
@@ -26,9 +30,21 @@ public enum ZoneAction: Codable, Equatable, Sendable {
     var isAllowed: Bool {
         switch self {
         case .openLink(let url): WebLink.isAllowed(url)
+        case .pasteCopy(let number): Self.copyNumbers.contains(number)
         case .sequence(let steps):
             !steps.isEmpty && steps.count <= Self.maxSteps && steps.allSatisfy(\.canBeStep)
         default: true
+        }
+    }
+}
+
+extension ZoneAction {
+    /// Whether a copy from the clipboard history is pasted, also as one of several steps.
+    public var pastesCopy: Bool {
+        switch self {
+        case .pasteCopy: true
+        case .sequence(let steps): steps.contains(where: \.pastesCopy)
+        default: false
         }
     }
 }

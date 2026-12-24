@@ -3,7 +3,7 @@ import SwiftUI
 import ZonePadCore
 
 enum ActionKind: CaseIterable {
-    case app, shortcut, media, system, file, link, appleShortcut, layout, sequence
+    case app, shortcut, media, system, file, link, appleShortcut, clipboard, layout, sequence
 
     /// What one step of several actions can be.
     static let steps = allCases.filter { $0 != .layout && $0 != .sequence }
@@ -67,6 +67,14 @@ struct ActionPicker: View {
         case .file: fileOptions
         case .link: linkOptions
         case .appleShortcut: appleShortcutOptions
+        case .clipboard:
+            row(Strings.openClipboard, action: .openClipboard) { Image(systemName: "list.clipboard") }
+                .background(Theme.Palette.field, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            list(Array(ZoneAction.copyNumbers), id: \.self) { number in
+                row(Strings.pasteCopy(number), action: .pasteCopy(number)) {
+                    Image(systemName: "doc.on.clipboard")
+                }
+            }
         case .layout: layoutOptions
         case .sequence: sequenceOptions
         }
@@ -218,6 +226,7 @@ extension ActionKind {
             case .system: .system
             case .runShortcut: .appleShortcut
             case .goToLayout: .layout
+            case .openClipboard, .pasteCopy: .clipboard
             case .sequence: .sequence
             }
     }
@@ -232,6 +241,7 @@ extension ActionKind {
         case .link: Strings.kindLink
         case .appleShortcut: Strings.kindAppleShortcut
         case .layout: Strings.kindLayout
+        case .clipboard: Strings.clipboardTab
         case .sequence: Strings.kindSequence
         }
     }

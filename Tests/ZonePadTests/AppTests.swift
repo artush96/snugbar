@@ -207,6 +207,29 @@ struct AppTests {
         model.layoutID = first
         model.highlighted = 0
         try save(OverlayContent(model: model), to: folder.appending(path: "overlay.png"))
+        let clips = PadModel(store: ConfigStore(file: folder.appending(path: "none.json")))
+        clips.store.edit { $0.add(.clips) }
+        clips.layoutID = clips.layouts.last?.id
+        clips.highlighted = 1
+        let long =
+            "Thanks for the photos! Thursday at 10 works for me. I'll bring the plans and the keys with me."
+        let copies: [(ClipType, String)] = [
+            (.text, long), (.text, "BE71 0961 2345 6769"), (.link, "https://example.com/spring/garden"),
+            (.color, "#4F7CAC"), (.image, "Screenshot at 14.32.png"), (.file, "Invoice.pdf and 2 more"),
+            (.email, "name@example.com"), (.text, "42"),
+        ]
+        clips.copies = copies.enumerated().map { index, copy in
+            Clip(
+                id: index, kind: copy.0 == .file || copy.0 == .image ? .files : .text, type: copy.0,
+                title: copy.1, name: index == 1 ? "Bank account" : "", isPinned: index == 1, size: 0,
+                source: copy.0 == .file
+                    ? URL(filePath: "/tmp/Invoice.pdf")
+                    : copy.0 == .image
+                        ? folder.appending(path: "overlay.png") : nil, hasWords: false, excerpt: "")
+        }
+        try save(OverlayContent(model: clips), to: folder.appending(path: "clips.png"))
+        clips.copies = nil
+        try save(OverlayContent(model: clips), to: folder.appending(path: "clips-off.png"))
         let sliding = PadModel(store: store)
         sliding.layoutID = first
         sliding.slidingEdge = .right
@@ -279,6 +302,13 @@ struct AppTests {
                 view.frame(width: Theme.Size.settingsWindow.width, height: height),
                 to: folder.appending(path: "\(name).png"))
         }
+        try save(
+            LayoutsTab(
+                store: clips.store, startLayout: clips.layout.id, zone: 11, setSuspended: { _ in }
+            )
+            .frame(width: Theme.Size.settingsWindow.width, height: 1300)
+            .background(Theme.Palette.window),
+            to: folder.appending(path: "clips-editor.png"))
     }
 
     private func save(_ view: some View, to url: URL) throws {

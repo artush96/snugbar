@@ -41,6 +41,7 @@ final class PadController {
     private let keys = HoldKeyMonitor()
     private let pointer = PointerGuard()
     private let runner: any ActionRunning
+    private weak var copies: (any CopyPasting)?
     private let defaults: UserDefaults
     private var lastUsedLayout: UUID?
     private var machine = PadMachine(surface: .grid(PadShape(grid: .large)))
@@ -67,7 +68,11 @@ final class PadController {
         didSet { if isSuspended { keys.endHold() } }
     }
 
-    init(model: PadModel, runner: any ActionRunning, defaults: UserDefaults = .standard) {
+    init(
+        model: PadModel, runner: any ActionRunning, copies: (any CopyPasting)? = nil,
+        defaults: UserDefaults = .standard
+    ) {
+        self.copies = copies
         self.model = model
         self.runner = runner
         self.defaults = defaults
@@ -150,6 +155,7 @@ final class PadController {
         machine.setSurface(model.layout.surface)
         machine.press()
         pointer.begin()
+        offerCopies()
         reveal = Task { [weak self] in
             try? await Task.sleep(for: Self.revealDelay)
             guard !Task.isCancelled else { return }
@@ -164,6 +170,7 @@ final class PadController {
         letGo()
         pointer.end()
         mode = .off
+        copies?.offeredCopies = nil
         updateAlwaysOn()
         if mode == .off { touches.stop() }
     }
@@ -262,7 +269,10 @@ final class PadController {
         guard machine.isPadActive else { return }
         hide?.cancel()
         hide = nil
-        if !model.isPadVisible { readLevels() }
+        if !model.isPadVisible {
+            readLevels()
+            if mode == .alwaysOn, model.layout.showsCopies { offerCopies() }
+        }
         model.isPadVisible = true
     }
 
@@ -276,6 +286,24 @@ final class PadController {
             self.model.isPadVisible = false
             self.model.highlighted = nil
         }
+    }
+
+    /// Reads the newest copies once for a hold, so no button changes under the finger.
+    private func offerCopies() {
+        guard let copies, model.layouts.contains(where: \.showsCopies) else { return }
+        Task {
+            let recent = await copies.recentCopies()
+            model.copies = recent
+            if mode == .hold { copies.offeredCopies = recent }
+        }
+    }
+
+    /// False for a button without an action, or whose copy doesn't exist yet.
+    private func canFire(_ zone: Zone) -> Bool {
+        if case .pasteCopy(let number) = zone.action, mode == .hold, let copies = model.copies {
+            return number <= copies.count
+        }
+        return zone.action != nil
     }
 
     private func readLevels() {
@@ -301,7 +329,7 @@ final class PadController {
         switch event {
         case .entered(let zone):
             if mode == .hold { showPad() }
-            let hasAction = model.layout.zones[zone].action != nil
+            let hasAction = canFire(model.layout.zones[zone])
             model.highlighted = hasAction ? zone : nil
             if hasAction { tick(.alignment) }
         case .fired(let zone):
@@ -391,7 +419,7 @@ final class PadController {
     }
 
     private func fire(_ zone: Zone) {
-        guard let action = zone.action else { return }
+        guard let action = zone.action, canFire(zone) else { return }
         if case .goToLayout(let id) = action {
             guard let index = model.store.configuration.index(of: id) else { return }
             if mode == .alwaysOn {

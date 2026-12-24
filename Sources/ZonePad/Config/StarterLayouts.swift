@@ -33,6 +33,14 @@ extension PadLayout {
             .init(action: .openApp(bundleID: "com.apple.finder", name: "Finder")),
         ])
 
+    /// The newest copies, and the whole history in the last corner. Added from the Clipboard settings.
+    @MainActor static var clips: PadLayout {
+        PadLayout(
+            name: Strings.clipsLayout,
+            zones: (1..<PadGrid.large.zoneCount).map { Zone(action: .pasteCopy($0)) }
+                + [Zone(action: .openClipboard)])
+    }
+
     @MainActor static let editing = PadLayout(
         name: Strings.editing,
         zones: [

@@ -72,7 +72,8 @@ extension ZoneAction {
         case .openFile(let path): detail = path
         case .openLink(let url): detail = url.absoluteString
         case .runShortcut(let id, _): detail = id
-        case .shortcut, .media, .system, .goToLayout: detail = Zone(action: self).automaticTitle(in: layouts)
+        case .shortcut, .media, .system, .goToLayout, .openClipboard, .pasteCopy:
+            detail = Zone(action: self).automaticTitle(in: layouts)
         }
         return ["\(ActionKind(self).title): \(detail)"]
     }

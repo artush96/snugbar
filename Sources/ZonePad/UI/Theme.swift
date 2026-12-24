@@ -54,6 +54,8 @@ enum Theme {
         static let edgeBadge: CGFloat = 64
         static let padPointerGap: CGFloat = 28
         static let dot: CGFloat = 7
+        /// A copy's picture on a button.
+        static let padPicture = CGSize(width: 66, height: 48)
         static let cancelRing: CGFloat = 52
         /// Room for the edge sliders beside the middle of a grid.
         static let cancelInset = CGSize(width: 110, height: 60)

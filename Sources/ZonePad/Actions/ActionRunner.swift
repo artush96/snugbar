@@ -6,6 +6,17 @@ protocol ActionRunning {
     func run(_ action: ZoneAction) async throws(ActionFailure)
 }
 
+/// The clipboard history, as far as buttons on the trackpad need it.
+@MainActor
+protocol CopyPasting: AnyObject {
+    /// The newest copies. Nil while the history is off.
+    func recentCopies() async -> [Clip]?
+    /// What the pad shows while the key is held. Buttons paste exactly these, also when something new is copied.
+    var offeredCopies: [Clip]? { get set }
+    func pasteCopy(_ number: Int) async throws(ActionFailure)
+    func openHistory()
+}
+
 enum ActionFailure: Error, Equatable {
     case notFound
     case didNotOpen
@@ -15,6 +26,8 @@ enum ActionFailure: Error, Equatable {
 
 /// Runs every action except `goToLayout`, which belongs to `PadController`.
 struct ActionRunner: ActionRunning {
+    weak var copies: (any CopyPasting)?
+
     /// Gives an app that just opened a moment to come to the front before the next step.
     private static let stepPause = Duration.milliseconds(200)
 
@@ -41,6 +54,8 @@ struct ActionRunner: ActionRunning {
                 if index > 0 { try? await Task.sleep(for: Self.stepPause) }
                 try await run(step)
             }
+        case .openClipboard: copies?.openHistory()
+        case .pasteCopy(let number): try await copies?.pasteCopy(number)
         case .goToLayout: assertionFailure("PadController handles layout changes")
         }
     }

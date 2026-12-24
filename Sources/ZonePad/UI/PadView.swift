@@ -13,6 +13,8 @@ struct PadView: View {
     var levels: [EdgeSlider: Double] = [:]
     var media: MediaTime?
     var slideCancel: PadModel.SlideCancel?
+    /// For buttons that paste copies. Nil shows only their names.
+    var copies: [Clip]?
 
     var body: some View {
         if layout.style == .controls {
@@ -76,10 +78,15 @@ struct PadView: View {
             ForEach(shape.visibleZones, id: \.self) { place in
                 let zone = layout.zones[first + place]
                 ZoneCell(
-                    zone: zone, title: zone.title(in: layouts),
+                    zone: zone, title: zone.title(in: layouts), copy: copy(for: zone),
                     isHighlighted: first + place == highlighted, isLarge: style == .overlay)
             }
         }
+    }
+
+    private func copy(for zone: Zone) -> ZoneCell.Copy? {
+        guard case .pasteCopy(let number) = zone.action, let copies else { return nil }
+        return copies.indices.contains(number - 1) ? .clip(copies[number - 1]) : .missing
     }
 
     private var gap: CGFloat { style == .overlay ? Theme.Space.small : Theme.Space.small / 2 }
@@ -142,15 +149,24 @@ private struct SliderCell: View {
 }
 
 private struct ZoneCell: View {
+    enum Copy {
+        case clip(Clip)
+        /// The history has fewer copies than this button needs.
+        case missing
+    }
+
     let zone: Zone
     let title: String
+    let copy: Copy?
     let isHighlighted: Bool
     let isLarge: Bool
 
     var body: some View {
         // Buttons at a side can be too low for a title.
         ViewThatFits(in: .vertical) {
-            if zone.action != nil {
+            if case .clip(let clip) = copy {
+                ClipCell(clip: clip)
+            } else if zone.action != nil {
                 if isLarge {
                     VStack(spacing: Theme.Space.small) {
                         icon
@@ -169,16 +185,36 @@ private struct ZoneCell: View {
         .background(
             fill, in: RoundedRectangle(cornerRadius: isLarge ? Theme.Radius.zone : Theme.Radius.control / 2)
         )
-        .opacity(zone.action == nil ? 0.4 : 1)
+        .opacity(isEmpty ? 0.4 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
+        .accessibilityLabel(label)
     }
+
+    private var isEmpty: Bool { if case .missing = copy { true } else { zone.action == nil } }
+    private var label: String { if case .clip(let clip) = copy { clip.label } else { title } }
 
     private var icon: some View { ZoneIcon(zone: zone, size: isLarge ? 26 : 15) }
 
     private var fill: Color {
         if isHighlighted { return Theme.Palette.accent }
         return isLarge ? Theme.Palette.zone : Theme.Palette.zoneRaised
+    }
+}
+
+/// A copy on a button: its picture, or as much of its text as fits.
+private struct ClipCell: View {
+    let clip: Clip
+
+    var body: some View {
+        VStack(spacing: Theme.Space.small) {
+            if clip.type != .text { ClipPicture(clip: clip, size: Theme.Size.padPicture) }
+            Text(clip.label)
+                .font(Theme.Typeface.note)
+                .lineLimit(clip.type == .text ? 5 : 2)
+                .multilineTextAlignment(clip.type == .text ? .leading : .center)
+        }
+        .padding(Theme.Space.small)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

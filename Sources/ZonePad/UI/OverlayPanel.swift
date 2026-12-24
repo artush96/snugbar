@@ -83,7 +83,7 @@ struct OverlayContent: View {
                 PadView(
                     layout: model.layout, layouts: model.layouts, highlighted: model.highlighted,
                     slidingEdge: model.slidingEdge, levels: model.levels, media: model.media,
-                    slideCancel: model.slideCancel
+                    slideCancel: model.slideCancel, copies: model.copies
                 )
                 .padding(Theme.Space.medium)
                 .id(model.layout.id)

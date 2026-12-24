@@ -282,6 +282,11 @@ actor ClipStore {
             .real(Date.now.timeIntervalSince1970))
     }
 
+    /// Counts as used now, without changing the order.
+    func setUsed(_ ids: [Int]) throws {
+        try update(ids, "copied_at = ?2", .real(Date.now.timeIntervalSince1970))
+    }
+
     /// Pinned copies are never removed by a limit.
     func setPinned(_ ids: [Int], _ isPinned: Bool) throws {
         // A name belongs to the pin.

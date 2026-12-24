@@ -7,11 +7,12 @@ import ZonePadCore
 /// The small picture at the start of a row: the image, a frame of the video, or an icon.
 struct ClipPicture: View {
     let clip: Clip
+    var size = Theme.Size.historyPicture
     @State private var picture: NSImage?
 
     var body: some View {
         content
-            .frame(width: Theme.Size.historyPicture.width, height: Theme.Size.historyPicture.height)
+            .frame(width: size.width, height: size.height)
             .accessibilityHidden(true)
             .task(id: clip.source) {
                 picture = nil
@@ -38,7 +39,7 @@ struct ClipPicture: View {
             Image(nsImage: picture)
                 .resizable()
                 .scaledToFill()
-                .frame(width: Theme.Size.historyPicture.width, height: Theme.Size.historyPicture.height)
+                .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.historyPicture))
                 .overlay {
                     if kind == .video {

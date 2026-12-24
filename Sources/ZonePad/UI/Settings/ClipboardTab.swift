@@ -30,6 +30,7 @@ struct ClipboardTab: View {
                     Text($0 == .off ? Strings.off : "\($0.mark) \($0.mark)").accessibilityLabel($0.title)
                 }
                 shortcut
+                clips
                 choices(
                     Strings.historyReturn, [true, false], \.returnPastes, note: Strings.historyReturnNote
                 ) {
@@ -82,6 +83,24 @@ struct ClipboardTab: View {
                 Notice(text: Strings.historyShortcutUnsafe)
             } else if history.model.isShortcutTaken {
                 Notice(text: Strings.historyShortcutTaken)
+            }
+        }
+    }
+
+    private var clips: some View {
+        let configuration = store.configuration
+        return VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            Text(Strings.clipsTitle).font(Theme.Typeface.heading)
+            if configuration.layouts.contains(where: \.showsCopies) {
+                note(Strings.clipsAdded)
+            } else {
+                FilledButton(title: Strings.clipsAdd, kind: .primary) {
+                    // One swipe away from the first layout.
+                    store.edit { $0.add(.clips, after: $0.layouts.first?.id) }
+                }
+                .disabled(!configuration.canAddLayout)
+                .opacity(configuration.canAddLayout ? 1 : 0.4)
+                note(configuration.canAddLayout ? Strings.clipsNote : Strings.clipsNoRoom)
             }
         }
     }

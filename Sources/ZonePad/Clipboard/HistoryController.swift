@@ -30,6 +30,7 @@ final class HistoryController {
     private let hotKey = HotKey()
     private let reader: WordReader
     private lazy var panel = makePanel()
+    var offeredCopies: [Clip]?
     /// Copies are saved one after another, in the order they were made.
     private var saving: Task<Void, Never>?
     private var ageTimer: Timer?
@@ -278,7 +279,7 @@ final class HistoryController {
         case .resume: setPaused(false)
         case .turnOn: settings.edit { $0.settings.clipboard.isOn = true }
         case .use(let clips, let pastes, let plain):
-            Task { await use(clips, pastes: pastes, plain: plain) }
+            Task { await use(clips, pastes: pastes && model.canPaste, plain: plain) }
         case .open(let clip): Task { await open(clip) }
         case .copyWords(let clip): Task { await copyWords(clip) }
         }
@@ -299,14 +300,16 @@ final class HistoryController {
         return nil
     }
 
-    private func use(_ clips: [Clip], pastes: Bool, plain: Bool) async {
+    /// - Parameter reorders: whether these become the newest copies.
+    /// - Returns: false when nothing could be used.
+    @discardableResult
+    private func use(_ clips: [Clip], pastes: Bool, plain: Bool, reorders: Bool = true) async -> Bool {
         var contents: [SavedClip] = []
         for clip in clips {
-            guard let found = await self.contents(of: clip) else { return }
+            guard let found = await self.contents(of: clip) else { return false }
             contents.append(plain ? found.plain : found)
         }
         contents = SavedClip.joined(contents)
-        let pastes = pastes && model.canPaste
         // One paste takes only one kind of thing, so different kinds follow one another.
         let rounds = pastes ? contents.map { [$0] } : [contents]
         for (index, round) in rounds.enumerated() {
@@ -315,20 +318,25 @@ final class HistoryController {
             let change = pasteboard.changeCount
             if index == 0 {
                 panel.close()
-                enqueue { [store] in try await store.moveToTop(clips.map(\.id)) }
+                let ids = clips.map(\.id)
+                enqueue { [store] in
+                    reorders ? try await store.moveToTop(ids) : try await store.setUsed(ids)
+                }
             }
-            guard pastes else { return }
+            guard pastes else { return true }
             try? await Task.sleep(for: Self.pasteDelay)
             do {
                 try await runner.run(.shortcut(ShortcutPreset.paste.shortcut))
             } catch {
-                return NSSound.beep()
+                NSSound.beep()
+                return true
             }
-            guard index < rounds.count - 1 else { return }
+            guard index < rounds.count - 1 else { return true }
             try? await Task.sleep(for: Self.nextPaste)
             // Something new was copied in the meantime. It must not be lost.
-            guard pasteboard.changeCount == change else { return }
+            guard pasteboard.changeCount == change else { return true }
         }
+        return true
     }
 
     private func copyWords(_ clip: Clip) async {
@@ -350,4 +358,33 @@ final class HistoryController {
         }
         panel.close()
     }
+}
+
+// MARK: On the trackpad
+
+extension HistoryController: CopyPasting {
+    func recentCopies() async -> [Clip]? {
+        let clipboard = settings.settings.clipboard
+        guard clipboard.isOn else { return nil }
+        // Something copied less than a moment ago belongs here too.
+        if clipboard.savesCopies { watcher.check() }
+        await saving?.value
+        guard store.hasFile else { return [] }
+        return (try? await store.clips(matching: "", count: ZoneAction.copyNumbers.upperBound)) ?? []
+    }
+
+    func pasteCopy(_ number: Int) async throws(ActionFailure) {
+        // Off: the window explains the history and can turn it on.
+        guard settings.settings.clipboard.isOn else { return show() }
+        var copies = offeredCopies
+        if copies == nil { copies = await recentCopies() }
+        guard let copies, copies.indices.contains(number - 1) else { throw .notFound }
+        // The order stays, so that every button keeps its place.
+        let isUsed = await use(
+            [copies[number - 1]], pastes: true, plain: settings.settings.clipboard.pastesPlain,
+            reorders: false)
+        if !isUsed { throw .notFound }
+    }
+
+    func openHistory() { show() }
 }

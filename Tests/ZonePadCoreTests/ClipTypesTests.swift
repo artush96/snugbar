@@ -26,6 +26,28 @@ struct ClipTypesTests {
             ClipRules.color(in: "rgba(0, 0, 255, 0.5)") == ClipColor(red: 0, green: 0, blue: 1, alpha: 0.5))
     }
 
+    @Test func onlyKnownCopyNumbersAreAccepted() throws {
+        func loaded(_ action: ZoneAction) throws -> ZoneAction? {
+            try JSONDecoder().decode(Zone.self, from: JSONEncoder().encode(Zone(action: action))).action
+        }
+        for action in [ZoneAction.pasteCopy(1), .pasteCopy(16), .openClipboard, .sequence([.pasteCopy(2)])] {
+            #expect(try loaded(action) == action)
+        }
+        for action in [ZoneAction.pasteCopy(0), .pasteCopy(17), .pasteCopy(-1), .sequence([.pasteCopy(0)])] {
+            #expect(try loaded(action) == nil)
+        }
+    }
+
+    @Test func layoutsKnowWhetherTheyShowCopies() throws {
+        let plain = PadLayout(name: "A", zones: [Zone(action: .openClipboard)])
+        let clips = PadLayout(name: "B", zones: [Zone(action: .sequence([.media(.mute), .pasteCopy(1)]))])
+        #expect(!plain.showsCopies)
+        #expect(clips.showsCopies)
+        let shared = try LayoutFile.read(
+            JSONEncoder().encode(LayoutFile(exporting: [clips], home: "/Users/a")), home: "/Users/b")
+        #expect(shared[0].zones[0].action == clips.zones[0].action)
+    }
+
     @Test func filtersGoRound() {
         #expect(HistoryFilter.all.moved(by: 1) == .pinned)
         #expect(HistoryFilter.all.moved(by: -1) == .files)

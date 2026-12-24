@@ -18,6 +18,8 @@ extension Zone {
         case .media(let key): return key.title
         case .system(let action): return action.title
         case .sequence(let steps): return Strings.steps(steps.count)
+        case .openClipboard: return Strings.openClipboard
+        case .pasteCopy(let number): return Strings.pasteCopy(number)
         case .goToLayout(let id): return layouts.first { $0.id == id }?.name ?? Strings.missingLayout
         }
     }
@@ -34,6 +36,8 @@ extension Zone {
         case .runShortcut: "square.stack.3d.up"
         case .goToLayout: "rectangle.grid.3x2"
         case .sequence: "square.stack"
+        case .openClipboard: "list.clipboard"
+        case .pasteCopy: "doc.on.clipboard"
         }
     }
 }

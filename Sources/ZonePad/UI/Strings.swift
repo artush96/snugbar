@@ -168,6 +168,17 @@ enum Strings {
     static let kindSystem = "macOS"
     static let kindAppleShortcut = "Shortcuts app"
     static let kindLayout = "Go to layout"
+    static let openClipboard = "Open clipboard history"
+    static func pasteCopy(_ number: Int) -> String {
+        number == 1 ? "Paste last copy" : "Paste copy \(number)"
+    }
+    static let clipsLayout = "Clips"
+    static let clipsTitle = "On the trackpad"
+    static let clipsNote =
+        "A layout whose buttons are your last copies. Hold the key, swipe to it and lift on a copy to paste it. Anyone who sees your screen can read them"
+    static let clipsAdd = "Add clips layout"
+    static let clipsAdded = "You have a layout with your last copies. Change it under Layouts"
+    static let clipsNoRoom = "Delete a layout first. There is no room for another one"
     static let kindSequence = "Several actions"
 
     static let holdKeyTitle = "Hold this key to show the pad"

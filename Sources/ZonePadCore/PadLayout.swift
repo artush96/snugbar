@@ -112,6 +112,9 @@ public struct PadLayout: Codable, Equatable, Identifiable, Sendable {
         return .controls(ControlPadShape(edges: edges, skipping: Set(skipping)))
     }
 
+    /// Whether any button shows a copy from the clipboard history.
+    public var showsCopies: Bool { zones.contains { $0.action?.pastesCopy == true } }
+
     /// The edge a zone belongs to. Nil in a grid.
     public func edge(of index: Int) -> PadEdge? {
         style == .controls ? PadEdge(rawValue: index / PadEdge.maxButtons) ?? .top : nil

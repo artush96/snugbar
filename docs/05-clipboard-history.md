@@ -3,7 +3,7 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 6 too. Step 7 is built and waits for the
+**Status:** steps 1 and 2 are built and checked by the owner. Steps 3 to 7 too. Step 8 is built and waits for the
 hands-on check. The owner chose glass, compact, without a preview.
 
 ## Answers so far
@@ -77,6 +77,18 @@ Text over 10 MB is skipped. Words after the first 20,000 characters of a copy ar
 - The words are saved in the history file, also for linked files. Turning the setting off erases them.
 - Copying the same file again reads it again, as it may have changed. Up to 10 pictures per copy are read.
 - Pictures over 16 million pixels are made smaller first, so very small text in them may be missed.
+
+## Notes on step 8
+- Two new actions for any button: **Open clipboard history** and **Paste copy** 1 to 16. They also work as one of
+  several actions, on a control pad, and in imported layouts, where the review shows them like any other action.
+- The **Clips** layout has the last 11 copies and the history in the corner. It is an ordinary layout, added with a
+  button in the Clipboard settings, because the history is off for new users.
+- The copies are read once when the key goes down. A button pastes what it shows, also when something new is copied
+  during the hold. An always-on pad has no such moment, so it pastes the newest at that time.
+- Pasting from a button doesn't move the copy to the top, so every button keeps its place.
+- A button without a copy is dim and does nothing. With the history off, buttons show their names and open the window
+  that explains it.
+- The pad shows the copies on screen, so others can read them, for example in a shared screen. The settings say so.
 
 ## Scope
 | Group | Features |

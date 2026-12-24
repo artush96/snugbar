@@ -327,6 +327,35 @@ struct HistoryActionsTests {
         #expect(pasteboard.string(forType: .string) == "mine")
     }
 
+    @Test func buttonsOnTheTrackpadPasteWhatTheyShow() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        let runner = PastingRunner(pasteboard)
+        let settings = ConfigStore(file: newFile())
+        settings.edit { $0.settings.clipboard.isOn = true }
+        let empty = FileManager.default.temporaryDirectory.appending(path: "zonepad-none")
+        let history = HistoryController(
+            settings: settings, store: store, runner: runner, pasteboard: pasteboard,
+            screenshots: ScreenshotWatcher { empty })
+        #expect(await history.recentCopies()?.isEmpty == true)
+        for clip in [text("one"), text("two")] { try await store.add(clip, limits: everything) }
+        history.offeredCopies = await history.recentCopies()
+        #expect(history.offeredCopies?.map(\.title) == ["two", "one"])
+
+        // Something new arrives while the key is held. The button still pastes what it shows.
+        try await store.add(text("three"), limits: everything)
+        let pad = ActionRunner(copies: history)
+        try await pad.run(.pasteCopy(2))
+        #expect(runner.pasted == ["public.html one"])
+        history.offeredCopies = nil
+        try await pad.run(.pasteCopy(1))
+        #expect(runner.pasted.last == "public.html three")
+        // Pasting from a button doesn't change the order.
+        #expect(await history.recentCopies()?.map(\.title) == ["three", "two", "one"])
+        await #expect(throws: ActionFailure.notFound) { try await pad.run(.pasteCopy(4)) }
+        #expect(runner.pasted.count == 2)
+        history.stop()
+    }
+
     @Test func theShortcutIsTakenAndGivenBack() {
         let first = HotKey()
         let shortcut = Shortcut(keyCode: UInt16(kVK_F19), modifiers: [.command, .shift, .option, .control])

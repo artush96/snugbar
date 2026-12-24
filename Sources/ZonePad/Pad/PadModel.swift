@@ -30,6 +30,8 @@ final class PadModel {
     var levels: [EdgeSlider: Double] = [:]
     /// Where the media is, or where it will jump to while a finger slides. Nil when nothing plays.
     var media: MediaTime?
+    /// What the buttons that paste copies show. Nil while the history is off or not read yet.
+    var copies: [Clip]?
     /// The control pad works without the key right now.
     var isAlwaysOn = false
     var problem: Problem?
