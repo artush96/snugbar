@@ -15,7 +15,7 @@ flowchart LR
   M --> S
   S --> C[Clipboard tab]
 ```
-- **Panel:** search field on top with the settings button at its right. Below, the type filter and the rows: icon or thumbnail, text,
+- **Panel:** search field on top with the settings button at its right. Below, the rows: icon or thumbnail,
   app and time. A preview beside the list. It opens in the upper middle of the screen in use, or under the icon when
   the icon was clicked.
 - **Menu:** Pause saving, Skip next copy, Trackpad pad on or off, Settings, Quit. It replaces today's menu window; the
@@ -32,7 +32,6 @@ flowchart LR
 | ⌘P | Pins or unpins |
 | ⌘⌫, then ⌘Z | Deletes, then brings it back |
 | Tab | Next type filter |
-| ⌘Y | Shows or hides the preview |
 | ⌘K | All actions |
 | Esc | Clears the search, then closes |
 
@@ -66,11 +65,11 @@ flowchart LR
 ## Look
 The owner asked on 2026-12-24 for a design closer to Spotlight, in Apple's Liquid Glass.
 - **Two pieces of glass, then the results.** A floating search capsule with a round settings button at its right, and
-  below them one glass panel with the type filter, the list and the preview.
+  below them one glass panel with the list. The owner chose the compact version, without a preview.
 - **Real system glass:** `glassEffect` in one `GlassEffectContainer`, from macOS 26. On macOS 14 and 15 the same shapes
   use the system's blurred material.
-- **Glass is only for the outer pieces.** Rows, filter and preview are plain fills on it, never glass on glass.
-- **Sizes:** capsule 64 pt high with 26 pt text, panel radius 32, rows 48 pt with radius 16, controls 44 pt capsules.
+- **Glass is only for the outer pieces.** Rows are plain fills on it, never glass on glass.
+- **Sizes:** capsule 64 pt high with 24 pt text, panel radius 32, rows 48 pt with radius 24, controls 44 pt capsules.
 - **Colour:** follows light or dark mode. Lime marks only Paste, the main action. Switches use the system accent.
 - **Contrast:** text at least 4.5 to 1 on bright and dark wallpapers. Reduce Transparency gives solid panels, and
   Increase Contrast gives clear borders.

@@ -1,26 +1,38 @@
+import Observation
 import SwiftUI
 
+/// The tab on screen. Shared, so other windows can open the settings at the right place.
+@MainActor
+@Observable
+final class SettingsPlace {
+    enum Tab: CaseIterable { case layouts, clipboard, general }
+
+    var tab: Tab
+
+    init(_ tab: Tab = .layouts) { self.tab = tab }
+}
+
 struct SettingsView: View {
-    enum Tab: CaseIterable { case layouts, general }
 
     let store: ConfigStore
     let startLayout: UUID
     let setSuspended: @MainActor (Bool) -> Void
-    @State var tab = Tab.layouts
+    let history: HistoryController
+    let place: SettingsPlace
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.small) {
-                ForEach(Tab.allCases, id: \.self) { item in
-                    ChoiceButton(isOn: item == tab, fill: Theme.Palette.ink) {
-                        tab = item
+                ForEach(SettingsPlace.Tab.allCases, id: \.self) { item in
+                    ChoiceButton(isOn: item == place.tab, fill: Theme.Palette.ink) {
+                        place.tab = item
                     } content: {
-                        Text(item == .layouts ? Strings.layoutsTab : Strings.generalTab)
+                        Text(item.title)
                     }
                     .frame(width: 120)
                 }
                 Spacer()
-                if tab == .layouts { undoButtons }
+                if place.tab == .layouts { undoButtons }
             }
             .padding(.horizontal, Theme.Space.large)
             .padding(.vertical, Theme.Space.medium)
@@ -29,8 +41,9 @@ struct SettingsView: View {
                 Notice(text: problem == .notSaved ? Strings.notSaved : Strings.restoredStarter)
                     .padding([.horizontal, .top], Theme.Space.large)
             }
-            switch tab {
+            switch place.tab {
             case .layouts: LayoutsTab(store: store, startLayout: startLayout, setSuspended: setSuspended)
+            case .clipboard: ClipboardTab(store: store, history: history)
             case .general: GeneralTab(store: store)
             }
         }
@@ -57,5 +70,15 @@ struct SettingsView: View {
             .help(Strings.redo)
         }
         .frame(width: 2 * Theme.Size.hitTarget + Theme.Space.small)
+    }
+}
+
+extension SettingsPlace.Tab {
+    fileprivate var title: String {
+        switch self {
+        case .layouts: Strings.layoutsTab
+        case .clipboard: Strings.clipboardTab
+        case .general: Strings.generalTab
+        }
     }
 }

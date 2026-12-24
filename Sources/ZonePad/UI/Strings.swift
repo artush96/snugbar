@@ -48,6 +48,7 @@ enum Strings {
     static let settings = "Layouts and settings"
     static let layoutsTab = "Layouts"
     static let generalTab = "General"
+    static let clipboardTab = "Clipboard"
     static let addLayout = "Add layout"
     static let duplicate = "Duplicate"
     static let delete = "Delete"
@@ -220,6 +221,43 @@ enum Strings {
     static let loginApproval = "macOS needs you to allow this in Login Items"
     static let loginFailed = "macOS didn't accept this change"
     static let openLoginItems = "Open Login Items"
+
+    static let historyTitle = "Clipboard history"
+    static let historyIntroTitle = "Keep what you copy?"
+    static let historyIntro =
+        "ZonePad can save the text you copy, so you can find and paste it later. It stays on this Mac, in a file that is not encrypted. Copies marked as secret, such as from password apps, are never saved."
+    static let historyTurnOn = "Turn on"
+    static let historyEmptyTitle = "Nothing copied yet"
+    static func historyEmpty(_ key: HistoryKey) -> String {
+        let end = key == .off ? "" : " Open this window any time by pressing \(key.mark) twice."
+        return "Copy some text and it appears here.\(end)"
+    }
+    static let historyNothingFound = "Nothing found"
+    static let historyNothingFoundNote = "Try fewer or shorter words."
+    static let historyDeniedTitle = "macOS doesn't let ZonePad read the clipboard"
+    static let historyDenied =
+        "Open System Settings, Privacy & Security, and always allow ZonePad to paste from other apps."
+    static let historyNotSaved = "The history could not be saved"
+    static let historyOff = "New copies are not saved"
+    static let historyKeys = "Return pastes   ⌘Return copies"
+    static let historyKeysCopyOnly = "Return copies. Pasting needs your permission"
+    static let historyKeyTitle = "Open it by pressing twice"
+    static let historyKeyNote =
+        "If Siri opens too, change its shortcut in System Settings, or choose another key here."
+    static let historySave = "Save text I copy"
+    static let historySaveNote = "Stays on this Mac. Copies marked as secret are never saved"
+    static let historyLimit = "How many to keep"
+    static let historyUnlimited = "Unlimited"
+    static let historyClear = "Clear history"
+    static let historyClearQuestion = "Delete all saved copies?"
+    static let historyClearNote = "They can't be brought back."
+    static let commandTwice = "Command twice"
+    static let optionTwice = "Option twice"
+    static let controlTwice = "Control twice"
+    static let historyClearFailed = "The history could not be cleared"
+    static func historyRemove(_ count: Int) -> String {
+        count == 1 ? "Delete the oldest copy?" : "Delete the \(count) oldest copies?"
+    }
 
     static let paused = "Paused"
     static let quit = "Quit ZonePad"

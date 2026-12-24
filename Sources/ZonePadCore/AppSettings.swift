@@ -84,6 +84,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var swipe = SwipeSettings()
     public var leftEdge = EdgeSlider.off
     public var rightEdge = EdgeSlider.off
+    public var clipboard = ClipboardSettings()
 
     public init() {}
 
@@ -99,6 +100,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         alwaysOn = try? values.decode(UUID.self, forKey: .alwaysOn)
         leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
+        clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
     }
 
     /// The sliders of a grid. A control pad brings its own.

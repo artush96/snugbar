@@ -96,9 +96,11 @@ struct ModifierKeys: Equatable {
     /// Left and right Control, Shift, Option and Command, then fn.
     private static let all: UInt = 0x01 | 0x2000 | 0x02 | 0x04 | 0x20 | 0x40 | 0x08 | 0x10 | 0x80_0000
 
-    init(flags: UInt, holdKey: HoldKey) {
-        isHeld = flags & holdKey.deviceBit != 0
-        others = flags & Self.all & ~holdKey.deviceBit != 0
+    init(flags: UInt, holdKey: HoldKey) { self.init(flags: flags, bits: holdKey.deviceBit) }
+
+    init(flags: UInt, bits: UInt) {
+        isHeld = flags & bits != 0
+        others = flags & Self.all & ~bits != 0
     }
 }
 

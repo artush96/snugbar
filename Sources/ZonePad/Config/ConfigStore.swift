@@ -30,7 +30,7 @@ final class ConfigStore {
     var canRedo: Bool { !redoStack.isEmpty }
     var settings: AppSettings { configuration.settings }
 
-    static var defaultFile: URL {
+    nonisolated static var defaultFile: URL {
         URL.applicationSupportDirectory
             .appending(path: Bundle.main.bundleIdentifier ?? "ZonePad")
             .appending(path: "config.json")

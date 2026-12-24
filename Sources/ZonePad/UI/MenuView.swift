@@ -5,6 +5,7 @@ struct MenuView: View {
     let setEnabled: @MainActor (Bool) -> Void
     let allowAccess: () -> Void
     let retry: () -> Void
+    let openHistory: () -> Void
     let openSettings: () -> Void
 
     var body: some View {
@@ -34,6 +35,7 @@ struct MenuView: View {
             .background(Theme.Palette.zone, in: RoundedRectangle(cornerRadius: Theme.Radius.zone))
             .opacity(model.isEnabled ? 1 : 0.4)
             VStack(spacing: 0) {
+                MenuRow(title: Strings.historyTitle, action: openHistory)
                 MenuRow(title: Strings.settings, action: openSettings)
                 MenuRow(title: Strings.quit) { NSApplication.shared.terminate(nil) }
             }

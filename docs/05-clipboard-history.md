@@ -3,7 +3,20 @@
 **Goal:** press ⌘ twice, find anything copied before, and paste it. Research: `clipboard/teardown-and-competitors.md`.
 Screens and keys: `clipboard/ux-upgrade-spec.md`.
 
-**Status:** plan, waiting for the owner. No app code has been written.
+**Status:** step 1 is built and waits for the owner's hands-on check. The owner chose glass, compact, without a preview.
+
+## Answers so far
+| Question | Answer |
+|---|---|
+| Glass over other apps | Works: `glassEffect` in a floating panel takes typing, and the app in front stays in front. Seen in light and dark on macOS 27.2.1 |
+| macOS 14 and 15 | Written with the system's blurred material, not seen on a real Mac yet |
+| Full text search | Not used. macOS's own folds only Latin capitals when matching short words, so ZonePad stores a folded copy of the text and looks through it. In 100,000 copies the slowest search took 51 ms in a debug build |
+| Siri on double ⌘ | Open. Needs the owner to try it. ⌥ and ⌃ can be chosen instead |
+| Desktop permission and thumbnail delay | Open, tested at the start of step 4 |
+
+## What step 1 does not keep yet
+Images and files are skipped until step 3. The app a copy came from is only checked against the password apps, not saved.
+Text over 10 MB is skipped. Words after the first 20,000 characters of a copy are not searched.
 
 ## Scope
 | Group | Features |
@@ -35,7 +48,7 @@ Screens and keys: `clipboard/ux-upgrade-spec.md`.
 Pinned items never count and are never removed by a limit.
 
 ## Rules
-- **Double ⌘:** two taps, each under 0.25 s and at most 0.3 s apart, with no other key, click or scroll between them.
+- **Double ⌘:** two taps, each under 0.25 s and at most 0.3 s apart, with no other key or click between them.
   It opens on the second release. ⌘C twice therefore never opens it, and holding Right ⌘ still opens the trackpad pad.
   Only modifier keys are looked at.
 - **Saving:** never when marked concealed, transient or auto-generated, from an excluded app, or while paused. The same
@@ -81,7 +94,7 @@ Passwords is not saved.
 ### Step 3: Images, videos and files
 1. Pictures as files on disk, thumbnails made at display size, a capped cache.
 2. Copied files and videos: a copy that shares disk space, a first frame as picture, length and size.
-3. Preview beside the list, with video playing on request.
+3. Thumbnails in the rows. The owner chose no preview beside the list.
 4. Limits for one file and for all space, and removal of files nothing uses.
 
 **Done when:** a picture, 3 files at once and a 200 MB video come back after their originals are deleted. Pasting a
@@ -158,8 +171,6 @@ Intel and macOS 14 where a machine is available.
 | A copy replaced within 0.25 s is missed | Accepted, as in other apps that check on a timer |
 | Two clipboard apps at once, such as Maccy | Both work. The first-run screen suggests using one |
 
-## Decisions for the owner
-1. Panel, in the glass style the owner asked for: with preview (recommended), or compact without it.
-2. Return pastes at once (recommended), or only copies.
-3. Space for pictures and files: 2 GB by default (recommended), or no limit.
-4. The order of the steps, and whether step 8 belongs in the first release.
+## Decisions
+Decided on 2026-12-24: glass, compact, no preview. Return pastes, pictures and files get 2 GB, and step 8 is in the first
+release; these three were recommended and not objected to.

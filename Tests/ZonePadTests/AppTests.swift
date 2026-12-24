@@ -195,13 +195,18 @@ struct AppTests {
                 $0.setZone(0, Zone(name: "Start work", action: .sequence(Array(apps)), width: 2))
             }
         }
+        let history = HistoryController(
+            settings: store, store: ClipStore(file: folder.appending(path: "none/history.sqlite")),
+            runner: ActionRunner(), pasteboard: .withUniqueName())
         let model = PadModel(store: store)
         model.layoutID = first
         model.highlighted = 0
         let blocked = PadModel(store: store)
         blocked.problem = .needsPermission
         let menu = { (model: PadModel) in
-            MenuView(model: model, setEnabled: { _ in }, allowAccess: {}, retry: {}, openSettings: {})
+            MenuView(
+                model: model, setEnabled: { _ in }, allowAccess: {}, retry: {}, openHistory: {},
+                openSettings: {})
         }
         try save(OverlayContent(model: model), to: folder.appending(path: "overlay.png"))
         let sliding = PadModel(store: store)
@@ -254,8 +259,11 @@ struct AppTests {
                 to: folder.appending(path: "\(name).png"))
         }
         try save(
-            SettingsView(store: store, startLayout: pad, setSuspended: { _ in }, tab: .layouts)
-                .frame(width: Theme.Size.settingsWindow.width, height: 1180),
+            SettingsView(
+                store: store, startLayout: pad, setSuspended: { _ in }, history: history,
+                place: SettingsPlace(.layouts)
+            )
+            .frame(width: Theme.Size.settingsWindow.width, height: 1180),
             to: folder.appending(path: "controls-editor.png"))
         try save(menu(model), to: folder.appending(path: "menu.png"))
         try save(menu(blocked), to: folder.appending(path: "menu-permission.png"))
@@ -266,10 +274,12 @@ struct AppTests {
             ImportReview(layouts: store.configuration.layouts, add: {}),
             to: folder.appending(path: "import.png"))
         for (name, tab, height) in [
-            ("layouts", SettingsView.Tab.layouts, 940.0), ("general", .general, 1400),
+            ("layouts", SettingsPlace.Tab.layouts, 940.0), ("general", .general, 1400),
+            ("clipboard", .clipboard, 740),
         ] {
             let view = SettingsView(
-                store: store, startLayout: model.layout.id, setSuspended: { _ in }, tab: tab)
+                store: store, startLayout: model.layout.id, setSuspended: { _ in }, history: history,
+                place: SettingsPlace(tab))
             try save(
                 view.frame(width: Theme.Size.settingsWindow.width, height: height),
                 to: folder.appending(path: "\(name).png"))

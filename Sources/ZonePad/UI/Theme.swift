@@ -23,6 +23,11 @@ enum Theme {
         static let warning = Color(red: 1.0, green: 0.914, blue: 0.769)
         static let finger = Color(red: 0.851, green: 0.553, blue: 0.424)
         static let fingernail = Color(red: 0.965, green: 0.804, blue: 0.714)
+        /// Behind text on glass, so it stays readable over any wallpaper. Follows light and dark mode.
+        static let glassTint = Color(nsColor: .windowBackgroundColor).opacity(0.35)
+        static let glassSolid = Color(nsColor: .windowBackgroundColor)
+        static let glassSelection = Color.primary.opacity(0.14)
+        static let glassMuted = Color.primary.opacity(0.8)
     }
 
     enum Space {
@@ -36,6 +41,8 @@ enum Theme {
         static let control: CGFloat = 12
         static let zone: CGFloat = 15
         static let pad: CGFloat = 28
+        static let history: CGFloat = 32
+        static let historyRow: CGFloat = 24
     }
 
     enum Size {
@@ -69,6 +76,14 @@ enum Theme {
         static let smallIcon: CGFloat = 18
         static let appChip: CGFloat = 170
         static let hitTarget: CGFloat = 44
+        static let historyBar: CGFloat = 64
+        static let historyRow: CGFloat = 48
+        /// Ten rows.
+        static let historyList: CGFloat = 496
+        /// With room for the shadow on every side.
+        static let historyWindow = CGSize(width: 760, height: 700)
+        /// Where the search field starts, as a share of the screen's height.
+        static let historyTop: CGFloat = 0.18
     }
 
     enum Typeface {
@@ -79,5 +94,6 @@ enum Theme {
         static let note = Font.system(size: 13)
         static let zoneIcon = Font.system(size: 26)
         static let smallIcon = Font.system(size: 16)
+        static let search = Font.system(size: 24)
     }
 }

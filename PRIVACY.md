@@ -5,11 +5,16 @@ ZonePad collects nothing and has no code that connects to the internet. A websit
 | What | How ZonePad uses it |
 |---|---|
 | Finger positions | Read while you hold the key, or all the time if you turn on **Always on**. Never stored. |
-| Key presses | ZonePad notices that a key was pressed, to end a hold and to ignore touches while you type. It never looks at which one. When you record a shortcut in ZonePad's own window, it saves the keys you press. |
+| Key presses | ZonePad notices that a key was pressed, to end a hold and to ignore touches while you type. It never looks at which one, except for modifier keys such as Command. When you record a shortcut in ZonePad's own window, it saves the keys you press. |
 | What is playing | Only the position and length, when you use a media time slider. Never the title. Never stored. |
 | The app in front | Checked once when you press the key, to choose the layout. Never stored. |
+| What you copy | Only after you turn on **clipboard history**: the text and its formatting are saved until your limit removes them or you clear them. Copies marked as secret, and copies made in common password apps, are never saved. The app in front is checked for this and not stored. |
 | Your installed apps | Listed on your Mac when you choose an app. Only the ones you pick are saved. |
 | Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
+
+The clipboard history is saved in `~/Library/Application Support/app.zonepad.mac/Clipboard`. Only your Mac account can read
+it, but ZonePad does not encrypt it: turn on FileVault to protect it if your Mac is stolen. An app that doesn't mark a
+secret can't be recognised. Turning the history off keeps what was saved; **Clear history** erases it.
 
 Your layouts and settings are saved in `~/Library/Application Support/app.zonepad.mac/config.json`. Whether ZonePad is
 on and which layout you used last are saved in its preferences. Exported files contain the
