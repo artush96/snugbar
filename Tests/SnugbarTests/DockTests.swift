@@ -61,11 +61,11 @@ struct DockTests {
             as [[String: Any]]
         {
             values.all = before
-            #expect(control.hide() && control.isHidden)
+            #expect(control.hide(from: .bottom) && control.isHidden)
             #expect(
                 values.all["autohide"] as? Bool == true && values.all["autohide-delay"] as? Double == 1000)
             // Twice, as after a crash: our own values are not taken for the user's.
-            #expect(control.hide())
+            #expect(control.hide(from: .bottom))
             control.giveBack()
             #expect(values.all as NSDictionary == before as NSDictionary)
             #expect(!control.isHidden)
@@ -75,20 +75,65 @@ struct DockTests {
         }
         // The file is gone but our values are still there.
         values.all = ["autohide": true, "autohide-delay": 1000.0]
-        #expect(control.hide())
+        #expect(control.hide(from: .bottom))
         control.giveBack()
         #expect(values.all.isEmpty)
     }
 
+    @Test func theMacsDockWaitsAtAnotherEdge() throws {
+        func edge() -> String? { values.all["orientation"] as? String }
+        // Ours goes around, and the Mac's always makes room.
+        #expect(control.hide(from: .bottom) && edge() == "right")
+        #expect(control.hide(from: .right) && edge() == "bottom")
+        #expect(control.hide(from: .left) && edge() == "bottom")
+        let restarts = values.restarts
+        #expect(control.hide(from: .left) && values.restarts == restarts)
+        control.giveBack()
+        #expect(values.all.isEmpty)
+        // One that isn't in the way stays, also when the user moves it meanwhile.
+        values.all = ["orientation": "left"]
+        #expect(control.hide(from: .bottom) && edge() == "left")
+        control.giveBack()
+        #expect(values.all as NSDictionary == ["orientation": "left"])
+        #expect(control.hide(from: .left) && edge() == "right")
+        control.giveBack()
+        #expect(edge() == "left")
+        // Hidden by an older version, which didn't move it.
+        values.all = ["autohide": true, "autohide-delay": 1000.0, "orientation": "bottom"]
+        let file = mac.data.path(percentEncoded: false) + "/Dock/before.json"
+        try mac.write(file, Data(#"{"hides":false}"#.utf8))
+        #expect(control.hide(from: .bottom) && edge() == "right")
+        control.giveBack()
+        #expect(values.all as NSDictionary == ["autohide": false, "orientation": "bottom"])
+        // A damaged file: what can't be put back isn't changed.
+        values.all = ["autohide": true, "autohide-delay": 1000.0]
+        try mac.write(file, Data("x".utf8))
+        #expect(control.hide(from: .bottom) && edge() == nil)
+        control.giveBack()
+        #expect(values.all.isEmpty)
+    }
+
+    @Test func fullScreenIsReadPerScreen() {
+        func space(_ id: String, _ type: Int) -> [String: Any] {
+            ["Display Identifier": id, "Current Space": ["type": type]]
+        }
+        #expect(
+            FullScreen.read([space("A", 4), space("B", 0)], names: ["B", "A", nil]) == [false, true, false])
+        // One space for all screens.
+        #expect(FullScreen.read([space("Main", 4)], names: ["A", "B"]) == [true, true])
+        #expect(FullScreen.read([[:], ["Display Identifier": "A"]], names: ["A"]) == [false])
+        #expect(FullScreen.isOn([CGMainDisplayID(), 0]).count == 2)
+    }
+
     @Test func withoutAWayBackNothingIsHidden() throws {
         try mac.write(mac.data.path(percentEncoded: false) + "/Dock")
-        #expect(!control.hide())
+        #expect(!control.hide(from: .bottom))
         #expect(values.all.isEmpty && values.restarts == 0)
     }
 
     @Test func theGuardGivesBackAfterACrash() {
         values.all = ["autohide-delay": 0.15]
-        #expect(control.hide())
+        #expect(control.hide(from: .bottom))
         var turns = 0
         control.wait(every: 0.001) {
             turns += 1
@@ -103,7 +148,7 @@ struct DockTests {
 
     @Test func theMacsDockStaysHiddenDuringAnUpdate() throws {
         values.all = ["autohide-delay": 0.15]
-        #expect(control.hide())
+        #expect(control.hide(from: .bottom))
         let restarts = values.restarts
         control.handOver()
         // The guard of the old version waits, and leaves when the new one is in charge.
@@ -116,17 +161,17 @@ struct DockTests {
         }
         #expect(turns == 5 && control.isHidden && values.restarts == restarts)
         // The new one finds it hidden and doesn't start the Mac's Dock again.
-        #expect(control.hide() && values.restarts == restarts)
+        #expect(control.hide(from: .bottom) && values.restarts == restarts)
         // When it ends without giving back, its own guard does it.
         control.wait(every: 0.001) { false }
         #expect(!control.isHidden && values.all["autohide-delay"] as? Double == 0.15)
         // One in charge that is gone doesn't count, whoever the guard belongs to.
-        #expect(control.hide())
+        #expect(control.hide(from: .bottom))
         try Data("99999999".utf8).write(to: owner)
         control.wait(every: 0.001, for: 1) { false }
         #expect(!control.isHidden)
         // The new version never comes.
-        #expect(control.hide())
+        #expect(control.hide(from: .bottom))
         control.handOver()
         control.wait(every: 0.001, for: 1, longest: 0.01) { false }
         #expect(!control.isHidden && !mac.exists(Files.plain(owner)))
@@ -135,7 +180,10 @@ struct DockTests {
     @Test func hidingFollowsTheSwitch() {
         store.edit { $0.settings.dock.hidesAppleDock = true }
         let dock = make()
-        #expect(apple.isHidden)
+        #expect(apple.isHidden && apple.side == .bottom)
+        store.edit { $0.settings.dock.side = .right }
+        dock.settingsChanged()
+        #expect(apple.side == .right)
         store.edit { $0.settings.dock.hidesAppleDock = false }
         dock.settingsChanged()
         #expect(!apple.isHidden)

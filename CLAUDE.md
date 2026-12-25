@@ -41,6 +41,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   gets the quarantine mark of its archive. A password is never an argument.
 - Only `AppleDockSwitch` changes Apple's Dock: the settings from before are saved first, and its guard process gives them back. Never hide
   that Dock without both. Tests use `FakeAppleDock`, never the real one.
+- In full screen macOS ignores the long delay of its hidden Dock, so `AppleDockSwitch` also keeps it at another edge than ours
+  (`AppleDockBefore.side`). `FullScreen` reads only the kind of the space of each screen.
 - Only `AppWindows` reads titles and takes pictures of windows, for the previews and minimised windows of `Dock`. Both stay in memory, are never
   logged, and go when the window, the app or the switch goes. Ask for Screen Recording only from a button.
 - Sounds and icons of macOS are used from where they lie (`DockSound`), never copied into the project. The path of a finished download, which

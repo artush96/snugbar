@@ -9,7 +9,7 @@ extension Strings {
     static let dockUseNote = "Starts with the apps and folders of your Mac's Dock"
     static let dockHideApple = "Hide the Mac's Dock"
     static let dockHideAppleNote =
-        "It blinks once, then only Snugbar's Dock is there. It comes back as it was when you turn this off, or when Snugbar quits or crashes."
+        "It blinks once, then only Snugbar's Dock is there. The Mac's Dock waits at another edge, so the two never open together. It comes back as it was when you turn this off, or when Snugbar quits or crashes."
     static let dockHideFailed = "The Mac's Dock could not be hidden safely, so nothing was changed."
     static let dockEscape =
         "If you ever have no Dock at all, for example after a power cut, press ⌥⌘D or open Snugbar again."
@@ -186,6 +186,7 @@ extension Strings {
     static func title(of hiding: DockHiding) -> String {
         switch hiding {
         case .smart: "When a window needs the room"
+        case .fullScreen: "Only in full screen"
         case .never: "Never"
         case .always: "Always"
         }

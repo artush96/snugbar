@@ -360,8 +360,10 @@ final class FakeAppleDock: AppleDocking {
     var refuses = false
     func items() -> [DockItem] { kept }
     func badges() async -> [String: String] { [:] }
-    func hide() -> Bool {
+    private(set) var side: DockSide?
+    func hide(from side: DockSide) -> Bool {
         isHidden = !refuses
+        self.side = side
         return !refuses
     }
     private(set) var isHandedOver = false

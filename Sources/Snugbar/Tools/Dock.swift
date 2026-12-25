@@ -154,7 +154,7 @@ final class Dock: Tool {
         guard !isStopped else { return }
         prepareItems()
         if options.hidesAppleDock {
-            hasFailed = !apple.hide()
+            hasFailed = !apple.hide(from: options.side)
             if hasFailed { settings.edit { $0.settings.dock.hidesAppleDock = false } }
         } else {
             apple.giveBack()
@@ -513,18 +513,19 @@ final class Dock: Tool {
         }
         let readsBadges = options.showsBadges && isShown && turns % Self.badgesEvery == 1
         if !options.showsBadges, !badges.isEmpty { badges = [:] }
-        let readsWindows = options.hiding == .smart
+        let hiding = options.hiding
         let areas = places.map { (id: $0.screen.id, rect: $0.window?.restArea ?? .zero) }
         // The window server counts from the top of the screen with the menu bar.
         let top = screens().first?.frame.maxY ?? 0
         isBusy = true
         Task { [weak self, apple] in
-            let covered =
-                readsWindows
-                ? await Task.detached(priority: .utility) {
-                    Self.areCovered(areas.map(\.rect), screenTop: top)
-                }.value
-                : areas.map { _ in false }
+            let covered = await Task.detached(priority: .utility) {
+                switch hiding {
+                case .smart: Self.areCovered(areas.map(\.rect), screenTop: top)
+                case .fullScreen: FullScreen.isOn(areas.map(\.id))
+                case .never, .always: areas.map { _ in false }
+                }
+            }.value
             let badges = readsBadges ? await apple.badges() : nil
             guard let self else { return }
             self.isBusy = false

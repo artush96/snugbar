@@ -7,8 +7,9 @@ protocol AppleDocking: AnyObject {
     func items() -> [DockItem]
     /// The number or word on an app, by the path of the app.
     func badges() async -> [String: String]
+    /// Can be called again when our Dock moves.
     /// - Returns: false when nothing was changed.
-    func hide() -> Bool
+    func hide(from side: DockSide) -> Bool
     func giveBack()
     /// Leaves it hidden for a new version of Snugbar that starts at once.
     func handOver()
@@ -21,6 +22,7 @@ struct AppleDockSwitch: Sendable {
     private static let domain = "com.apple.dock"
     private static let hides = "autohide"
     private static let delay = "autohide-delay"
+    private static let side = "orientation"
 
     /// Exists only while Apple's Dock is hidden by us.
     let file: URL
@@ -62,11 +64,22 @@ struct AppleDockSwitch: Sendable {
     private var now: AppleDockBefore {
         AppleDockBefore(hides: read(Self.hides) as? Bool, delay: read(Self.delay) as? Double)
     }
+    private var saved: AppleDockBefore? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(AppleDockBefore.self, from: $0) }
+    }
 
-    func hide() -> Bool {
+    /// - Parameter ours: the edge of our Dock, which Apple's has to leave.
+    func hide(from ours: DockSide) -> Bool {
         let now = now
-        if !isHidden {
-            let before = now.isOurs ? AppleDockBefore(hides: nil, delay: nil) : now
+        let edge = read(Self.side) as? String
+        let known = isHidden ? saved : nil
+        var before = known ?? (now.isOurs ? AppleDockBefore(hides: nil, delay: nil) : now)
+        if before.isMoved != true { before.side = edge }
+        let place = AppleDockBefore.side(before: before.side, ours: ours)
+        // When the file can't be read, nothing more is changed that couldn't be put back.
+        let moves = (!isHidden || known != nil) && place != edge ?? DockSide.bottom.rawValue
+        if moves { before.isMoved = true }
+        if !isHidden || known != nil && known != before {
             // Without the way back it isn't hidden at all.
             guard let data = try? JSONEncoder().encode(before),
                 (try? Files.writePrivately(data, to: file)) != nil
@@ -76,7 +89,8 @@ struct AppleDockSwitch: Sendable {
             giveBack()
             return false
         }
-        guard !now.isOurs else { return true }
+        guard !now.isOurs || moves else { return true }
+        if moves { write(Self.side, place) }
         write(Self.delay, AppleDockBefore.hiddenDelay)
         write(Self.hides, true)
         restart()
@@ -86,8 +100,8 @@ struct AppleDockSwitch: Sendable {
     /// Safe to call at any time, also twice.
     func giveBack() {
         guard isHidden else { return }
-        let before = (try? Data(contentsOf: file))
-            .flatMap { try? JSONDecoder().decode(AppleDockBefore.self, from: $0) }
+        let before = saved
+        if before?.isMoved == true { write(Self.side, before?.side) }
         write(Self.delay, before?.delay)
         write(Self.hides, before?.hides)
         restart()
@@ -140,6 +154,7 @@ struct AppleDockSwitch: Sendable {
 final class AppleDock: AppleDocking {
     private let control: AppleDockSwitch
     private var hasGuard = false
+    private var hiddenFrom: DockSide?
 
     init(control: AppleDockSwitch = .usual) { self.control = control }
 
@@ -148,10 +163,12 @@ final class AppleDock: AppleDocking {
         return DockItem.imported(apps: list("persistent-apps"), others: list("persistent-others"))
     }
 
-    func hide() -> Bool {
-        guard !hasGuard else { return true }
+    func hide(from side: DockSide) -> Bool {
+        if hasGuard, hiddenFrom == side { return true }
         // The guard ends by itself when there is nothing to guard, so the file comes first.
-        guard control.hide() else { return false }
+        guard control.hide(from: side) else { return hasGuard }
+        hiddenFrom = side
+        guard !hasGuard else { return true }
         guard control.startGuard() else {
             control.giveBack()
             return false

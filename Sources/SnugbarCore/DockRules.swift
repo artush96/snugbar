@@ -184,12 +184,15 @@ public enum DockWidget: String, Codable, CaseIterable, Sendable {
 public enum DockHiding: String, Codable, CaseIterable, Sendable {
     /// Goes away while a window needs its place.
     case smart
+    /// Goes away only while an app fills the whole screen.
+    case fullScreen
     case never
     /// Only while the pointer is at the edge.
     case always
 
+    /// - Parameter isCovered: by a window, or for `fullScreen` by an app that fills the screen.
     public func isShown(isCovered: Bool, isWanted: Bool) -> Bool {
-        isWanted || self == .never || (self == .smart && !isCovered)
+        isWanted || self == .never || (self != .always && !isCovered)
     }
 }
 
@@ -558,9 +561,24 @@ public enum DockOrder {
 public struct AppleDockBefore: Codable, Equatable, Sendable {
     public var hides: Bool?
     public var delay: Double?
-    public init(hides: Bool?, delay: Double?) {
+    /// Where it was. Nil is the edge that macOS chooses, the bottom.
+    public var side: String?
+    /// Whether we moved it. Files of older versions don't have this.
+    public var isMoved: Bool?
+    public init(hides: Bool?, delay: Double?, side: String? = nil, isMoved: Bool? = nil) {
         self.hides = hides
         self.delay = delay
+        self.side = side
+        self.isMoved = isMoved
+    }
+
+    /// In full screen macOS opens its Dock at the edge even with a long delay. So it waits at another edge than ours.
+    /// - Returns: the place of before when it is free, otherwise one that is.
+    public static func side(before: String?, ours: DockSide) -> String {
+        let before = before ?? DockSide.bottom.rawValue
+        guard before == ours.rawValue else { return before }
+        // Never the left: there macOS has the windows of Stage Manager and would move them to the right.
+        return (ours == .right ? DockSide.bottom : .right).rawValue
     }
     /// So long that the pointer never brings it back.
     public static let hiddenDelay = 1000.0

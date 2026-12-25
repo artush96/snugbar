@@ -249,6 +249,8 @@ struct DockRulesTests {
     @Test func hiding() {
         #expect(DockHiding.never.isShown(isCovered: true, isWanted: false))
         #expect(!DockHiding.smart.isShown(isCovered: true, isWanted: false))
+        #expect(!DockHiding.fullScreen.isShown(isCovered: true, isWanted: false))
+        #expect(DockHiding.fullScreen.isShown(isCovered: false, isWanted: false))
         #expect(DockHiding.smart.isShown(isCovered: false, isWanted: false))
         #expect(!DockHiding.always.isShown(isCovered: false, isWanted: false))
         for hiding in DockHiding.allCases { #expect(hiding.isShown(isCovered: true, isWanted: true)) }
