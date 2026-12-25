@@ -191,7 +191,8 @@ enum SettingsSearch {
             ]
         case .dock:
             [
-                Strings.dockUse, Strings.dockHideApple, Strings.dockHiding, Strings.dockSize,
+                Strings.dockUse, Strings.dockHideApple, Strings.dockSide, Strings.dockScreens,
+                Strings.dockHiding, Strings.dockSize,
                 Strings.dockHover,
                 Strings.dockBadges, Strings.dockPreviews, Strings.dockPictures, Strings.dockShowMinimised,
                 Strings.dockWidgets, Strings.dockAddTitle, Strings.dockItems,

@@ -5,9 +5,17 @@ import Testing
 
 @testable import Snugbar
 
+extension Dock {
+    /// The place on the first screen.
+    fileprivate var first: DockPlace { places[0] }
+}
+
 @MainActor
 @Suite(.serialized)
 struct DockTests {
+    private static let screen = DockScreen(
+        id: 1, frame: CGRect(x: 0, y: 0, width: 1710, height: 1107),
+        free: CGRect(x: 0, y: 0, width: 1710, height: 1070))
     /// Settings of an invented Dock.
     private final class Values: @unchecked Sendable {
         var all: [String: Any] = [:]
@@ -29,12 +37,14 @@ struct DockTests {
 
     private func make(
         programs: [DockTile.Program] = [], now: @escaping () -> Date = { .now },
+        screens: @escaping () -> [DockScreen] = { [Self.screen] },
         ring: @escaping () -> Void = {}
     ) -> Dock {
         let dock = Dock(
             settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
             programs: { programs }, now: now,
-            showsWindow: false, removed: mac.removedByHand, readsTrash: { false }, ring: ring)
+            screens: screens, showsWindow: false, removed: mac.removedByHand, readsTrash: { false },
+            ring: ring)
         dock.settingsChanged()
         return dock
     }
@@ -136,26 +146,28 @@ struct DockTests {
         let dock = make(programs: [extra])
         func drag(_ id: String, to x: CGFloat, isFar: Bool = false) throws {
             let index = try #require(dock.tiles.firstIndex { $0.id == id })
-            dock.drag(id, by: x - dock.layout.slots[index].middle)
-            #expect(dock.mark != nil)
-            dock.drop(isFar: isFar)
-            #expect(dock.dragged == nil && dock.mark == nil)
+            dock.first.drag(id, by: x - dock.first.layout.slots[index].middle)
+            #expect(dock.first.mark != nil)
+            dock.first.drop(isFar: isFar)
+            #expect(dock.first.dragged == nil && dock.first.mark == nil)
         }
         // The clock to the front, an app to the widgets.
-        try drag("widget clock", to: dock.layout.bars[0].slot.start)
+        try drag("widget clock", to: dock.first.layout.bars[0].slot.start)
         #expect(dock.items.first?.widget == .clock)
-        try drag("com.apple.Notes", to: dock.layout.bars[1].slot.end)
+        try drag("com.apple.Notes", to: dock.first.layout.bars[1].slot.end)
         #expect(dock.tiles.last?.bundleID == "com.apple.Notes")
         // The running app stays beside Finder.
-        #expect(dock.layout.bars[0].tiles.contains(try #require(dock.tiles.firstIndex { $0.id == "extra" })))
+        #expect(
+            dock.first.layout.bars[0].tiles.contains(try #require(dock.tiles.firstIndex { $0.id == "extra" }))
+        )
         // A third and a fourth piece.
         dock.add(DockItem(.split))
         dock.add(DockItem(.split), before: 1)
-        #expect(dock.layout.bars.count == 4 && dock.layout.bars[3].tiles.isEmpty)
-        try drag("trash", to: dock.layout.bars[3].slot.middle)
+        #expect(dock.first.layout.bars.count == 4 && dock.first.layout.bars[3].tiles.isEmpty)
+        try drag("trash", to: dock.first.layout.bars[3].slot.middle)
         #expect(dock.items.last?.kind == .trash)
         #expect(place("extra", dock) == nil)
-        try drag("extra", to: dock.layout.bars[0].slot.start)
+        try drag("extra", to: dock.first.layout.bars[0].slot.start)
         #expect(place("extra", dock) == 0)
         try drag("extra", to: 0, isFar: true)
         #expect(place("extra", dock) == nil)
@@ -163,7 +175,7 @@ struct DockTests {
         try drag(DockTile.finder, to: 0, isFar: true)
         #expect(place(DockTile.finder, dock) != nil)
         dock.readAppleDock()
-        #expect(dock.layout.bars.count == 2 && dock.items.count { $0.kind == .widget } == 5)
+        #expect(dock.first.layout.bars.count == 2 && dock.items.count { $0.kind == .widget } == 5)
         dock.stop()
     }
 
@@ -175,18 +187,19 @@ struct DockTests {
         func url(_ name: String) -> URL { URL(filePath: mac.home + "/" + name) }
         let finder = dock.tiles[0]
         let calendar = dock.tiles[1]
-        let end = dock.layout.bars[1].slot.end
-        let keepsApp = try #require(dock.takes([url("Tool.app")], on: finder, at: dock.layout.slots[0].start))
+        let end = dock.first.layout.bars[1].slot.end
+        let keepsApp = try #require(
+            dock.first.takes([url("Tool.app")], on: finder, at: dock.first.layout.slots[0].start))
         keepsApp()
         #expect(dock.items.first?.path.hasSuffix("/Tool.app") == true)
-        let keepsFolder = try #require(dock.takes([url("Folder")], on: nil, at: end))
+        let keepsFolder = try #require(dock.first.takes([url("Folder")], on: nil, at: end))
         keepsFolder()
         #expect(dock.tiles.last?.kind == .folder)
         #expect(dock.items.last { $0.kind == .folder }?.folder == DockFolder())
-        #expect(dock.takes([url("letter.txt")], on: nil, at: 0) == nil)
-        #expect(dock.takes([url("letter.txt")], on: finder, at: 0) == nil)
-        #expect(dock.takes([url("letter.txt")], on: calendar, at: 0) != nil)
-        #expect(dock.takes([], on: calendar, at: 0) == nil)
+        #expect(dock.first.takes([url("letter.txt")], on: nil, at: 0) == nil)
+        #expect(dock.first.takes([url("letter.txt")], on: finder, at: 0) == nil)
+        #expect(dock.first.takes([url("letter.txt")], on: calendar, at: 0) != nil)
+        #expect(dock.first.takes([], on: calendar, at: 0) == nil)
         dock.stop()
     }
 
@@ -247,10 +260,10 @@ struct DockTests {
         var time = Date.now
         var rings = 0
         let dock = make(now: { time }, ring: { rings += 1 })
-        dock.point(at: 0)
-        #expect(dock.isWanted && dock.hovered != nil)
-        dock.point(at: nil)
-        #expect(!dock.isWanted && dock.hovered == nil)
+        dock.first.point(at: 0)
+        #expect(dock.first.isWanted && dock.first.hovered != nil)
+        dock.first.point(at: nil)
+        #expect(!dock.first.isWanted && dock.first.hovered == nil)
         dock.startCountdown(minutes: 1)
         dock.checkCountdown()
         #expect(rings == 0)
@@ -322,10 +335,10 @@ struct DockTests {
         #expect(shown() == ["One", "Three"])
         // It can't be dragged out or into the kept items.
         let count = dock.items.count
-        dock.drag("window 1", by: -200)
-        dock.drop(isFar: false)
-        dock.drag("window 1", by: 0)
-        dock.drop(isFar: true)
+        dock.first.drag("window 1", by: -200)
+        dock.first.drop(isFar: false)
+        dock.first.drag("window 1", by: 0)
+        dock.first.drop(isFar: true)
         #expect(dock.items.count == count && shown().count == 2)
         // A click brings it back.
         dock.click(try #require(dock.tiles.first { $0.id == "window 1" }))
@@ -417,14 +430,14 @@ struct DockTests {
         dock.click(timer)
         let first = try #require(card())
         let (height, floor) = (first.frame.height, first.frame.minY)
-        #expect(height > 100 && dock.isHeld)
+        #expect(height > 100 && dock.first.isHeld)
         // Pause and stop appear.
         dock.startCountdown(minutes: 5)
         await wait { first.frame.height > height }
         #expect(first.frame.height > height, "\(first.frame.height) \(height)")
         #expect(first.frame.minY == floor, "\(first.frame.minY) \(floor)")
         first.cancelOperation(nil)
-        #expect(card() == nil && !dock.isHeld)
+        #expect(card() == nil && !dock.first.isHeld)
         dock.click(timer)
         dock.click(timer)
         #expect(card() == nil)
@@ -458,9 +471,9 @@ struct DockTests {
             NSApplication.shared.windows.first { $0 is DockPanel && $0.isVisible && $0.level == .popUpMenu }
         }
         let notes = try #require(dock.tiles.firstIndex { $0.bundleID == "com.apple.Notes" })
-        let x = dock.layout.slots[notes].middle
+        let x = dock.first.layout.slots[notes].middle
         mouse = NSPoint(x: screen.frame.midX + x, y: screen.visibleFrame.minY + 25)
-        dock.point(at: x)
+        dock.first.point(at: x)
         // Only after a moment.
         #expect(panel() == nil)
         await wait { panel() != nil && dock.windowPictures.count == 2 }
@@ -469,11 +482,122 @@ struct DockTests {
         // The pointer may go up to the windows, also after the regular looks at it.
         mouse = NSPoint(x: shown.frame.midX, y: shown.frame.midY)
         try await Task.sleep(for: .milliseconds(600))
-        #expect(panel() != nil && dock.isWanted)
+        #expect(panel() != nil && dock.first.isWanted)
         mouse = away
         await wait { panel() == nil }
-        #expect(panel() == nil && !dock.isWanted)
+        #expect(panel() == nil && !dock.first.isWanted)
         dock.stop()
+    }
+
+    // MARK: Sides and screens
+
+    @Test func eachScreenHasItsOwnDock() throws {
+        let second = DockScreen(
+            id: 2, frame: CGRect(x: 1710, y: 200, width: 420, height: 700),
+            free: CGRect(x: 1710, y: 200, width: 420, height: 680))
+        var screens = [Self.screen, second]
+        let dock = make(screens: { screens })
+        #expect(dock.places.map(\.screen.id) == [1])
+        store.edit { $0.settings.dock.screens = .all }
+        dock.settingsChanged()
+        #expect(dock.places.map(\.screen.id) == [1, 2])
+        let (one, two) = (dock.places[0], dock.places[1])
+        // Smaller where there is less room, and the pointer is only on one.
+        store.edit { $0.settings.dock.size = 88 }
+        #expect(two.layout.icon < one.layout.icon && two.layout.width <= 420)
+        two.point(at: 0)
+        #expect(two.isWanted && !one.isWanted && one.pointer == nil)
+        // Something moved on one is moved on both.
+        let notes = try #require(dock.tiles.firstIndex { $0.bundleID == "com.apple.Notes" })
+        two.drag("com.apple.Notes", by: two.layout.slots[0].start - two.layout.slots[notes].middle)
+        two.drop(isFar: false)
+        #expect(dock.items.first?.bundleID == "com.apple.Notes" && one.dragged == nil)
+        // The first screen is unplugged and comes back. The Dock that stays is the same one.
+        screens = [second]
+        dock.refresh()
+        #expect(dock.places.count == 1 && dock.places[0] === two && dock.main === two)
+        screens = [Self.screen, second]
+        dock.refresh()
+        #expect(dock.places.count == 2 && dock.places[1] === two && dock.places[0] !== one)
+        screens = []
+        dock.refresh()
+        #expect(dock.places.isEmpty && dock.main == nil)
+        dock.stop()
+    }
+
+    @Test func turningTheDockKeepsWhatIsInIt() {
+        let dock = make()
+        let tiles = dock.tiles
+        for side in DockSide.allCases {
+            store.edit { $0.settings.dock.side = side }
+            dock.settingsChanged()
+            #expect(dock.first.geometry.side == side && dock.tiles == tiles)
+            #expect(dock.first.layout.width <= dock.first.geometry.length)
+        }
+        dock.stop()
+    }
+
+    /// Two halves of the real screen stand for two screens, with real windows.
+    @Test(arguments: DockSide.allCases)
+    func windowsLieAtTheirEdge(_ side: DockSide) async throws {
+        store.edit {
+            $0.settings.dock.hiding = .never
+            $0.settings.dock.side = side
+            $0.settings.dock.screens = .all
+            $0.settings.dock.items = [.finder, DockItem(.trash), DockItem(.widget, widget: .timer)]
+        }
+        let real = try #require(NSScreen.screens.first).visibleFrame
+        let halves = [real.minX, real.midX].enumerated().map { index, x in
+            let area = CGRect(x: x, y: real.minY, width: real.width / 2, height: real.height)
+            return DockScreen(id: CGDirectDisplayID(index + 1), frame: area, free: area)
+        }
+        var mouse = NSPoint(x: real.midX, y: real.midY)
+        windows.all = [window(1, "One"), window(2, "Two")]
+        let dock = Dock(
+            settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
+            programs: { [Self.running[0]] }, mouse: { mouse }, screens: { halves },
+            removed: mac.removedByHand, readsTrash: { false }, ring: {})
+        dock.settingsChanged()
+        func panels(_ level: NSWindow.Level) -> [CGRect] {
+            NSApplication.shared.windows.filter { $0 is DockPanel && $0.isVisible && $0.level == level }
+                .map(\.frame).sorted { $0.minX < $1.minX }
+        }
+        let docks = panels(NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow))))
+        #expect(docks.count == 2)
+        for (frame, half) in zip(docks, halves) {
+            #expect(half.free.insetBy(dx: -1, dy: -1).contains(frame))
+            switch side {
+            case .bottom: #expect(frame.minY == half.free.minY && frame.width > frame.height)
+            case .left: #expect(frame.minX == half.free.minX && frame.height > frame.width)
+            case .right: #expect(frame.maxX == half.free.maxX && frame.height > frame.width)
+            }
+        }
+        // A card and the windows of an app open beside their icon on the second screen.
+        let place = dock.places[1]
+        func check(_ id: String, _ frame: CGRect) throws {
+            let index = try #require(dock.tiles.firstIndex { $0.id == id })
+            let glass = DockView.below + DockView.barHeight(place.layout(pointer: nil).icon)
+            #expect(halves[1].free.contains(frame))
+            let near = NSPoint(x: side == .right ? frame.maxX : frame.minX, y: frame.minY)
+            #expect(abs(place.geometry.away(near) - glass) <= DockView.rise + 0.5)
+            let icon = place.geometry.rect(
+                along: place.layout.slots[index].middle, length: 0, away: glass, depth: 0)
+            #expect(frame.insetBy(dx: -30, dy: -30).contains(icon.origin))
+        }
+        let timer = try #require(dock.tiles.first { $0.kind == .widget(.timer) })
+        dock.click(timer, from: .dock(place))
+        try check(timer.id, try #require(panels(.popUpMenu).first))
+        #expect(place.isHeld && !dock.places[0].isHeld)
+        dock.click(timer, from: .dock(place))
+        #expect(panels(.popUpMenu).isEmpty)
+        let notes = try #require(dock.tiles.firstIndex { $0.bundleID == "com.apple.Notes" })
+        let x = place.layout.slots[notes].middle
+        mouse = place.geometry.rect(along: x, length: 0, away: 25, depth: 0).origin
+        place.point(at: x)
+        await wait { !panels(.popUpMenu).isEmpty }
+        try check("com.apple.Notes", try #require(panels(.popUpMenu).first))
+        dock.stop()
+        #expect(panels(.popUpMenu).isEmpty)
     }
 
     // MARK: Off means off
@@ -591,14 +715,27 @@ struct DockTests {
                 of: try #require(dock.tiles.first { $0.path == Self.notes }))
             await dock.takePictures(of: shownWindows, app: Self.notes)
             for _ in 0..<200 where dock.stacks.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-            if ["rise", "grow"].contains(name) { dock.point(at: dock.layout.slots[6].middle) }
-            if name == "drag" { dock.drag("widget clock", by: 330) }
-            try await draw(name, DockView(dock: dock), NSSize(width: 1400, height: 130))
+            if ["rise", "grow"].contains(name) { dock.first.point(at: dock.first.layout.slots[6].middle) }
+            if name == "drag" { dock.first.drag("widget clock", by: 330) }
+            try await draw(name, DockView(dock: dock, place: dock.first), NSSize(width: 1400, height: 130))
+            if name != "drag" {
+                store.edit { $0.settings.dock.side = name == "grow" ? .right : .left }
+                dock.settingsChanged()
+                try await draw(
+                    "side-\(name)", DockView(dock: dock, place: dock.first), NSSize(width: 130, height: 1070))
+                store.edit { $0.settings.dock.side = .bottom }
+                dock.settingsChanged()
+            }
             if name == "rest" {
                 try await draw(
                     "previews",
                     DockPreviews(
                         dock: dock, windows: shownWindows, room: 1200, choose: { _ in }, end: { _ in }))
+                try await draw(
+                    "previews-side",
+                    DockPreviews(
+                        dock: dock, windows: shownWindows, room: 1000, isUpright: true, choose: { _ in },
+                        end: { _ in }))
                 for widget in DockWidget.allCases where widget != .mirror {
                     if widget == .timer { dock.startCountdown(minutes: 25) }
                     try await draw("card-\(widget.rawValue)", DockCard(dock: dock, widget: widget))

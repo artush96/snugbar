@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Draws the Dock. The pointer is handled by `DockHost`, which uses the same layout.
 struct DockView: View {
-    /// From the lower edge of the window to the glass.
+    /// From the edge of the screen to the glass.
     static let below: CGFloat = 6
     /// For the dot of a running app.
     static let dotRoom: CGFloat = 5
@@ -11,19 +11,21 @@ struct DockView: View {
     static func barHeight(_ icon: CGFloat) -> CGFloat { icon + 2 * DockLayout.padding + dotRoom }
 
     let dock: Dock
+    let place: DockPlace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { area in
-            let layout = dock.layout
-            let middle = area.size.width / 2
-            let floor = area.size.height - Self.below
-            let height = Self.barHeight(layout.icon)
+            let layout = place.layout
+            let geometry = place.geometry
+            let depth = Self.barHeight(layout.icon)
+            let glass = Self.below + depth / 2
             ZStack {
                 ForEach(layout.bars.indices, id: \.self) { index in
-                    let shape = RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: depth * 0.3, style: .continuous)
+                    let size = geometry.size(along: layout.bars[index].slot.width, depth: depth)
                     Color.clear
-                        .frame(width: layout.bars[index].slot.width, height: height)
+                        .frame(width: size.width, height: size.height)
                         .modifier(Glass(shape: shape, hasShadow: false))
                         .overlay {
                             if layout.bars[index].tiles.isEmpty {
@@ -32,31 +34,41 @@ struct DockView: View {
                                     .accessibilityLabel(Strings.dockEmptyBar)
                             }
                         }
-                        .position(x: middle + layout.bars[index].slot.middle, y: floor - height / 2)
+                        .position(
+                            geometry.point(along: layout.bars[index].slot.middle, away: glass, in: area.size))
                 }
                 ForEach(Array(zip(dock.tiles, layout.slots)), id: \.0.id) { tile, slot in
-                    let isDragged = dock.dragged?.id == tile.id
+                    let isDragged = place.dragged?.id == tile.id
                     let side = tile.isWidget ? layout.icon : max(slot.width, layout.icon)
-                    let isRisen = dock.options.hover == .rise && hoveredID == tile.id && !tile.isWidget
-                    DockTileView(dock: dock, tile: tile, side: layout.icon)
-                        .frame(width: slot.width, height: side)
-                        .modifier(Bounce(isOn: dock.starting.contains(tile.id) && !reduceMotion))
-                        .offset(y: isRisen ? -Self.rise : 0)
-                        .overlay(alignment: .bottom) { dot(tile) }
+                    let isRisen =
+                        dock.options.hover == .rise && place.hoveredTile?.id == tile.id && !tile.isWidget
+                    let size = geometry.size(along: slot.width, depth: side)
+                    DockTileView(dock: dock, place: place, tile: tile, side: layout.icon)
+                        .frame(width: size.width, height: size.height)
+                        .modifier(
+                            Bounce(
+                                isOn: dock.starting.contains(tile.id) && !reduceMotion,
+                                step: geometry.inward(Self.rise * 1.4))
+                        )
+                        .offset(isRisen ? geometry.inward(Self.rise) : .zero)
+                        .overlay { dot(tile, geometry, side) }
                         .position(
-                            x: middle + slot.middle + (isDragged ? dock.dragged?.by ?? 0 : 0),
-                            y: floor - DockLayout.padding - Self.dotRoom - side / 2 - (isDragged ? 12 : 0)
+                            geometry.point(
+                                along: slot.middle + (isDragged ? place.dragged?.by ?? 0 : 0),
+                                away: Self.below + DockLayout.padding + Self.dotRoom + side / 2
+                                    + (isDragged ? 12 : 0), in: area.size)
                         )
                         .zIndex(isDragged ? 1 : 0)
                 }
-                if let mark = dock.mark {
-                    Capsule().fill(Theme.Palette.accent).frame(width: 3, height: layout.icon)
-                        .position(x: middle + mark, y: floor - height / 2)
+                if let mark = place.mark {
+                    let size = geometry.size(along: 3, depth: layout.icon)
+                    Capsule().fill(Theme.Palette.accent).frame(width: size.width, height: size.height)
+                        .position(geometry.point(along: mark, away: glass, in: area.size))
                         .accessibilityHidden(true)
                 }
             }
             .animation(
-                reduceMotion || dock.dragged != nil ? nil : .snappy(duration: 0.14), value: dock.pointer
+                reduceMotion || place.dragged != nil ? nil : .snappy(duration: 0.14), value: place.pointer
             )
             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: dock.tiles)
         }
@@ -64,25 +76,23 @@ struct DockView: View {
         .accessibilityLabel(Strings.dock)
     }
 
-    private var hoveredID: String? {
-        dock.hovered.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0].id : nil }
-    }
-
-    private func dot(_ tile: DockTile) -> some View {
+    /// Between the icon and the edge of the screen.
+    private func dot(_ tile: DockTile, _ geometry: DockGeometry, _ side: CGFloat) -> some View {
         Circle().fill(.primary.opacity(0.75)).frame(width: 4, height: 4)
             .opacity(tile.isRunning ? 1 : 0)
-            .offset(y: Self.dotRoom + 2)
+            .offset(geometry.inward(-side / 2 - Self.dotRoom))
             .accessibilityHidden(true)
     }
 }
 
 private struct Bounce: ViewModifier {
     let isOn: Bool
+    let step: CGSize
 
     func body(content: Content) -> some View {
         if isOn {
-            content.phaseAnimator([0, -1.0]) { view, phase in
-                view.offset(y: phase * DockView.rise * 1.4)
+            content.phaseAnimator([0, 1.0]) { view, phase in
+                view.offset(x: phase * step.width, y: phase * step.height)
             } animation: {
                 $0 == 0 ? .easeIn(duration: 0.28) : .easeOut(duration: 0.28)
             }
@@ -94,6 +104,7 @@ private struct Bounce: ViewModifier {
 
 struct DockTileView: View {
     let dock: Dock
+    let place: DockPlace
     let tile: DockTile
     let side: CGFloat
 
@@ -106,27 +117,31 @@ struct DockTileView: View {
                 .accessibilityLabel(DockPictures.name(of: tile))
                 .accessibilityValue(dock.badges[tile.path] ?? "")
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { dock.click(tile) }
+                .accessibilityAction { dock.click(tile, from: .dock(place)) }
         case .window(let id):
             DockWindowPicture(tile: tile, picture: dock.windowPictures[id])
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(DockPictures.name(of: tile))
                 .accessibilityValue(Strings.dockMinimised)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { dock.click(tile) }
+                .accessibilityAction { dock.click(tile, from: .dock(place)) }
         case .space, .split: Color.clear.accessibilityHidden(true)
         case .line:
-            RoundedRectangle(cornerRadius: 1).fill(.primary.opacity(0.25)).frame(width: 1, height: side * 0.8)
-                .frame(maxWidth: .infinity)
+            let size = place.geometry.size(along: 1, depth: side * 0.8)
+            RoundedRectangle(cornerRadius: 1).fill(.primary.opacity(0.25))
+                .frame(width: size.width, height: size.height)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityHidden(true)
         case .widget(let widget):
-            DockWidgetView(dock: dock, widget: widget, side: side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Strings.title(of: widget))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { dock.click(tile) }
+            DockWidgetView(
+                dock: dock, widget: widget, side: side, isNarrow: place.geometry.side.isUpright
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Strings.title(of: widget))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { dock.click(tile, from: .dock(place)) }
         }
     }
 
@@ -169,8 +184,12 @@ struct DockWidgetView: View {
     let dock: Dock
     let widget: DockWidget
     let side: CGFloat
+    /// Only as wide as an icon.
+    var isNarrow = false
 
-    private var large: Font { .system(size: side * 0.36, weight: .semibold).monospacedDigit() }
+    private var large: Font {
+        .system(size: side * (isNarrow ? 0.3 : 0.36), weight: .semibold).monospacedDigit()
+    }
     private var small: Font { .system(size: max(side * 0.2, 9), weight: .medium).monospacedDigit() }
 
     var body: some View {
@@ -179,7 +198,9 @@ struct DockWidgetView: View {
             TimelineView(.everyMinute) { time in
                 pair(
                     time.date.formatted(date: .omitted, time: .shortened),
-                    time.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    isNarrow
+                        ? time.date.formatted(.dateTime.weekday(.abbreviated).day())
+                        : time.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
             }
         case .battery:
             if let battery = dock.battery {
@@ -191,7 +212,7 @@ struct DockWidgetView: View {
                 Image(systemName: "powerplug.fill").font(large)
             }
         case .activity:
-            VStack(alignment: .leading, spacing: side * 0.12) {
+            VStack(alignment: .leading, spacing: isNarrow ? 2 : side * 0.12) {
                 meter("cpu", dock.tools?.stats?.processor.values.last)
                 meter("memorychip", dock.tools?.stats?.memory.values.last)
             }
@@ -222,18 +243,23 @@ struct DockWidgetView: View {
     }
 
     private func meter(_ symbol: String, _ value: Double?) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: isNarrow ? 1 : 5) {
             Image(systemName: symbol).font(small).frame(width: side * 0.28)
-            Capsule().fill(.primary.opacity(0.15))
-                .overlay(alignment: .leading) {
-                    GeometryReader { area in
-                        Capsule().fill(.primary.opacity(0.8))
-                            .frame(width: area.size.width * min(max(value ?? 0, 0), 1))
-                    }
-                }
-                .frame(height: 5)
-            Text(Strings.share(value)).font(small).fixedSize().frame(width: side * 0.5, alignment: .trailing)
+            if !isNarrow { bar(value) }
+            Text(Strings.share(value)).font(small).fixedSize()
+                .frame(width: side * (isNarrow ? 0.56 : 0.5), alignment: .trailing)
         }
+    }
+
+    private func bar(_ value: Double?) -> some View {
+        Capsule().fill(.primary.opacity(0.15))
+            .overlay(alignment: .leading) {
+                GeometryReader { area in
+                    Capsule().fill(.primary.opacity(0.8))
+                        .frame(width: area.size.width * min(max(value ?? 0, 0), 1))
+                }
+            }
+            .frame(height: 5)
     }
 
     private func toggle(_ symbol: String, _ isOn: Bool) -> some View {

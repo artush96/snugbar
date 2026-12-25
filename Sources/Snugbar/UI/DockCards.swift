@@ -232,6 +232,11 @@ private struct DockFile<Label: View>: View {
 struct DockFolderCard: View {
     static let side: CGFloat = 52
     static let row: CGFloat = 60
+    /// How far the pictures lie from the right side of a fan of this height.
+    static func lean(_ height: CGFloat) -> CGFloat {
+        let rows = ((height - 2 * Theme.Space.medium) / row).rounded()
+        return rows * rows * 0.9 + Theme.Space.large
+    }
 
     let title: String
     let content: DockFiles.Content

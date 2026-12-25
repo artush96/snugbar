@@ -92,6 +92,50 @@ struct DockRulesTests {
         #expect(!window(1, false).isWhole(at: .zero))
     }
 
+    @Test func everySideCountsFromItsEdge() {
+        // A second screen, left of the first and lower.
+        let screen = CGRect(x: -1000, y: -300, width: 1000, height: 800)
+        let area = CGRect(x: -1000, y: -300, width: 1000, height: 760)
+        let view = CGSize(width: 100, height: 400)
+        for side in DockSide.allCases {
+            let geometry = DockGeometry(side: side, screen: screen, area: area)
+            for (along, away) in [(0, 0), (-120, 30), (250, 5)] as [(CGFloat, CGFloat)] {
+                let place = geometry.rect(along: along, length: 0, away: away, depth: 0).origin
+                #expect(
+                    geometry.along(place) == along && geometry.away(place) == away && area.contains(place)
+                        || side == .right && away == 0)
+            }
+            // Always inside, also beside the last icon.
+            for middle in [-900, 0, 900] as [CGFloat] {
+                let card = geometry.rect(of: CGSize(width: 300, height: 200), beside: middle, away: 70)
+                #expect(area.contains(card) && card.size == CGSize(width: 300, height: 200))
+            }
+            #expect(
+                geometry.size(along: 7, depth: 3)
+                    == (side.isUpright ? CGSize(width: 3, height: 7) : CGSize(width: 7, height: 3)))
+            // One step away from the edge is the same as one step inward.
+            let near = geometry.point(along: 10, away: 20, in: view)
+            let far = geometry.point(along: 10, away: 25, in: view)
+            #expect(CGSize(width: far.x - near.x, height: far.y - near.y) == geometry.inward(5))
+        }
+        // The first icon is the upper one.
+        let left = DockGeometry(side: .left, screen: screen, area: area)
+        #expect(
+            left.rect(along: -100, length: 10, depth: 5).minY
+                > left.rect(along: 100, length: 10, depth: 5).minY)
+        #expect(left.length == 760 && DockGeometry(side: .bottom, screen: screen, area: area).length == 1000)
+        // What is too large shows its beginning.
+        #expect(
+            DockGeometry.keep(CGRect(x: 0, y: 0, width: 2000, height: 900), in: area).origin
+                == CGPoint(x: -1000, y: -440))
+    }
+
+    @Test func uprightWidgetsAreAsLongAsAnIcon() {
+        let kinds: [DockTile.Kind] = [.app, .widget(.clock), .line]
+        let layout = DockLayout(kinds, size: 50, room: 2000, hover: .none, pointer: nil, isUpright: true)
+        #expect(layout.slots.map(\.width) == [50, 50, DockLayout.line])
+    }
+
     @Test func splitsMakeAnyNumberOfPieces() throws {
         for count in 0..<7 {
             let kinds = [.app] + Array(repeating: [DockTile.Kind.split, .app], count: count).flatMap(\.self)
@@ -250,11 +294,13 @@ struct DockRulesTests {
             DockItem(.trash, spot: .menuBar),
         ]
         settings.dock.hiding = .always
+        settings.dock.side = .right
+        settings.dock.screens = .all
         settings.dock.showsPreviews = false
         settings.dock.showsMinimized = false
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
         let odd =
-            #"{"dock":{"isOn":true,"size":900,"hover":"spin","items":[{"kind":"app","path":"/a","spot":"moon"},{"kind":"star"},{"kind":"widget","widget":"moon"}]}}"#
+            #"{"dock":{"isOn":true,"size":900,"hover":"spin","side":"top","screens":7,"items":[{"kind":"app","path":"/a","spot":"moon"},{"kind":"star"},{"kind":"widget","widget":"moon"}]}}"#
         let read = try JSONDecoder().decode(AppSettings.self, from: Data(odd.utf8)).dock
         #expect(read.isOn && read.size == 88 && read.hover == .rise)
         #expect(read.items == [.finder, DockItem(.app, path: "/a"), DockItem(.trash)])

@@ -200,6 +200,8 @@ public struct DockSettings: Codable, Equatable, Sendable {
     public var hidesAppleDock = false
     /// Nil until the Dock of the Mac was read for the first time.
     public var items: [DockItem]?
+    public var side = DockSide.bottom
+    public var screens = DockScreens.main
     public var size = 54.0
     public var hover = DockHover.rise
     public var hiding = DockHiding.smart
@@ -232,6 +234,8 @@ public struct DockSettings: Codable, Equatable, Sendable {
         if let size = try? values.decode(Double.self, forKey: .size), size.isFinite {
             self.size = min(max(size, Self.sizes.lowerBound), Self.sizes.upperBound)
         }
+        side = (try? values.decode(DockSide.self, forKey: .side)) ?? side
+        screens = (try? values.decode(DockScreens.self, forKey: .screens)) ?? screens
         hover = (try? values.decode(DockHover.self, forKey: .hover)) ?? hover
         hiding = (try? values.decode(DockHiding.self, forKey: .hiding)) ?? hiding
         showsBadges = (try? values.decode(Bool.self, forKey: .showsBadges)) ?? showsBadges
@@ -421,21 +425,26 @@ public struct DockLayout: Equatable, Sendable {
     /// - Parameters:
     ///   - room: the width it must stay in, also with grown icons.
     ///   - pointer: from the middle of the Dock.
-    public init(_ kinds: [DockTile.Kind], size: CGFloat, room: CGFloat, hover: DockHover, pointer: CGFloat?) {
+    ///   - isUpright: below each other. Widgets are only as long as an icon then.
+    public init(
+        _ kinds: [DockTile.Kind], size: CGFloat, room: CGFloat, hover: DockHover, pointer: CGFloat?,
+        isUpright: Bool = false
+    ) {
         let pieces = Self.pieces(kinds)
-        let units = kinds.reduce(CGFloat(0)) { $0 + Self.unit($1) } + CGFloat(pieces.count { $0.isEmpty })
+        let units =
+            kinds.reduce(CGFloat(0)) { $0 + Self.unit($1, isUpright) } + CGFloat(pieces.count { $0.isEmpty })
         let grown = hover == .grow ? Self.growth * 2.6 : 0
         let fixed =
             CGFloat(kinds.count) * Self.gap + CGFloat(pieces.count) * (2 * Self.padding + Self.split)
             + CGFloat(kinds.count { $0 == .line }) * Self.line
         icon = max(min(size, ((room - fixed) / max(units + grown, 1)).rounded(.down)), Self.smallest)
-        let rest = Self.place(kinds, pieces, icon, scale: { _ in 1 })
+        let rest = Self.place(kinds, pieces, icon, isUpright, scale: { _ in 1 })
         guard hover == .grow, let pointer else {
             (slots, bars) = rest
             return
         }
         let reach = icon * 2.6
-        (slots, bars) = Self.place(kinds, pieces, icon) { index in
+        (slots, bars) = Self.place(kinds, pieces, icon, isUpright) { index in
             let distance = abs(rest.0[index].middle - pointer)
             guard distance < reach else { return 1 }
             return 1 + Self.growth * (cos(distance / reach * .pi) + 1) / 2
@@ -452,17 +461,18 @@ public struct DockLayout: Equatable, Sendable {
         return pieces + [start..<kinds.count]
     }
 
-    private static func unit(_ kind: DockTile.Kind) -> CGFloat {
+    private static func unit(_ kind: DockTile.Kind, _ isUpright: Bool) -> CGFloat {
         switch kind {
         case .app, .folder, .trash, .window: 1
         case .space: 0.5
         case .line, .split: 0
-        case .widget(let widget): widget.width
+        case .widget(let widget): isUpright ? 1 : widget.width
         }
     }
 
     private static func place(
-        _ kinds: [DockTile.Kind], _ pieces: [Range<Int>], _ icon: CGFloat, scale: (Int) -> CGFloat
+        _ kinds: [DockTile.Kind], _ pieces: [Range<Int>], _ icon: CGFloat, _ isUpright: Bool,
+        scale: (Int) -> CGFloat
     ) -> ([Slot], [Bar]) {
         var slots: [Slot] = []
         var bars: [Bar] = []
@@ -475,7 +485,7 @@ public struct DockLayout: Equatable, Sendable {
             let start = x
             x += padding
             for index in piece {
-                var width = kinds[index] == .line ? line : unit(kinds[index]) * icon
+                var width = kinds[index] == .line ? line : unit(kinds[index], isUpright) * icon
                 switch kinds[index] {
                 case .app, .folder, .trash, .window: width *= scale(index)
                 case .space, .line, .split, .widget: break

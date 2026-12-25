@@ -41,7 +41,13 @@ small and tilted, the private one empty. So the last good picture is remembered 
 minimising only puts a window aside, and it is never reported as minimised, so none can lie in the Dock then.
 Minimised windows without Stage Manager are only tested with stand-ins. Windows on other spaces are not in the list.
 
-Open: files dropped on a folder are not moved into it; left and right side; every screen; more widgets.
+**Sides and screens:** bottom, left or right, on the main or on every screen. `DockGeometry` in the core counts along and away from the edge, so
+everything is written once. Each screen has a `DockPlace` with its own pointer and hiding; what lies in the Dock is the same everywhere.
+At a side widgets are as wide as an icon, windows of an app lie below each other, and a fan becomes a grid.
+Cards opened from the menu bar and the menu bar icons belong to the main screen.
+Tested with two halves of one screen as two screens. **Not tried yet:** a real second screen.
+
+Open: files dropped on a folder are not moved into it; more widgets.
 
 ## Why it comes last
 Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this

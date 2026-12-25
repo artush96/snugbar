@@ -9,21 +9,27 @@ struct DockPreviews: View {
 
     let dock: Dock
     let windows: [AppWindow]
+    /// Along the edge of the screen.
     let room: CGFloat
+    var isUpright = false
     let choose: (AppWindow) -> Void
     let end: (AppWindow) -> Void
 
-    private var width: CGFloat {
-        CGFloat(windows.count) * (Self.card.width + Theme.Space.small) - Theme.Space.small
+    private var length: CGFloat {
+        let one = isUpright ? Self.card.height : Self.card.width
+        return CGFloat(windows.count) * (one + Theme.Space.small) - Theme.Space.small
     }
 
     var body: some View {
         VStack(spacing: Theme.Space.small) {
             // Without a scroll view when everything fits, so it never takes a swipe for nothing.
-            if width <= room {
+            if length <= room {
                 cards
             } else {
-                ScrollView(.horizontal) { cards }.frame(width: room, height: Self.card.height)
+                ScrollView(isUpright ? .vertical : .horizontal) { cards }
+                    .frame(
+                        width: isUpright ? Self.card.width : room,
+                        height: isUpright ? room : Self.card.height)
             }
             if !dock.canTakePictures {
                 Button(Strings.dockAllowPictures) { dock.openSettings() }
@@ -38,7 +44,11 @@ struct DockPreviews: View {
     }
 
     private var cards: some View {
-        HStack(spacing: Theme.Space.small) {
+        let stack =
+            isUpright
+            ? AnyLayout(VStackLayout(spacing: Theme.Space.small))
+            : AnyLayout(HStackLayout(spacing: Theme.Space.small))
+        return stack {
             ForEach(windows) { window in
                 PreviewCard(
                     window: window, picture: dock.windowPictures[window.id], choose: { choose(window) },

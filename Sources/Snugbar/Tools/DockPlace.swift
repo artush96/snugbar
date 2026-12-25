@@ -1,0 +1,152 @@
+import AppKit
+import Observation
+import SnugbarCore
+
+/// A screen, as the Dock needs it. Tests make up their own.
+struct DockScreen: Equatable {
+    let id: CGDirectDisplayID
+    let frame: CGRect
+    /// Without the menu bar and the Dock of the Mac.
+    let free: CGRect
+
+    /// The one with the menu bar comes first.
+    @MainActor static var all: [DockScreen] {
+        NSScreen.screens.map { screen in
+            let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+            return DockScreen(id: id ?? 0, frame: screen.frame, free: screen.visibleFrame)
+        }
+    }
+}
+
+/// The Dock on one screen: where the pointer is, what is dragged, and whether it is hidden. What lies in it is the same everywhere.
+@MainActor
+@Observable
+final class DockPlace {
+    private(set) var screen: DockScreen
+    private(set) var geometry: DockGeometry
+    /// Along the edge, from the middle of the Dock.
+    private(set) var pointer: CGFloat?
+    /// The tile that follows the pointer.
+    private(set) var dragged: (id: String, by: CGFloat)?
+    private(set) var isCovered = false
+    private(set) var isWanted = false
+
+    // The Dock owns its places and closes their windows before it goes.
+    @ObservationIgnored unowned let dock: Dock
+    @ObservationIgnored private(set) var window: DockWindow?
+    /// A card over the Dock keeps it there.
+    @ObservationIgnored var isHeld = false
+
+    init(dock: Dock, screen: DockScreen) {
+        self.dock = dock
+        self.screen = screen
+        geometry = DockGeometry(side: dock.options.side, screen: screen.frame, area: screen.free)
+    }
+
+    func open() { if window == nil { window = DockWindow(dock: dock, place: self) } }
+
+    func close() {
+        window?.close()
+        window = nil
+    }
+
+    func update(_ screen: DockScreen) {
+        if self.screen != screen { self.screen = screen }
+        let new = DockGeometry(side: dock.options.side, screen: screen.frame, area: screen.free)
+        if geometry != new {
+            geometry = new
+            window?.closeCard()
+        }
+        window?.update()
+    }
+
+    func setCovered(_ isCovered: Bool) {
+        if self.isCovered != isCovered { self.isCovered = isCovered }
+        window?.update()
+    }
+
+    func layout(pointer: CGFloat?) -> DockLayout {
+        DockLayout(
+            dock.tiles.map(\.kind), size: dock.options.size, room: geometry.length - 2 * Theme.Space.large,
+            hover: dock.options.hover, pointer: pointer, isUpright: geometry.side.isUpright)
+    }
+    var layout: DockLayout { layout(pointer: dragged == nil ? pointer : nil) }
+    var isShown: Bool { dock.options.hiding.isShown(isCovered: isCovered, isWanted: isWanted) }
+
+    /// The tile under the pointer.
+    var hovered: Int? { dragged == nil ? pointer.flatMap { layout.index(at: $0) } : nil }
+    var hoveredTile: DockTile? {
+        hovered.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0] : nil }
+    }
+
+    // MARK: Pointer
+
+    /// - Parameter x: along the edge from the middle, nil when the pointer left.
+    func point(at x: CGFloat?) {
+        // The menu of a tile belongs to the Dock.
+        if x == nil, dock.hasOpenMenu || isHeld || dragged != nil { return }
+        if pointer != x { pointer = x }
+        let wants = x != nil
+        if isWanted != wants { isWanted = wants }
+        window?.update()
+    }
+
+    func drag(_ id: String, by distance: CGFloat) { dragged = (id, distance) }
+
+    /// - Parameter isFar: let go far away from the edge, which takes it out.
+    func drop(isFar: Bool) {
+        guard let dragged else { return }
+        self.dragged = nil
+        guard let index = dock.tiles.firstIndex(where: { $0.id == dragged.id }) else { return }
+        let tile = dock.tiles[index]
+        let x = layout.slots[index].middle + dragged.by
+        guard let from = tile.place, dock.items.indices.contains(from) else {
+            // A running app that wasn't kept until now.
+            guard !isFar, tile.kind == .app else { return }
+            return dock.keep(
+                DockItem(.app, path: tile.path, bundleID: tile.bundleID), before: landingPlace(at: x))
+        }
+        if isFar { return dock.remove(at: from) }
+        guard let to = landingPlace(at: x) else { return }
+        dock.move(from: from, to: to)
+    }
+
+    /// The place among the kept items for something let go here.
+    func landingPlace(at x: CGFloat) -> Int? {
+        layout.landing(at: x).map {
+            DockOrder.place(in: $0.bar.tiles, before: $0.tile, tiles: dock.tiles, count: dock.items.count)
+        }
+    }
+
+    /// Where the dragged icon would land.
+    var mark: CGFloat? {
+        guard let dragged, let index = dock.tiles.firstIndex(where: { $0.id == dragged.id }) else {
+            return nil
+        }
+        let layout = layout
+        return layout.landing(at: layout.slots[index].middle + dragged.by)?.mark
+    }
+
+    /// What dropping these files here would do. Nil when nothing.
+    /// - Parameter tile: nil on the glass between the icons, or on an empty piece.
+    func takes(_ files: [URL], on tile: DockTile?, at x: CGFloat) -> (() -> Void)? {
+        guard !files.isEmpty else { return nil }
+        let dock = dock
+        if tile?.kind == .trash { return { Task { await dock.trash(files) } } }
+        let kept = files.compactMap { url -> DockItem? in
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else {
+                return nil
+            }
+            let path = Files.plain(url)
+            return url.pathExtension == "app"
+                ? DockItem(.app, path: path, bundleID: Bundle(url: url)?.bundleIdentifier)
+                : DockItem(.folder, path: path)
+        }
+        // Apps, and folders that aren't let go on an app, are to be kept. The rest is opened with the app below it.
+        let isForDock =
+            kept.count == files.count && (kept.allSatisfy { $0.kind == .app } || tile?.kind != .app)
+        if isForDock { return { for item in kept { dock.keep(item, before: self.landingPlace(at: x)) } } }
+        if let tile, tile.kind == .app, tile.id != DockTile.finder { return { dock.open(files, with: tile) } }
+        return nil
+    }
+}

@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import SnugbarCore
 
-/// Snugbar's own Dock at the bottom of the main screen.
+/// Snugbar's own Dock at an edge of the main screen or of every screen.
 @MainActor
 @Observable
 final class Dock: Tool {
@@ -27,15 +27,10 @@ final class Dock: Tool {
     private(set) var starting: Set<String> = []
     private(set) var countdown = Countdown()
     private(set) var battery: Battery?
-    /// From the middle of the Dock.
-    private(set) var pointer: CGFloat?
-    /// The tile that follows the pointer.
-    private(set) var dragged: (id: String, by: CGFloat)?
-    private(set) var isCovered = false
-    private(set) var isWanted = false
+    /// One for each screen that has a Dock. The one with the menu bar is first.
+    private(set) var places: [DockPlace] = []
     /// Apple's Dock could not be hidden safely.
     private(set) var hasFailed = false
-    private(set) var room: CGFloat = 1200
 
     @ObservationIgnored let settings: ConfigStore
     @ObservationIgnored private(set) weak var tools: ToolHost?
@@ -57,12 +52,10 @@ final class Dock: Tool {
     @ObservationIgnored private var pictureAges: [UInt32] = []
     @ObservationIgnored private var remembered: [String: Date] = [:]
     @ObservationIgnored private var remembering: Task<Void, Never>?
-    @ObservationIgnored private var window: DockWindow?
+    @ObservationIgnored private let screens: () -> [DockScreen]
     @ObservationIgnored private var icons: DockBarIcons?
     @ObservationIgnored private let watcher = FolderWatcher()
     @ObservationIgnored private var watched: [String: DockFolder] = [:]
-    /// A card or menu over the Dock keeps it there.
-    @ObservationIgnored var isHeld = false
     @ObservationIgnored private var listeners: [(NotificationCenter, any NSObjectProtocol)] = []
     @ObservationIgnored private var clicks: Any?
     @ObservationIgnored private var looking: Timer?
@@ -74,13 +67,16 @@ final class Dock: Tool {
     @ObservationIgnored private var openMenus = 0
     @ObservationIgnored var isSuspended = false
 
+    var hasOpenMenu: Bool { openMenus > 0 }
+
     init(
         settings: ConfigStore, tools: ToolHost?, apple: any AppleDocking = AppleDock(),
         power: any PowerReading = PowerReader(),
         windows: any WindowReading = AppWindows(),
         programs: @escaping @MainActor () -> [DockTile.Program] = Dock.running,
         now: @escaping () -> Date = { .now },
-        mouse: @escaping () -> NSPoint = { NSEvent.mouseLocation }, showsWindow: Bool = true,
+        mouse: @escaping () -> NSPoint = { NSEvent.mouseLocation },
+        screens: @escaping () -> [DockScreen] = { DockScreen.all }, showsWindow: Bool = true,
         removed: RemovedFiles = RemovedFiles(
             file: ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Dock/removed.json"),
             most: 5, finder: FinderTrash.move, byHand: true),
@@ -96,6 +92,7 @@ final class Dock: Tool {
         self.programs = programs
         self.now = now
         self.mouse = mouse
+        self.screens = screens
         self.showsWindow = showsWindow
         self.ring = ring
         battery = power.battery
@@ -111,14 +108,8 @@ final class Dock: Tool {
     /// Widgets whose tool is off wait for it.
     func isReady(_ widget: DockWidget) -> Bool { widget.tool.map { settings.settings.isOn($0) } ?? true }
     private func shows(_ widget: DockWidget) -> Bool { tiles.contains { $0.kind == .widget(widget) } }
-    var layout: DockLayout {
-        DockLayout(
-            tiles.map(\.kind), size: options.size, room: room, hover: options.hover,
-            pointer: dragged == nil ? pointer : nil)
-    }
-    var isShown: Bool { options.hiding.isShown(isCovered: isCovered, isWanted: isWanted) }
-    /// The tile under the pointer.
-    var hovered: Int? { dragged == nil ? pointer.flatMap { layout.index(at: $0) } : nil }
+    /// On the screen with the menu bar. Nil only while the Mac has no screen.
+    var main: DockPlace? { places.first }
 
     func run(_ action: ToolAction) throws(ActionFailure) {}
 
@@ -132,10 +123,7 @@ final class Dock: Tool {
             apple.giveBack()
         }
         refresh()
-        if showsWindow, window == nil {
-            window = DockWindow(dock: self)
-            icons = DockBarIcons(dock: self)
-        }
+        if showsWindow, icons == nil { icons = DockBarIcons(dock: self) }
         followStacks()
         followWindows()
         if !options.showsPreviews { forgetPictures() }
@@ -161,8 +149,8 @@ final class Dock: Tool {
         watcher.stop()
         icons?.stop()
         icons = nil
-        window?.close()
-        window = nil
+        for place in places { place.close() }
+        places = []
         message.close()
     }
 
@@ -397,19 +385,28 @@ final class Dock: Tool {
         on(.default, NSMenu.didBeginTrackingNotification) { $0.openMenus += 1 }
         on(.default, NSMenu.didEndTrackingNotification) {
             $0.openMenus = max($0.openMenus - 1, 0)
-            $0.window?.checkPointer()
+            for place in $0.places { place.window?.checkPointer() }
         }
     }
 
     // MARK: Place
 
-    private var screen: NSScreen? { NSScreen.screens.first }
-
+    /// Screens come and go. A Dock that stays keeps its state.
     private func place() {
-        guard let screen else { return }
-        let wide = screen.frame.width - 2 * Theme.Space.large
-        if room != wide { room = wide }
-        window?.update()
+        guard !isStopped else { return }
+        let all = screens()
+        let wanted = options.screens == .all ? all : Array(all.prefix(1))
+        if places.map(\.screen.id) != wanted.map(\.id) {
+            let old = places
+            places = wanted.map { screen in
+                old.first { $0.screen.id == screen.id } ?? DockPlace(dock: self, screen: screen)
+            }
+            for place in old where !places.contains(where: { $0 === place }) { place.close() }
+        }
+        for (place, screen) in zip(places, wanted) {
+            if showsWindow { place.open() }
+            place.update(screen)
+        }
     }
 
     private func followTimer() {
@@ -430,8 +427,9 @@ final class Dock: Tool {
 
     /// Whether a window lies where the Dock is, and what the badges say.
     private func look() {
-        guard !isStopped, !isBusy, showsWindow, let window, let screen else { return }
+        guard !isStopped, !isBusy, showsWindow else { return }
         turns += 1
+        let isShown = places.contains(where: \.isShown)
         glance(
             isShown && shows(.activity) || barTiles.contains { $0.kind == .widget(.activity) })
         let isFull = readsTrash()
@@ -444,39 +442,42 @@ final class Dock: Tool {
         let readsBadges = options.showsBadges && isShown && turns % Self.badgesEvery == 1
         if !options.showsBadges, !badges.isEmpty { badges = [:] }
         let readsWindows = options.hiding == .smart
-        let area = window.restArea
-        let top = screen.frame.maxY
+        let areas = places.map { (id: $0.screen.id, rect: $0.window?.restArea ?? .zero) }
+        // The window server counts from the top of the screen with the menu bar.
+        let top = screens().first?.frame.maxY ?? 0
         isBusy = true
         Task { [weak self, apple] in
             let covered =
                 readsWindows
-                ? await Task.detached(priority: .utility) { Self.isCovered(area, screenTop: top) }.value
-                : false
+                ? await Task.detached(priority: .utility) {
+                    Self.areCovered(areas.map(\.rect), screenTop: top)
+                }.value
+                : areas.map { _ in false }
             let badges = readsBadges ? await apple.badges() : nil
             guard let self else { return }
             self.isBusy = false
             guard !self.isStopped else { return }
-            if self.isCovered != covered { self.isCovered = covered }
             if let badges, self.badges != badges { self.badges = badges }
-            self.window?.update()
+            for (area, isCovered) in zip(areas, covered) {
+                self.places.first { $0.screen.id == area.id }?.setCovered(isCovered)
+            }
         }
     }
 
     /// Reads only places and sizes of windows, never their names.
-    nonisolated private static func isCovered(_ area: CGRect, screenTop: CGFloat) -> Bool {
+    nonisolated private static func areCovered(_ areas: [CGRect], screenTop: CGFloat) -> [Bool] {
         let list =
             CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
-        // The window server counts from the top.
-        let area = CGRect(x: area.minX, y: screenTop - area.maxY, width: area.width, height: area.height)
-        return list.contains { window in
+        let windows = list.compactMap { window -> CGRect? in
             guard window[kCGWindowLayer as String] as? Int == 0,
                 (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                 let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                 let rect = CGRect(dictionaryRepresentation: bounds)
-            else { return false }
-            return rect.intersects(area)
+            else { return nil }
+            return CGRect(x: rect.minX, y: screenTop - rect.maxY, width: rect.width, height: rect.height)
         }
+        return areas.map { area in windows.contains { $0.intersects(area) } }
     }
 
     private func glance(_ isOn: Bool) {
@@ -486,51 +487,6 @@ final class Dock: Tool {
         }
         glances = isOn
         stats.setGlanced(isOn)
-    }
-
-    // MARK: Pointer
-
-    /// - Parameter x: from the middle, nil when the pointer left.
-    func point(at x: CGFloat?) {
-        // The menu of a tile belongs to the Dock.
-        if x == nil, openMenus > 0 || isHeld || dragged != nil { return }
-        if pointer != x { pointer = x }
-        let wants = x != nil
-        if isWanted != wants { isWanted = wants }
-        window?.update()
-    }
-
-    func drag(_ id: String, by distance: CGFloat) { dragged = (id, distance) }
-
-    /// - Parameter isFar: let go far above the Dock, which takes it out.
-    func drop(isFar: Bool) {
-        guard let dragged else { return }
-        self.dragged = nil
-        guard let index = tiles.firstIndex(where: { $0.id == dragged.id }) else { return }
-        guard let from = tiles[index].place, items.indices.contains(from) else {
-            // A running app that wasn't kept until now.
-            guard !isFar, tiles[index].kind == .app else { return }
-            return keep(
-                DockItem(.app, path: tiles[index].path, bundleID: tiles[index].bundleID),
-                at: layout.slots[index].middle + dragged.by)
-        }
-        if isFar { return remove(at: from) }
-        guard let to = landingPlace(at: layout.slots[index].middle + dragged.by) else { return }
-        edit { DockOrder.move($0, from: from, to: to) }
-    }
-
-    /// The place among the kept items for something let go here.
-    private func landingPlace(at x: CGFloat) -> Int? {
-        layout.landing(at: x).map {
-            DockOrder.place(in: $0.bar.tiles, before: $0.tile, tiles: tiles, count: items.count)
-        }
-    }
-
-    /// Where the dragged icon would land.
-    var mark: CGFloat? {
-        guard let dragged, let index = tiles.firstIndex(where: { $0.id == dragged.id }) else { return nil }
-        let layout = layout
-        return layout.landing(at: layout.slots[index].middle + dragged.by)?.mark
     }
 
     // MARK: Changes
@@ -577,10 +533,11 @@ final class Dock: Tool {
     }
 
     /// Behind the last item of its kind, or where it was let go.
-    func keep(_ item: DockItem, at x: CGFloat? = nil) {
+    /// - Parameter place: in front of which item.
+    func keep(_ item: DockItem, before place: Int? = nil) {
         var item = item
         if item.kind == .folder, item.folder == nil { item.folder = DockFolder() }
-        let place = x.flatMap(landingPlace) ?? items.lastIndex { $0.kind == item.kind }.map { $0 + 1 }
+        let place = place ?? items.lastIndex { $0.kind == item.kind }.map { $0 + 1 }
         add(item, before: place)
     }
 
@@ -630,14 +587,14 @@ final class Dock: Tool {
     // MARK: Using it
 
     /// - Parameter anchor: what was clicked, in the Dock or in the menu bar.
-    func click(_ tile: DockTile, reveals: Bool = false, from anchor: DockAnchor = .dock) {
+    func click(_ tile: DockTile, reveals: Bool = false, from anchor: DockAnchor? = nil) {
         switch tile.kind {
         case .app:
             if reveals {
                 return NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tile.path)])
             }
             open([], with: tile)
-        case .folder: window?.showFolder(tile, from: anchor)
+        case .folder: window(of: anchor)?.showFolder(tile, from: anchor)
         case .trash: FinderTrash.open()
         case .widget(let widget): click(widget, tile, from: anchor)
         case .window(let id): if let window = window(id) { bringUp(window) }
@@ -645,8 +602,17 @@ final class Dock: Tool {
         }
     }
 
-    func showMenu(_ tile: DockTile, from anchor: DockAnchor) { window?.showMenu(tile, from: anchor) }
-    func showCard(_ tile: DockTile, from anchor: DockAnchor = .dock) { window?.showCard(tile, from: anchor) }
+    /// Without an anchor, and for the menu bar, it is the Dock of the main screen.
+    private func window(of anchor: DockAnchor?) -> DockWindow? {
+        if case .dock(let place) = anchor { return place.window }
+        return main?.window
+    }
+    func showMenu(_ tile: DockTile, from anchor: DockAnchor) {
+        window(of: anchor)?.showMenu(tile, from: anchor)
+    }
+    func showCard(_ tile: DockTile, from anchor: DockAnchor? = nil) {
+        window(of: anchor)?.showCard(tile, from: anchor)
+    }
 
     func open(_ files: [URL], with tile: DockTile) {
         if !tile.isRunning { start(tile.id) }
@@ -679,7 +645,7 @@ final class Dock: Tool {
     }
 
     /// Switches switch. The others have more to show, so they open their card.
-    private func click(_ widget: DockWidget, _ tile: DockTile, from anchor: DockAnchor) {
+    private func click(_ widget: DockWidget, _ tile: DockTile, from anchor: DockAnchor?) {
         switch widget {
         case .clock, .battery, .activity, .timer: showCard(tile, from: anchor)
         case .awake:

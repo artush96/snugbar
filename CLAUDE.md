@@ -39,7 +39,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   that Dock without both. Tests use `FakeAppleDock`, never the real one.
 - Only `AppWindows` reads titles and takes pictures of windows, for the previews and minimised windows of `Dock`. Both stay in memory, are never
   logged, and go when the window, the app or the switch goes. Ask for Screen Recording only from a button.
-- To hide itself, `Dock` reads only places and sizes of windows. Its window is only as high as the glass while the pointer is away.
+- To hide itself, `Dock` reads only places and sizes of windows. Its window is only as large as the glass while the pointer is away.
+  Places are written as along and away from the edge (`DockGeometry`), never for one side. What differs per screen is in `DockPlace`.
   It reads a folder only when the user opens it or chose to show it as a stack.
 - The calendar is read only while its card in the notch is open.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.

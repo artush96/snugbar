@@ -4,7 +4,7 @@ import SnugbarCore
 extension Strings {
     static let dock = "Dock"
     static let toolDockNote = "A Dock of your own, with widgets beside the apps"
-    static let dockPaneNote = "Apps, folders and widgets at the bottom of the screen"
+    static let dockPaneNote = "Apps, folders and widgets at an edge of the screen"
     static let dockUse = "Use Dock"
     static let dockUseNote = "Starts with the apps and folders of your Mac's Dock"
     static let dockHideApple = "Hide the Mac's Dock"
@@ -14,11 +14,29 @@ extension Strings {
     static let dockEscape =
         "If you ever have no Dock at all, for example after a power cut, press ⌥⌘D or open Snugbar again."
     static let dockHiding = "Hide this Dock"
-    static let dockHidingNote = "Bring it back with the pointer at the bottom edge"
+    static let dockHidingNote = "Bring it back with the pointer at its edge"
     static let dockSize = "Dock size"
     static let dockHover = "Under the pointer"
     static let dockBadges = "Show badges"
     static let dockBadgesNote = "Reads them from the Mac's Dock. Needs the same permission as the trackpad"
+    static let dockSide = "Edge of the screen"
+    static let dockScreens = "Show on"
+    static let dockScreensNote = "The same Dock on each, and each hides by itself"
+
+    static func title(of side: DockSide) -> String {
+        switch side {
+        case .bottom: "Bottom"
+        case .left: "Left"
+        case .right: "Right"
+        }
+    }
+    static func title(of screens: DockScreens) -> String {
+        switch screens {
+        case .main: "Main screen"
+        case .all: "Every screen"
+        }
+    }
+
     static let dockPreviews = "Show windows above an app"
     static let dockPreviewsNote = "When the pointer rests on its icon. Click one to go there"
     static let dockMinimised = "Minimised"

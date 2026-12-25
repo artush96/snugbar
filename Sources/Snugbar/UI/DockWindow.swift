@@ -5,21 +5,22 @@ import SwiftUI
 /// What was clicked: something in the Dock, or its icon in the menu bar.
 @MainActor
 enum DockAnchor {
-    case dock
+    case dock(DockPlace)
     case menuBar(NSStatusBarButton)
 }
 
-/// The windows of the Dock: the Dock itself, the name above an icon, and a thin edge that waits while the Dock is away.
-/// At rest the first one is only as high as the glass, so it never takes a click meant for something else.
+/// The windows of the Dock on one screen: the Dock itself, the name above an icon, and a thin edge that waits while the Dock is away.
+/// At rest the first one is only as large as the glass, so it never takes a click meant for something else.
 @MainActor
 final class DockWindow {
     private static let edge: CGFloat = 3
-    /// How far up an icon must be let go to be taken out.
+    /// How far from the edge an icon must be let go to be taken out.
     static let far: CGFloat = 90
     private static let mostInList = 40
     private static let mostInGrid = 60
 
     private unowned let dock: Dock
+    private unowned let place: DockPlace
     private let panel = DockPanel()
     private let edgePanel = DockPanel()
     private let label = DockPanel()
@@ -41,10 +42,11 @@ final class DockWindow {
     private weak var anchorWindow: NSWindow?
     private var isClosed = false
 
-    init(dock: Dock) {
+    init(dock: Dock, place: DockPlace) {
         self.dock = dock
-        panel.contentView = DockHost(dock: dock, window: self)
-        let edge = DockEdge { [weak self] in self?.pointerMoved() }
+        self.place = place
+        panel.contentView = DockHost(dock: dock, place: place, window: self)
+        let edge = DockWaiter { [weak self] in self?.pointerMoved() }
         edgePanel.contentView = edge
         // Fully clear windows don't see the pointer.
         edgePanel.backgroundColor = NSColor(white: 0, alpha: 0.01)
@@ -72,37 +74,40 @@ final class DockWindow {
 
     // MARK: Place
 
-    private var screen: NSScreen? { NSScreen.screens.first }
-    private var floor: CGFloat { screen?.visibleFrame.minY ?? 0 }
+    private var geometry: DockGeometry { place.geometry }
+    /// From the edge to the inner side of the glass.
+    private var glassEnd: CGFloat { DockView.below + DockView.barHeight(place.layout.icon) }
 
     private func area(isRaised: Bool) -> CGRect {
-        let middle = screen?.frame.midX ?? 0
-        let rest = DockLayout(
-            dock.tiles.map(\.kind), size: dock.options.size, room: dock.room, hover: dock.options.hover,
-            pointer: nil)
-        var width = rest.width + 2 * DockView.below
-        var height = DockView.barHeight(rest.icon) + 2 * DockView.below
+        let rest = place.layout(pointer: nil)
+        var length = rest.width + 2 * DockView.below
+        var depth = DockView.barHeight(rest.icon) + 2 * DockView.below
         if isRaised {
-            if dock.options.hover == .grow { width += rest.icon * 2 }
-            height += dock.dragged != nil ? Self.far : max(rest.icon * DockLayout.growth, DockView.rise * 2)
+            if dock.options.hover == .grow { length += rest.icon * 2 }
+            depth += place.dragged != nil ? Self.far : max(rest.icon * DockLayout.growth, DockView.rise * 2)
         }
-        return CGRect(x: middle - width / 2, y: floor, width: width, height: height)
+        return geometry.rect(along: -length / 2, length: length, depth: depth)
     }
 
     /// Where the Dock lies when nothing happens.
     var restArea: CGRect { area(isRaised: false) }
 
     func update() {
-        let isRaised = dock.pointer != nil || dock.dragged != nil || !dock.starting.isEmpty
+        let isRaised = place.pointer != nil || place.dragged != nil || !dock.starting.isEmpty
         let frame = area(isRaised: isRaised)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
-        if dock.isShown != isShown || (!panel.isVisible && !edgePanel.isVisible) {
-            isShown = dock.isShown
+        if place.isShown != isShown || (!panel.isVisible && !edgePanel.isVisible) {
+            isShown = place.isShown
             isShown ? show() : hide()
         }
         if !isShown {
             edgePanel.setFrame(
-                CGRect(x: frame.minX, y: floor, width: frame.width, height: Self.edge), display: true)
+                geometry.side.isUpright
+                    ? CGRect(
+                        x: geometry.side == .left ? frame.minX : frame.maxX - Self.edge, y: frame.minY,
+                        width: Self.edge, height: frame.height)
+                    : CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: Self.edge),
+                display: true)
         }
         updatePreviews()
         updateLabel()
@@ -137,7 +142,7 @@ final class DockWindow {
     }
 
     private func updateLabel() {
-        guard isShown, card == nil, previews == nil, let index = dock.hovered,
+        guard isShown, card == nil, previews == nil, let index = place.hovered,
             dock.tiles.indices.contains(index)
         else {
             labelled = nil
@@ -155,18 +160,16 @@ final class DockWindow {
             label.contentView = view
             label.setContentSize(view.fittingSize)
         }
-        let slot = dock.layout.slots[index]
+        let slot = place.layout.slots[index]
         let isWidget = tile.isWidget
         let lift =
             isWidget
             ? 0
             : dock.options.hover == .rise
                 ? DockView.rise
-                : dock.options.hover == .grow ? slot.width - dock.layout.icon : 0
+                : dock.options.hover == .grow ? slot.width - place.layout.icon : 0
         label.setFrameOrigin(
-            NSPoint(
-                x: panel.frame.midX + slot.middle - label.frame.width / 2,
-                y: floor + DockView.below + DockView.barHeight(dock.layout.icon) + max(lift, 0)))
+            geometry.rect(of: label.frame.size, beside: slot.middle, away: glassEnd + max(lift, 0)).origin)
         label.orderFrontRegardless()
     }
 
@@ -174,10 +177,10 @@ final class DockWindow {
 
     /// macOS doesn't always say that the pointer left, for example when a window jumps in between.
     private func follow() {
-        guard dock.isWanted != (following != nil) else { return }
+        guard place.isWanted != (following != nil) else { return }
         following?.invalidate()
         following = nil
-        guard dock.isWanted else { return }
+        guard place.isWanted else { return }
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkPointer() }
         }
@@ -189,19 +192,19 @@ final class DockWindow {
         let pointer = dock.mouse()
         // The windows above an icon belong to the Dock.
         guard !panel.frame.contains(pointer), previews?.frame.contains(pointer) != true else { return }
-        dock.point(at: nil)
+        place.point(at: nil)
     }
 
     func pointerMoved() {
         let pointer = dock.mouse()
-        guard panel.frame.contains(pointer) else { return dock.point(at: nil) }
-        dock.point(at: pointer.x - panel.frame.midX)
+        guard panel.frame.contains(pointer) else { return place.point(at: nil) }
+        place.point(at: geometry.along(pointer))
     }
 
     // MARK: Previews
 
     private func updatePreviews() {
-        let tile = dock.hovered.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0] : nil }
+        let tile = place.hoveredTile
         if tile?.id != quietTile { quietTile = nil }
         guard let tile, isShown, card == nil, quietTile == nil, tile.kind == .app, tile.isRunning,
             dock.options.showsPreviews
@@ -231,11 +234,12 @@ final class DockWindow {
     }
 
     private func showPreviews(_ windows: [AppWindow], _ tile: DockTile) {
-        guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }), let screen else { return }
+        guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return }
         let host = FirstClickView(
             rootView: AnyView(
                 DockPreviews(
-                    dock: dock, windows: windows, room: screen.frame.width - 4 * Theme.Space.large,
+                    dock: dock, windows: windows, room: geometry.length - 4 * Theme.Space.large,
+                    isUpright: geometry.side.isUpright,
                     choose: { [weak self] window in
                         self?.quietPreviews(tile.id)
                         self?.dock.bringUp(window)
@@ -253,14 +257,10 @@ final class DockWindow {
         let size = host.fittingSize
         let shown = previews ?? DockPanel()
         shown.contentView = host
-        let middle = panel.frame.midX + dock.layout.slots[index].middle
-        let area = screen.visibleFrame
         shown.setFrame(
-            CGRect(
-                x: min(max(middle - size.width / 2, area.minX), max(area.maxX - size.width, area.minX)),
-                y: floor + DockView.below + DockView.barHeight(dock.layout.icon)
-                    + lift(dock.layout.icon),
-                width: size.width, height: size.height), display: true)
+            geometry.rect(
+                of: size, beside: place.layout.slots[index].middle, away: glassEnd + lift(place.layout.icon)),
+            display: true)
         shown.level = .popUpMenu
         shown.orderFrontRegardless()
         previews = shown
@@ -298,7 +298,7 @@ final class DockWindow {
     // MARK: Cards
 
     /// Above an icon of the Dock or below one of the menu bar, and never outside of the screen.
-    private func open(_ view: some View, for tile: DockTile, from anchor: DockAnchor, isFan: Bool = false) {
+    private func open(_ view: some View, for tile: DockTile, from anchor: DockAnchor?, isFan: Bool = false) {
         closeCard()
         closePreviews()
         let host = FirstClickView(rootView: AnyView(view))
@@ -308,46 +308,39 @@ final class DockWindow {
         let panel = DockPanel(takesKeys: true)
         panel.onEscape = { [weak self] in self?.closeCard() }
         panel.contentView = host
-        var middle = NSEvent.mouseLocation.x
-        var bottom = floor + DockView.below + DockView.barHeight(dock.layout.icon)
-        var area = screen?.visibleFrame ?? .zero
-        switch anchor {
-        case .dock:
-            if let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) {
-                middle = self.panel.frame.midX + dock.layout.slots[index].middle
-            }
-        case .menuBar(let button):
-            let frame = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
-            middle = frame.midX
-            bottom = frame.minY - size.height
-            area = button.window?.screen?.visibleFrame ?? area
+        // The side at the icon stays where it is, also when the card grows.
+        let frame: (CGSize) -> CGRect
+        if case .menuBar(let button) = anchor {
+            let icon = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
+            let area = button.window?.screen?.visibleFrame ?? geometry.area
             anchorWindow = button.window
+            frame = { size in
+                DockGeometry.keep(
+                    CGRect(
+                        x: icon.midX - size.width / 2, y: icon.minY - size.height, width: size.width,
+                        height: size.height), in: area)
+            }
+        } else {
+            let index = dock.tiles.firstIndex { $0.id == tile.id }
+            let middle = index.map { place.layout.slots[$0].middle } ?? 0
+            frame = { [geometry, glassEnd] size in
+                // The pictures of a fan stand right over the folder.
+                let lean =
+                    isFan ? DockFolderCard.lean(size.height) + DockFolderCard.side / 2 - size.width / 2 : 0
+                return geometry.rect(of: size, beside: middle + lean, away: glassEnd)
+            }
         }
-        // The pictures of a fan stand right over the folder.
-        let left =
-            isFan
-            ? middle - size.width + DockFolderCard.side / 2 + fanLean(size.height) : middle - size.width / 2
-        panel.setFrame(
-            CGRect(
-                x: min(max(left, area.minX), max(area.maxX - size.width, area.minX)), y: bottom,
-                width: size.width,
-                height: size.height), display: true)
+        panel.setFrame(frame(size), display: true)
         panel.level = .popUpMenu
         panel.orderFrontRegardless()
         panel.makeKey()
-        // The side at the icon stays where it is.
-        let hangs = anchorWindow != nil
-        let place = panel.frame
         host.onResize = { [weak panel, weak host] in
             guard let panel, let size = host?.fittingSize, size.height > 0 else { return }
-            let frame = CGRect(
-                x: place.midX - size.width / 2, y: hangs ? place.maxY - size.height : place.minY,
-                width: size.width, height: size.height)
-            if frame != panel.frame { panel.setFrame(frame, display: true) }
+            if frame(size) != panel.frame { panel.setFrame(frame(size), display: true) }
         }
         card = panel
         cardOf = tile.id
-        dock.isHeld = true
+        place.isHeld = true
         label.orderOut(nil)
         // A click anywhere else closes it.
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
@@ -373,12 +366,6 @@ final class DockWindow {
         }
     }
 
-    /// How far the pictures lie from the right side of the fan.
-    private func fanLean(_ height: CGFloat) -> CGFloat {
-        let rows = ((height - 2 * Theme.Space.medium) / DockFolderCard.row).rounded()
-        return rows * rows * 0.9 + Theme.Space.large
-    }
-
     func closeCard(unlessOf tile: DockTile?) { if tile == nil || tile?.id != cardOf { closeCard() } }
 
     func closeCard() {
@@ -392,11 +379,11 @@ final class DockWindow {
         // What it shows ends with it.
         card.contentView = nil
         card.close()
-        dock.isHeld = false
+        place.isHeld = false
         checkPointer()
     }
 
-    func showCard(_ tile: DockTile, from anchor: DockAnchor) {
+    func showCard(_ tile: DockTile, from anchor: DockAnchor?) {
         guard case .widget(let widget) = tile.kind else { return }
         // A second click closes it.
         guard cardOf != tile.id else { return closeCard() }
@@ -404,7 +391,7 @@ final class DockWindow {
         open(DockCard(dock: dock, widget: widget), for: tile, from: anchor)
     }
 
-    func showFolder(_ tile: DockTile, from anchor: DockAnchor) {
+    func showFolder(_ tile: DockTile, from anchor: DockAnchor?) {
         guard cardOf != tile.id else { return closeCard() }
         closeCard()
         let look =
@@ -417,8 +404,9 @@ final class DockWindow {
             guard let content else { return self.showList(nil, tile, anchor) }
             var view = look.view.real(for: content.count)
             if content.files.isEmpty { view = .grid }
-            // A fan stands on the Dock. From the menu bar it would hang.
+            // A fan stands on the Dock. From the menu bar it would hang, and from a side it would lie.
             if case .menuBar = anchor, view == .fan { view = .grid }
+            if geometry.side.isUpright, view == .fan { view = .grid }
             guard view != .list else { return self.showList(content, tile, anchor) }
             let shown =
                 view == .fan
@@ -435,7 +423,7 @@ final class DockWindow {
         }
     }
 
-    private func showList(_ content: DockFiles.Content?, _ tile: DockTile, _ anchor: DockAnchor) {
+    private func showList(_ content: DockFiles.Content?, _ tile: DockTile, _ anchor: DockAnchor?) {
         let menu = NSMenu()
         for file in content?.files ?? [] {
             let item = menu.add(DockFiles.name(of: file)) { NSWorkspace.shared.open(file) }
@@ -455,26 +443,28 @@ final class DockWindow {
 
     // MARK: Menus
 
-    private func show(_ menu: NSMenu, over tile: DockTile, from anchor: DockAnchor) {
+    private func show(_ menu: NSMenu, over tile: DockTile, from anchor: DockAnchor?) {
         closeCard()
         quietPreviews(tile.id)
         switch anchor {
-        case .dock:
-            guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return }
-            show(menu, at: dock.layout.slots[index].start)
         case .menuBar(let button):
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 5), in: button)
+        case .dock, nil:
+            guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return }
+            show(menu, at: place.layout.slots[index].start)
         }
     }
 
     /// - Parameter x: from the middle of the Dock.
     private func show(_ menu: NSMenu, at x: CGFloat) {
         guard let view = panel.contentView else { return }
-        menu.popUp(
-            positioning: nil,
-            at: NSPoint(
-                x: view.bounds.midX + x,
-                y: DockView.below + DockView.barHeight(dock.layout.icon) + menu.size.height), in: view)
+        let size = menu.size
+        let area = geometry.rect(
+            along: x, length: geometry.side.isUpright ? size.height : size.width, away: glassEnd,
+            depth: geometry.side.isUpright ? size.width : size.height)
+        // macOS wants the upper left corner.
+        let corner = panel.convertPoint(fromScreen: NSPoint(x: area.minX, y: area.maxY))
+        menu.popUp(positioning: nil, at: view.convert(corner, from: nil), in: view)
     }
 
     /// On an empty piece of glass there is only one thing to do with it.
@@ -490,7 +480,7 @@ final class DockWindow {
         show(menu, at: bar.slot.start)
     }
 
-    func showMenu(_ tile: DockTile, from anchor: DockAnchor) {
+    func showMenu(_ tile: DockTile, from anchor: DockAnchor?) {
         let menu = NSMenu()
         addOpening(tile, to: menu, from: anchor)
         let programs = tile.kind == .app ? running(tile) : []
@@ -521,7 +511,7 @@ final class DockWindow {
         }
     }
 
-    private func addOpening(_ tile: DockTile, to menu: NSMenu, from anchor: DockAnchor) {
+    private func addOpening(_ tile: DockTile, to menu: NSMenu, from anchor: DockAnchor?) {
         switch tile.kind {
         case .app:
             menu.add(Strings.dockOpen) { [dock] in dock.click(tile) }
@@ -634,7 +624,7 @@ final class DockPanel: NSPanel {
 }
 
 /// Waits at the edge of the screen.
-private final class DockEdge: NSView {
+private final class DockWaiter: NSView {
     private let onEnter: () -> Void
 
     init(onEnter: @escaping () -> Void) {
@@ -656,16 +646,18 @@ private final class DockEdge: NSView {
 /// Clicks, drags and files for the Dock, also while another app is in front.
 final class DockHost: NSView {
     private let dock: Dock
+    private let place: DockPlace
     private weak var owner: DockWindow?
     private static let holding: TimeInterval = 0.45
     private var pressed: (tile: DockTile, at: NSPoint)?
     private var hold: Timer?
 
-    init(dock: Dock, window: DockWindow) {
+    init(dock: Dock, place: DockPlace, window: DockWindow) {
         self.dock = dock
+        self.place = place
         owner = window
         super.init(frame: .zero)
-        let host = NSHostingView(rootView: DockView(dock: dock))
+        let host = NSHostingView(rootView: DockView(dock: dock, place: place))
         host.sizingOptions = []
         host.autoresizingMask = [.width, .height]
         addSubview(host)
@@ -683,15 +675,20 @@ final class DockHost: NSView {
     override func mouseMoved(with event: NSEvent) { owner?.pointerMoved() }
     override func mouseExited(with event: NSEvent) { owner?.checkPointer() }
 
-    private func tile(at point: NSPoint) -> DockTile? {
-        let index = dock.layout.index(at: point.x - bounds.midX)
+    /// Along the edge.
+    private func along(_ inWindow: NSPoint) -> CGFloat {
+        place.geometry.along(window?.convertPoint(toScreen: inWindow) ?? .zero)
+    }
+
+    private func tile(at x: CGFloat) -> DockTile? {
+        let index = place.layout.index(at: x)
         return index.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0] : nil }
     }
 
     override func mouseDown(with event: NSEvent) {
         guard !event.modifierFlags.contains(.control) else { return rightMouseDown(with: event) }
-        let point = convert(event.locationInWindow, from: nil)
-        pressed = tile(at: point).map { ($0, NSEvent.mouseLocation) }
+        let x = along(event.locationInWindow)
+        pressed = tile(at: x).map { ($0, NSEvent.mouseLocation) }
         owner?.closeCard(unlessOf: pressed?.tile)
         owner?.quietPreviews(pressed?.tile.id)
         endHold()
@@ -710,18 +707,19 @@ final class DockHost: NSView {
 
     /// Pressed without moving: the large view of a widget, and the menu of everything else.
     private func held(_ tile: DockTile) {
-        guard dock.dragged == nil, pressed?.tile.id == tile.id else { return }
+        guard place.dragged == nil, pressed?.tile.id == tile.id else { return }
         pressed = nil
-        tile.isWidget ? owner?.showCard(tile, from: .dock) : owner?.showMenu(tile, from: .dock)
+        tile.isWidget ? owner?.showCard(tile, from: .dock(place)) : owner?.showMenu(tile, from: .dock(place))
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let pressed else { return }
         let now = NSEvent.mouseLocation
-        guard dock.dragged != nil || hypot(now.x - pressed.at.x, now.y - pressed.at.y) > 6 else { return }
+        guard place.dragged != nil || hypot(now.x - pressed.at.x, now.y - pressed.at.y) > 6 else { return }
         endHold()
         owner?.closeCard()
-        dock.drag(pressed.tile.id, by: now.x - pressed.at.x)
+        place.drag(
+            pressed.tile.id, by: place.geometry.along(now) - place.geometry.along(pressed.at))
         owner?.update()
     }
 
@@ -729,19 +727,21 @@ final class DockHost: NSView {
         endHold()
         guard let pressed else { return }
         self.pressed = nil
-        if dock.dragged != nil {
-            dock.drop(isFar: NSEvent.mouseLocation.y - pressed.at.y > DockWindow.far)
+        if place.dragged != nil {
+            let geometry = place.geometry
+            place.drop(
+                isFar: geometry.away(NSEvent.mouseLocation) - geometry.away(pressed.at) > DockWindow.far)
             owner?.pointerMoved()
-        } else if tile(at: convert(event.locationInWindow, from: nil))?.id == pressed.tile.id {
-            dock.click(pressed.tile, reveals: event.modifierFlags.contains(.command))
+        } else if tile(at: along(event.locationInWindow))?.id == pressed.tile.id {
+            dock.click(pressed.tile, reveals: event.modifierFlags.contains(.command), from: .dock(place))
         }
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        if let tile = tile(at: point) {
-            owner?.showMenu(tile, from: .dock)
-        } else if let bar = dock.layout.bar(at: point.x - bounds.midX) {
+        let x = along(event.locationInWindow)
+        if let tile = tile(at: x) {
+            owner?.showMenu(tile, from: .dock(place))
+        } else if let bar = place.layout.bar(at: x) {
             owner?.showBarMenu(bar)
         }
     }
@@ -754,8 +754,8 @@ final class DockHost: NSView {
     }
 
     private func use(_ sender: any NSDraggingInfo) -> (() -> Void)? {
-        let point = convert(sender.draggingLocation, from: nil)
-        return dock.takes(files(sender), on: tile(at: point), at: point.x - bounds.midX)
+        let x = along(sender.draggingLocation)
+        return place.takes(files(sender), on: tile(at: x), at: x)
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
@@ -773,28 +773,6 @@ final class DockHost: NSView {
 
 extension Dock {
     func openSettings() { tools?.openPage?(.dock) }
-
-    /// What dropping these files here would do. Nil when nothing.
-    /// - Parameter tile: nil on the glass between the icons, or on an empty piece.
-    func takes(_ files: [URL], on tile: DockTile?, at x: CGFloat) -> (() -> Void)? {
-        guard !files.isEmpty else { return nil }
-        if tile?.kind == .trash { return { Task { await self.trash(files) } } }
-        let kept = files.compactMap { url -> DockItem? in
-            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else {
-                return nil
-            }
-            let path = Files.plain(url)
-            return url.pathExtension == "app"
-                ? DockItem(.app, path: path, bundleID: Bundle(url: url)?.bundleIdentifier)
-                : DockItem(.folder, path: path)
-        }
-        // Apps, and folders that aren't let go on an app, are to be kept. The rest is opened with the app below it.
-        let isForDock =
-            kept.count == files.count && (kept.allSatisfy { $0.kind == .app } || tile?.kind != .app)
-        if isForDock { return { for item in kept { self.keep(item, at: x) } } }
-        if let tile, tile.kind == .app, tile.id != DockTile.finder { return { self.open(files, with: tile) } }
-        return nil
-    }
 }
 
 /// A line in a menu that runs a closure.

@@ -28,6 +28,13 @@ struct DockPane: View {
         }
         Section {
             SettingChoice(
+                title: Strings.dockSide, values: DockSide.allCases, selection: store.binding(\.dock.side)
+            ) { Text(Strings.title(of: $0)) }
+            SettingChoice(
+                title: Strings.dockScreens, note: Strings.dockScreensNote, values: DockScreens.allCases,
+                selection: store.binding(\.dock.screens)
+            ) { Text(Strings.title(of: $0)) }
+            SettingChoice(
                 title: Strings.dockHiding, note: Strings.dockHidingNote, values: DockHiding.allCases,
                 isMenu: true, selection: store.binding(\.dock.hiding)
             ) { Text(Strings.title(of: $0)) }
