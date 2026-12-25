@@ -23,14 +23,21 @@ struct DockView: View {
                 ForEach(layout.bars.indices, id: \.self) { index in
                     let shape = RoundedRectangle(cornerRadius: height * 0.3, style: .continuous)
                     Color.clear
-                        .frame(width: layout.bars[index].width, height: height)
+                        .frame(width: layout.bars[index].slot.width, height: height)
                         .modifier(Glass(shape: shape, hasShadow: false))
-                        .position(x: middle + layout.bars[index].middle, y: floor - height / 2)
+                        .overlay {
+                            if layout.bars[index].tiles.isEmpty {
+                                Image(systemName: "plus").font(Theme.Typeface.smallIcon)
+                                    .foregroundStyle(.primary.opacity(0.5))
+                                    .accessibilityLabel(Strings.dockEmptyBar)
+                            }
+                        }
+                        .position(x: middle + layout.bars[index].slot.middle, y: floor - height / 2)
                 }
                 ForEach(Array(zip(dock.tiles, layout.slots)), id: \.0.id) { tile, slot in
                     let isDragged = dock.dragged?.id == tile.id
-                    let side = isWidget(tile) ? layout.icon : max(slot.width, layout.icon)
-                    let isRisen = dock.options.hover == .rise && hoveredID == tile.id && !isWidget(tile)
+                    let side = tile.isWidget ? layout.icon : max(slot.width, layout.icon)
+                    let isRisen = dock.options.hover == .rise && hoveredID == tile.id && !tile.isWidget
                     DockTileView(dock: dock, tile: tile, side: layout.icon)
                         .frame(width: slot.width, height: side)
                         .modifier(Bounce(isOn: dock.starting.contains(tile.id) && !reduceMotion))
@@ -41,6 +48,11 @@ struct DockView: View {
                             y: floor - DockLayout.padding - Self.dotRoom - side / 2 - (isDragged ? 12 : 0)
                         )
                         .zIndex(isDragged ? 1 : 0)
+                }
+                if let mark = dock.mark {
+                    Capsule().fill(Theme.Palette.accent).frame(width: 3, height: layout.icon)
+                        .position(x: middle + mark, y: floor - height / 2)
+                        .accessibilityHidden(true)
                 }
             }
             .animation(
@@ -55,8 +67,6 @@ struct DockView: View {
     private var hoveredID: String? {
         dock.hovered.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0].id : nil }
     }
-
-    private func isWidget(_ tile: DockTile) -> Bool { if case .widget = tile.kind { true } else { false } }
 
     private func dot(_ tile: DockTile) -> some View {
         Circle().fill(.primary.opacity(0.75)).frame(width: 4, height: 4)
@@ -90,15 +100,14 @@ struct DockTileView: View {
     var body: some View {
         switch tile.kind {
         case .app, .folder, .trash:
-            Image(nsImage: DockPictures.picture(of: tile))
-                .resizable().scaledToFit()
+            picture
                 .overlay(alignment: .topTrailing) { badge }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(DockPictures.name(of: tile))
                 .accessibilityValue(dock.badges[tile.path] ?? "")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { dock.click(tile) }
-        case .space: Color.clear.accessibilityHidden(true)
+        case .space, .split: Color.clear.accessibilityHidden(true)
         case .line:
             RoundedRectangle(cornerRadius: 1).fill(.primary.opacity(0.25)).frame(width: 1, height: side * 0.8)
                 .frame(maxWidth: .infinity)
@@ -111,6 +120,27 @@ struct DockTileView: View {
                 .accessibilityLabel(Strings.title(of: widget))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { dock.click(tile) }
+        }
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let files = dock.stacks[tile.path], !files.isEmpty {
+            GeometryReader { area in
+                ZStack {
+                    // The first one on top.
+                    ForEach(Array(files.enumerated().reversed()), id: \.offset) { index, file in
+                        Image(nsImage: file).resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: area.size.width * 0.08))
+                            .shadow(radius: 1)
+                            .frame(width: area.size.width * 0.86, height: area.size.height * 0.86)
+                            .rotationEffect(.degrees([0, -7, 6][index % 3]))
+                    }
+                }
+                .frame(width: area.size.width, height: area.size.height)
+            }
+        } else {
+            Image(nsImage: DockPictures.picture(of: tile, isTrashFull: dock.isTrashFull)).resizable()
+                .scaledToFit()
         }
     }
 
@@ -147,7 +177,7 @@ struct DockWidgetView: View {
         case .battery:
             if let battery = dock.battery {
                 VStack(spacing: 2) {
-                    Image(systemName: battery.isPluggedIn ? "bolt.fill" : symbol(battery.percent)).font(large)
+                    Image(systemName: battery.symbol).font(large)
                     Text(Strings.percent(battery.percent)).font(small)
                 }
             } else {
@@ -210,24 +240,16 @@ struct DockWidgetView: View {
             )
             .accessibilityValue(isOn ? Strings.on : Strings.off)
     }
-
-    private func symbol(_ percent: Int) -> String {
-        switch percent {
-        case ..<13: "battery.0percent"
-        case ..<38: "battery.25percent"
-        case ..<63: "battery.50percent"
-        case ..<88: "battery.75percent"
-        default: "battery.100percent"
-        }
-    }
 }
 
 @MainActor
 enum DockPictures {
     private static let cache = NSCache<NSString, NSImage>()
 
-    static func picture(of tile: DockTile) -> NSImage {
-        if tile.kind == .trash { return NSImage(named: NSImage.trashEmptyName) ?? NSImage() }
+    static func picture(of tile: DockTile, isTrashFull: Bool = false) -> NSImage {
+        if tile.kind == .trash {
+            return NSImage(named: isTrashFull ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage()
+        }
         if let known = cache.object(forKey: tile.path as NSString) { return known }
         let picture = NSWorkspace.shared.icon(forFile: tile.path)
         cache.setObject(picture, forKey: tile.path as NSString)
@@ -238,7 +260,7 @@ enum DockPictures {
         switch tile.kind {
         case .trash: return Strings.dockTrash
         case .widget(let widget): return Strings.title(of: widget)
-        case .space, .line: return ""
+        case .space, .line, .split: return ""
         case .app, .folder:
             let name = FileManager.default.displayName(atPath: tile.path)
             return name.hasSuffix(".app") ? String(name.dropLast(4)) : name

@@ -1,3 +1,4 @@
+import Foundation
 import SnugbarCore
 
 extension Strings {
@@ -19,18 +20,25 @@ extension Strings {
     static let dockBadges = "Show badges"
     static let dockBadgesNote = "Reads them from the Mac's Dock. Needs the same permission as the trackpad"
     static let dockWidgets = "Widgets"
-    static let dockWidgetsNote = "In this order. Some show what another tool does, and need it."
-    static let dockItems = "Apps and folders"
+    static let dockItems = "Everything in the Dock"
     static let dockItemsNote =
-        "Drag an icon to move it, or far up to take it out. Drop an app or a folder on the Dock to keep it there."
-    static let dockReadAgain = "Take them from the Mac's Dock again"
-    static let dockReadNote = "Replaces what you changed here"
+        "In this order, from left to right. In the Dock itself you can drag anything to any place. A right-click has the same choices, and holding a widget opens its large card."
+    static let dockReadAgain = "Take apps and folders from the Mac's Dock again"
+    static let dockReadNote = "Replaces the order you made. Your widgets stay"
     static let dockRead = "Take over"
-    static let dockAddSpace = "Add a space"
     static let dockAdd = "Add"
+    static let dockAddTitle = "Add a split, a space or a widget"
+    static let dockAddNote = "A split begins a Dock of its own. You can have as many as you like"
+    static let dockAddBefore = "Add Before This"
+    static let dockSplit = "Split"
+    static let dockSpace = "Space"
+    static let dockLine = "Line"
+    static let dockJoin = "Join with the Dock Beside It"
+    static let dockEmptyBar = "Empty Dock. Drag something here"
     static let dockKeep = "Keep in Dock"
     static let dockTakeOut = "Remove from Dock"
     static let dockOpen = "Open"
+    static let dockOpenCard = "Open Large Card"
     static let dockShow = "Show in Finder"
     static let dockHideApp = "Hide"
     static let dockQuitApp = "Quit"
@@ -38,6 +46,57 @@ extension Strings {
     static let dockSettings = "Dock Settings…"
     static let dockEmptyFolder = "Nothing in it"
     static let dockNoFolder = "Can't be read"
+    static let dockSpot = "Show In"
+    static let dockSort = "Sort By"
+    static let dockDisplay = "Display As"
+    static let dockView = "View Content As"
+    static let dockOpenInFinder = "Open in Finder"
+    static let dockEmptyTrash = "Empty Trash"
+    static let dockEmptyAsk = "Delete everything in the Trash?"
+    static let dockEmptyNote = "This can't be undone. Finder does it, and may ask you once more."
+    static let dockNoFinder =
+        "Snugbar may not use Finder. Allow it in System Settings, Privacy & Security, Automation."
+    static let dockTrashFailed = "Something could not be moved to the Trash"
+    static let dockOpenCalendar = "Open Calendar"
+    static let dockMonthBefore = "Month before"
+    static let dockMonthAfter = "Next month"
+    static let dockBatterySettings = "Battery Settings"
+    static let dockNoBattery = "This Mac has no battery"
+    static let dockPluggedIn = "The charger is connected"
+    static let dockOnBattery = "On battery"
+
+    static func dockBatteryLeft(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60)
+        return minutes < 60 ? "About \(minutes) min left" : "About \(minutes / 60) h \(minutes % 60) min left"
+    }
+    static func dockPutBack(_ name: String) -> String { "Put Back “\(name)”" }
+    static func dockMoreInFinder(_ count: Int) -> String { "\(count) more in Finder" }
+    static func dockStack(_ isStack: Bool) -> String { isStack ? "Stack" : "Folder" }
+
+    static func title(of spot: DockSpot) -> String {
+        switch spot {
+        case .dock: "Dock"
+        case .menuBar: "Menu Bar"
+        case .both: "Dock and Menu Bar"
+        }
+    }
+    static func title(of view: DockFolder.View) -> String {
+        switch view {
+        case .automatic: "Automatic"
+        case .fan: "Fan"
+        case .grid: "Grid"
+        case .list: "List"
+        }
+    }
+    static func title(of order: DockFolder.Order) -> String {
+        switch order {
+        case .name: "Name"
+        case .added: "Date Added"
+        case .changed: "Date Modified"
+        case .made: "Date Created"
+        case .kind: "Kind"
+        }
+    }
 
     static func dockNeeds(_ tool: ToolID) -> String { "Needs \(SettingsPane(tool).title)" }
 

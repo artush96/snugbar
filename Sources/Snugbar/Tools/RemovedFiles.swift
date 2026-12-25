@@ -46,17 +46,21 @@ final class RemovedFiles {
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored private let finder: Finder?
     @ObservationIgnored private let hasFullAccess: @Sendable () -> Bool
+    @ObservationIgnored private let byHand: Bool
 
     /// - Parameters:
     ///   - most: how many groups are remembered.
     ///   - root: stands before the folders of the system. Tests use one of their own.
     ///   - trash: moves one file to the Trash and says where it went. Tests replace it.
+    ///   - byHand: only for files that the user drags to the Trash one by one.
     ///   - finder: tries again what macOS refused. Nil when that should stay where it is.
     init(
         file: URL, most: Int = 20, home: String = Files.home, root: String = "",
         trash: @escaping Trash = RemovedFiles.moveToTrash,
-        finder: Finder? = nil, hasFullAccess: @escaping @Sendable () -> Bool = { Files.hasFullAccess }
+        finder: Finder? = nil, hasFullAccess: @escaping @Sendable () -> Bool = { Files.hasFullAccess },
+        byHand: Bool = false
     ) {
+        self.byHand = byHand
         self.file = file
         self.most = most
         self.home = home
@@ -87,8 +91,8 @@ final class RemovedFiles {
             save()
         }
         for (mark, size) in items {
-            let result = await Task.detached { [home, trash] in
-                Self.remove(mark, home: home, except: except, trash: trash)
+            let result = await Task.detached { [home, trash, byHand] in
+                Self.remove(mark, home: home, except: except, byHand: byHand, trash: trash)
             }.value
             switch result {
             case .success(let removed): keep(removed, size)
@@ -106,7 +110,7 @@ final class RemovedFiles {
         var tries: [(mark: FileMark, real: String, place: FilePlace)] = []
         for (mark, failure) in failures where failure != .changed && failure != .needsFullAccess {
             if case .success(let real) = Self.check(
-                mark, home: home, root: root, except: except, withPassword: true),
+                mark, home: home, root: root, except: except, withPassword: true, byHand: byHand),
                 let place = FilePlace(real)
             {
                 tries.append((mark, real, place))
@@ -135,7 +139,8 @@ final class RemovedFiles {
 
     /// - Returns: the way to the file without links, when it may go.
     private nonisolated static func check(
-        _ mark: FileMark, home: String, root: String = "", except: [String], withPassword: Bool = false
+        _ mark: FileMark, home: String, root: String = "", except: [String], withPassword: Bool = false,
+        byHand: Bool = false
     ) -> Result<String, RemoveFailure> {
         let path = mark.path as NSString
         // Checked now and not when the list was made: the way there may lead somewhere else by now.
@@ -143,7 +148,7 @@ final class RemovedFiles {
         let real = (folder as NSString).appendingPathComponent(path.lastPathComponent)
         let safe = SafePaths(home: home)
         let isAllowed =
-            safe.allows(real)
+            safe.allows(real) || byHand && safe.allowsByHand(real)
             || withPassword && real.hasPrefix(root)
                 && safe.allowsWithPassword(String(real.dropFirst(root.count)))
         guard isAllowed,
@@ -153,10 +158,10 @@ final class RemovedFiles {
     }
 
     private nonisolated static func remove(
-        _ mark: FileMark, home: String, except: [String], trash: Trash
+        _ mark: FileMark, home: String, except: [String], byHand: Bool, trash: Trash
     ) -> Result<RemovedFile, RemoveFailure> {
         let real: String
-        switch check(mark, home: home, except: except) {
+        switch check(mark, home: home, except: except, byHand: byHand) {
         case .success(let path): real = path
         case .failure(let failure): return .failure(failure)
         }

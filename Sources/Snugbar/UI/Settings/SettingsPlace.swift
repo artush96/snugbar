@@ -193,7 +193,8 @@ enum SettingsSearch {
             [
                 Strings.dockUse, Strings.dockHideApple, Strings.dockHiding, Strings.dockSize,
                 Strings.dockHover,
-                Strings.dockBadges, Strings.dockWidgets, Strings.dockAddSpace, Strings.dockReadAgain,
+                Strings.dockBadges, Strings.dockWidgets, Strings.dockAddTitle, Strings.dockItems,
+                Strings.dockReadAgain,
             ]
         case .notch:
             [

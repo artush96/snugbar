@@ -138,9 +138,12 @@ extension ToolHost {
                         settings: settings, home: mac.home, folder: mac.data, trash: mac.trash,
                         program: .test(), tell: { _, _ in }, runShortcut: { _, _ in false }, ask: { _ in })
                 case .dock:
+                    let mac = TemporaryMac()
                     return Dock(
                         settings: settings, tools: nil, apple: FakeAppleDock(), power: FakePower(),
-                        programs: { [] }, showsWindow: false, ring: {})
+                        programs: { [] }, showsWindow: false, removed: mac.removedByHand,
+                        readsTrash: { false },
+                        ring: {})
                 case .notch:
                     return Notch(
                         settings: settings, tools: nil, meetings: FakeMeetings(), power: FakePower(),
@@ -233,6 +236,10 @@ struct TemporaryMac: Sendable {
             try FileManager.default.moveItem(at: url, to: target)
             return target
         }
+    }
+
+    @MainActor var removedByHand: RemovedFiles {
+        RemovedFiles(file: data.appending(path: "Dock/removed.json"), home: home, trash: trash, byHand: true)
     }
 
     func write(_ path: String, _ data: Data = Data("text".utf8)) throws {

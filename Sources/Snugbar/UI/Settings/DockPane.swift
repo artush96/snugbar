@@ -40,24 +40,32 @@ struct DockPane: View {
                 isOn: store.binding(\.dock.showsBadges))
         }
         Section {
-            ForEach(
-                settings.widgets + DockWidget.allCases.filter { !settings.widgets.contains($0) }, id: \.self
-            ) { row($0) }
-        } header: {
-            Text(Strings.dockWidgets)
-        } footer: {
-            FormNote(Strings.dockWidgetsNote)
-        }
-        Section {
             LabeledContent {
-                Button(Strings.dockAdd) { tools.dock?.addSpace() }
+                Menu(Strings.dockAdd) {
+                    Button(Strings.dockSplit) { tools.dock?.add(DockItem(.split)) }
+                    Button(Strings.dockSpace) { tools.dock?.add(DockItem(.space)) }
+                    Button(Strings.dockLine) { tools.dock?.add(DockItem(.line)) }
+                    Section(Strings.dockWidgets) {
+                        ForEach(missing, id: \.self) { widget in
+                            Button(Strings.title(of: widget)) {
+                                tools.dock?.add(DockItem(.widget, widget: widget))
+                            }
+                        }
+                    }
+                }
+                .fixedSize()
             } label: {
-                SettingLabel(title: Strings.dockAddSpace)
+                SettingLabel(title: Strings.dockAddTitle, note: Strings.dockAddNote)
             }
             LabeledContent {
                 Button(Strings.dockRead) { tools.dock?.readAppleDock() }
             } label: {
                 SettingLabel(title: Strings.dockReadAgain, note: Strings.dockReadNote)
+            }
+        }
+        Section {
+            ForEach(Array((settings.items ?? []).enumerated()), id: \.offset) { place, item in
+                row(item, at: place)
             }
         } header: {
             Text(Strings.dockItems)
@@ -66,49 +74,119 @@ struct DockPane: View {
         }
     }
 
-    private func row(_ widget: DockWidget) -> some View {
-        let place = settings.widgets.firstIndex(of: widget)
-        let missing = widget.tool.flatMap { store.settings.isOn($0) ? nil : $0 }
+    private var missing: [DockWidget] {
+        DockWidget.allCases.filter { widget in settings.items?.contains { $0.widget == widget } != true }
+    }
+
+    private func row(_ item: DockItem, at place: Int) -> some View {
+        let name = Strings.name(of: item)
+        let needed = item.widget?.tool.flatMap { store.settings.isOn($0) ? nil : $0 }
         return HStack(spacing: Theme.Space.medium) {
+            picture(item).frame(width: Theme.Size.rowIcon, height: Theme.Size.rowIcon).accessibilityHidden(
+                true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Strings.title(of: widget))
-                if let missing {
-                    Text(Strings.dockNeeds(missing)).font(.subheadline)
-                        .foregroundStyle(Theme.Palette.onWindowMuted)
+                Text(name).lineLimit(1).truncationMode(.middle)
+                if let needed {
+                    Text(Strings.dockNeeds(needed)).font(.subheadline).foregroundStyle(
+                        Theme.Palette.onWindowMuted)
                 }
             }
-            Spacer()
-            if let place {
-                move(widget, from: place, by: -1, Strings.moveUp, "chevron.up").disabled(place == 0)
-                move(widget, from: place, by: 1, Strings.moveDown, "chevron.down")
-                    .disabled(place == settings.widgets.count - 1)
+            Spacer(minLength: Theme.Space.small)
+            if item.kind == .folder { folderMenu(item.folder ?? DockFolder(), at: place, name) }
+            if !item.kind.isGap {
+                Picker(
+                    "\(Strings.dockSpot) \(name)",
+                    selection: Binding(get: { item.spot }, set: { tools.dock?.show(at: place, in: $0) })
+                ) {
+                    ForEach(DockSpot.allCases, id: \.self) { Text(Strings.title(of: $0)).tag($0) }
+                }
+                .labelsHidden().fixedSize()
             }
-            Toggle(
-                Strings.title(of: widget),
-                isOn: Binding(
-                    get: { place != nil },
-                    set: { isOn in
-                        store.edit {
-                            $0.settings.dock.widgets.removeAll { $0 == widget }
-                            if isOn { $0.settings.dock.widgets.append(widget) }
-                        }
-                    })
-            )
-            .labelsHidden()
-            .tint(Theme.Palette.switchOn)
+            button("\(Strings.moveUp) \(name)", "chevron.up") { tools.dock?.move(from: place, to: place - 1) }
+                .disabled(place == 0)
+            button("\(Strings.moveDown) \(name)", "chevron.down") {
+                tools.dock?.move(from: place, to: place + 2)
+            }
+            .disabled(place == (settings.items?.count ?? 0) - 1)
+            button("\(Strings.remove) \(name)", "minus.circle") { tools.dock?.remove(at: place) }
+                .opacity(item.canGo ? 1 : 0).disabled(!item.canGo)
         }
     }
 
-    private func move(
-        _ widget: DockWidget, from place: Int, by step: Int, _ title: String, _ symbol: String
-    ) -> some View {
-        Button("\(title) \(Strings.title(of: widget))", systemImage: symbol) {
-            store.edit {
-                guard $0.settings.dock.widgets.indices.contains(place + step) else { return }
-                $0.settings.dock.widgets.swapAt(place, place + step)
+    private func button(_ title: String, _ symbol: String, _ act: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: act).labelStyle(.iconOnly).buttonStyle(.borderless).help(
+            title)
+    }
+
+    @ViewBuilder private func picture(_ item: DockItem) -> some View {
+        switch item.kind {
+        case .app, .folder: Image(nsImage: NSWorkspace.shared.icon(forFile: item.path)).resizable()
+        case .trash: Image(systemName: "trash")
+        case .space: Image(systemName: "arrow.left.and.right")
+        case .line: Image(systemName: "line.diagonal").rotationEffect(.degrees(-45))
+        case .split: Image(systemName: "rectangle.split.2x1")
+        case .widget: Image(systemName: item.widget?.symbol ?? "square")
+        }
+    }
+
+    private func folderMenu(_ look: DockFolder, at place: Int, _ name: String) -> some View {
+        func pick<Value: Hashable>(
+            _ title: String, _ values: [Value], _ path: WritableKeyPath<DockFolder, Value>,
+            _ text: @escaping (Value) -> String
+        ) -> some View {
+            Picker(
+                title,
+                selection: Binding(
+                    get: { look[keyPath: path] },
+                    set: { value in
+                        tools.dock?.change(place) {
+                            var look = look
+                            look[keyPath: path] = value
+                            $0.folder = look
+                        }
+                    })
+            ) {
+                ForEach(values, id: \.self) { Text(text($0)).tag($0) }
             }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
+        return Menu {
+            pick(Strings.dockSort, DockFolder.Order.allCases, \.order, Strings.title(of:))
+            pick(Strings.dockDisplay, [false, true], \.isStack, Strings.dockStack(_:))
+            pick(Strings.dockView, DockFolder.View.allCases, \.view, Strings.title(of:))
+        } label: {
+            Text(Strings.title(of: look.view))
+        }
+        .fixedSize()
+        .accessibilityLabel("\(Strings.dockView) \(name)")
+    }
+}
+
+extension DockWidget {
+    var symbol: String {
+        switch self {
+        case .clock: "clock"
+        case .battery: "battery.75percent"
+        case .activity: "cpu"
+        case .timer: "timer"
+        case .awake: "cup.and.saucer"
+        case .microphone: "mic"
+        case .mirror: "person.crop.square"
+        }
+    }
+}
+
+extension Strings {
+    @MainActor
+    static func name(of item: DockItem) -> String {
+        switch item.kind {
+        case .app, .folder:
+            let name = FileManager.default.displayName(atPath: item.path)
+            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        case .trash: return dockTrash
+        case .space: return dockSpace
+        case .line: return dockLine
+        case .split: return dockSplit
+        case .widget: return item.widget.map(title(of:)) ?? ""
+        }
     }
 }

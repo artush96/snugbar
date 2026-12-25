@@ -55,6 +55,29 @@ public struct SafePaths: Sendable {
         }
     }
 
+    /// In the home folder. macOS made them, and apps expect them.
+    private static let standard: Set<String> = [
+        "library", "desktop", "documents", "downloads", "movies", "music", "pictures", "public",
+        "applications", "sites",
+    ]
+    private static let cloud = "library/mobile documents/com~apple~clouddocs/"
+
+    /// One file that the user dragged to the Trash with their own hand. More than a tool may choose by itself: also what lies directly
+    /// in the home folder, in iCloud Drive or on another disk.
+    public func allowsByHand(_ path: String) -> Bool {
+        if allows(path) { return true }
+        let path = path.lowercased()
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        guard path.hasPrefix("/"), !parts.contains(where: { $0.isEmpty || $0.hasPrefix(".") }) else {
+            return false
+        }
+        if path.hasPrefix("/volumes/") { return parts.count >= 3 }
+        guard path.hasPrefix(home + "/") else { return false }
+        let inHome = String(path.dropFirst(home.count + 1))
+        if inHome.hasPrefix(Self.cloud) { return true }
+        return !inHome.contains("/") && !Self.standard.contains(inHome)
+    }
+
     public static func isInside(_ path: String, _ folder: String) -> Bool {
         let path = path.lowercased()
         let folder = folder.lowercased()

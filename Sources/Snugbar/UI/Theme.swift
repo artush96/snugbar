@@ -176,6 +176,7 @@ enum Theme {
                 }
             return CGSize(width: 480, height: height)
         }
+        static let dockCard: CGFloat = 300
         static let notchSwitch: CGFloat = 60
         static let notchSwitchIcon: CGFloat = 34
         /// Where a screen has no notch.

@@ -28,6 +28,9 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   `SafePaths` wider without a test. Tests use `TemporaryMac`, never the user's folders or Trash. The two exceptions are our
   own data, and the key recording, which the user deletes for good.
   What macOS refuses, `RemovedFiles` may hand to Finder (`FinderTrash`), after `SafePaths.allowsWithPassword`. We never handle the password.
+  `SafePaths.allowsByHand` is wider and only for files the user drags to the Trash of the Dock. Never use it for files a tool chose.
+- Only Finder empties the Trash (`FinderTrash.empty`), after the user said yes in our own question. Whether it is full is seen from the
+  entry of the folder, never by reading it.
 - Only `RuleFiles` moves files by itself, for rules the user turned on after seeing which files they take. It never replaces a
   file, and everything but a shortcut can be undone. A rule that can't be fully read must not run.
 - Archives are untrusted: only `ArchiveProgram` opens them, in a process of its own, into a hidden folder first. Everything unpacked
@@ -35,6 +38,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - Only `AppleDockSwitch` changes Apple's Dock: the settings from before are saved first, and its guard process gives them back. Never hide
   that Dock without both. Tests use `FakeAppleDock`, never the real one.
 - `Dock` reads places and sizes of windows, never their names. Its window is only as high as the glass while the pointer is away.
+  It reads a folder only when the user opens it or chose to show it as a stack.
 - The calendar is read only while its card in the notch is open.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
 - Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.

@@ -9,11 +9,18 @@
 | DockDoor | Adds previews to Apple's Dock, GPL-3.0 | Needs Screen Recording |
 
 ## State, 2026-12-25
-The owner chose the full replacement (stage C). A first version is built. Files: `DockRules` in the core (tiles, layout, order), `AppleDock` (the only
-part that changes Apple's Dock, and its guard), `Dock` (the tool), `DockView`, `DockWindow`, `DockPane`.
+The owner chose the full replacement (stage C). Files: `DockRules` in the core (items, tiles, layout, order), `AppleDock` (the only part that
+changes Apple's Dock, and its guard), `Dock` (the tool), `DockFiles` (what is in a folder), `DockView`, `DockCards`, `DockBarIcons`, `DockWindow`, `DockPane`.
 
-Built: apps and folders taken over from Apple's Dock, running apps with a dot, badges, reordering, taking out, dropping files, spaces, a menu per icon,
-the newest files of a folder, the Trash (opens only), rise or grow under the pointer, three ways to hide, seven widgets.
+One ordered list holds everything: apps, folders, Trash, widgets, spaces, lines and splits. Settings of the first version are taken over once.
+- **Splits:** each begins a new piece of glass, as many as wanted. An empty piece stays visible with a plus, to drag something into. Anything can be
+  dragged into any piece. Finder and the Trash can be moved but not removed. Running apps that aren't kept stay beside Finder.
+- **Trash:** takes files, shows that it is full, puts the last ones back, and empties after a question. Finder does the emptying.
+- **Folders:** sort by, display as folder or stack, view as automatic, fan, grid or list. Taken over from Apple's Dock, except the stack: it reads
+  the folder all the time, so macOS would ask for permission before the user clicked anything.
+- **Cards:** clock with month, battery, processor and memory, timer, keep awake, microphone. A click opens the first four; switches switch, and
+  holding them opens the card. Escape or a click elsewhere closes it.
+- **Dock, menu bar or both** for each app, folder, widget and the Trash.
 
 How Apple's Dock is hidden:
 - A switch of its own, off at first. Until then our Dock lies above Apple's.
@@ -26,8 +33,8 @@ Measured with its real windows on 27.3.1: 0.08 % processor while visible, withou
 
 **Not tried yet:** hiding the real Dock of the Mac, badges while it is hidden, Stage Manager, full screen, a second screen.
 
-Open: the Trash takes no files and doesn't show that it is full; minimised windows show only through their app; left and right side; every screen;
-several Docks; cards for widgets; window previews; more widgets.
+Open: files dropped on a folder are not moved into it; minimised windows show only through their app; left and right side; every screen;
+window previews; more widgets.
 
 ## Why it comes last
 Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this

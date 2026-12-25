@@ -92,6 +92,21 @@ struct FiveToolRulesTests {
         #expect(SafePaths(home: "/Users/me").allows(path))
     }
 
+    @Test func byHandALittleMoreMayGo() {
+        let paths = SafePaths(home: "/Users/me")
+        for path in [
+            "/Users/me/notes.txt", "/Users/me/Projects", "/Users/me/Downloads/a", "/Volumes/Disk/a",
+            "/Users/me/Library/Mobile Documents/com~apple~CloudDocs/a", "/Applications/Zoom.app",
+        ] { #expect(paths.allowsByHand(path), "\(path)") }
+        for path in [
+            "/", "/Users/me", "/Users/me/", "/Users/me/DOCUMENTS", "/Users/me/Library", "/Users/me/.ssh",
+            "/Users/me/.zshrc", "/Users/me/Library/Keychains/a", "/Users/me/Library/Caches",
+            "/Users/me/Library/Mobile Documents/com~apple~CloudDocs", "/Users/other/a", "/Volumes/Disk",
+            "/Volumes/Disk/../../System", "/Volumes/Disk/.Trashes/a", "/System/Library/a", "/usr/local/bin/a",
+            "a",
+        ] { #expect(!paths.allowsByHand(path), "\(path)") }
+    }
+
     @Test func onlyFilesOfAppsMayGoWithThePassword() {
         let paths = SafePaths(home: "/Users/me")
         for path in [

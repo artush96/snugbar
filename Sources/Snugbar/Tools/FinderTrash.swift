@@ -27,14 +27,43 @@ enum FinderTrash {
 
     /// Call only after the user pressed a button: the first time, macOS asks whether Snugbar may use Finder.
     static func move(_ paths: [String]) async -> Answer {
+        guard await isAllowed() else { return .notAllowed }
+        // The password window may stay open for a while.
+        _ = await CommandTool.run(tool, ["-e", script] + paths, timeout: .seconds(620))
+        return .asked
+    }
+
+    /// Deletes everything in the Trash for good. Only after the user said yes to exactly that.
+    static func empty() async -> Answer {
+        guard await isAllowed() else { return .notAllowed }
+        let script = """
+            with timeout of 600 seconds
+                tell application id "com.apple.finder" to empty trash
+            end timeout
+            """
+        _ = await CommandTool.run(tool, ["-e", script], timeout: .seconds(620))
+        return .asked
+    }
+
+    static func open() {
+        NSWorkspace.shared.open(URL.homeDirectory.appending(path: ".Trash"))
+    }
+
+    /// Only the entry of the folder itself is looked at. What is in it would need more rights.
+    static func isFull(_ folder: String = Files.home + "/.Trash") -> Bool {
+        var info = stat()
+        guard lstat(folder, &info) == 0 else { return false }
+        // A folder counts itself twice, and then what is in it. Finder's own notes are no file of the user.
+        var notes = stat()
+        return Int(info.st_nlink) - 2 > (lstat(folder + "/.DS_Store", &notes) == 0 ? 1 : 0)
+    }
+
+    private static func isAllowed() async -> Bool {
         let status = await Task.detached { () -> OSStatus in
             let target = NSAppleEventDescriptor(bundleIdentifier: finder)
             guard let address = target.aeDesc else { return OSStatus(procNotFound) }
             return AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, true)
         }.value
-        if status == OSStatus(errAEEventNotPermitted) { return .notAllowed }
-        // The password window may stay open for a while.
-        _ = await CommandTool.run(tool, ["-e", script] + paths, timeout: .seconds(620))
-        return .asked
+        return status != OSStatus(errAEEventNotPermitted)
     }
 }

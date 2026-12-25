@@ -11,6 +11,11 @@ final class Dock: Tool {
     private static let longestLaunch: TimeInterval = 12
 
     private(set) var tiles: [DockTile] = []
+    /// What has an icon in the menu bar.
+    private(set) var barTiles: [DockTile] = []
+    private(set) var isTrashFull = false
+    /// The newest files of the folders that are shown as a stack.
+    private(set) var stacks: [String: [NSImage]] = [:]
     private(set) var badges: [String: String] = [:]
     /// Apps that were clicked and are still starting.
     private(set) var starting: Set<String> = []
@@ -35,7 +40,14 @@ final class Dock: Tool {
     @ObservationIgnored private let showsWindow: Bool
     @ObservationIgnored private let ring: (() -> Void)?
     @ObservationIgnored private let message = MessagePanel()
+    @ObservationIgnored private let readsTrash: () -> Bool
+    @ObservationIgnored let removed: RemovedFiles
     @ObservationIgnored private var window: DockWindow?
+    @ObservationIgnored private var icons: DockBarIcons?
+    @ObservationIgnored private let watcher = FolderWatcher()
+    @ObservationIgnored private var watched: [String: DockFolder] = [:]
+    /// A card or menu over the Dock keeps it there.
+    @ObservationIgnored var isHeld = false
     @ObservationIgnored private var listeners: [(NotificationCenter, any NSObjectProtocol)] = []
     @ObservationIgnored private var clicks: Any?
     @ObservationIgnored private var looking: Timer?
@@ -51,8 +63,14 @@ final class Dock: Tool {
         settings: ConfigStore, tools: ToolHost?, apple: any AppleDocking = AppleDock(),
         power: any PowerReading = PowerReader(),
         programs: @escaping @MainActor () -> [DockTile.Program] = Dock.running,
-        now: @escaping () -> Date = { .now }, showsWindow: Bool = true, ring: (() -> Void)? = nil
+        now: @escaping () -> Date = { .now }, showsWindow: Bool = true,
+        removed: RemovedFiles = RemovedFiles(
+            file: ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Dock/removed.json"),
+            most: 5, finder: FinderTrash.move, byHand: true),
+        readsTrash: @escaping () -> Bool = { FinderTrash.isFull() }, ring: (() -> Void)? = nil
     ) {
+        self.removed = removed
+        self.readsTrash = readsTrash
         self.settings = settings
         self.tools = tools
         self.apple = apple
@@ -72,9 +90,8 @@ final class Dock: Tool {
     var options: DockSettings { settings.settings.dock }
     var items: [DockItem] { options.items ?? [] }
     /// Widgets whose tool is off wait for it.
-    var widgets: [DockWidget] {
-        options.widgets.filter { widget in widget.tool.map { settings.settings.isOn($0) } ?? true }
-    }
+    func isReady(_ widget: DockWidget) -> Bool { widget.tool.map { settings.settings.isOn($0) } ?? true }
+    private func shows(_ widget: DockWidget) -> Bool { tiles.contains { $0.kind == .widget(widget) } }
     var layout: DockLayout {
         DockLayout(
             tiles.map(\.kind), size: options.size, room: room, hover: options.hover,
@@ -88,10 +105,7 @@ final class Dock: Tool {
 
     func settingsChanged() {
         guard !isStopped else { return }
-        if options.items == nil {
-            let found = apple.items()
-            settings.edit { $0.settings.dock.items = found }
-        }
+        prepareItems()
         if options.hidesAppleDock {
             hasFailed = !apple.hide()
             if hasFailed { settings.edit { $0.settings.dock.hidesAppleDock = false } }
@@ -99,7 +113,11 @@ final class Dock: Tool {
             apple.giveBack()
         }
         refresh()
-        if showsWindow, window == nil { window = DockWindow(dock: self) }
+        if showsWindow, window == nil {
+            window = DockWindow(dock: self)
+            icons = DockBarIcons(dock: self)
+        }
+        followStacks()
         place()
         look()
         followTimer()
@@ -116,12 +134,32 @@ final class Dock: Tool {
         (looking, ending) = (nil, nil)
         glance(false)
         power.stop()
+        watcher.stop()
+        icons?.stop()
+        icons = nil
         window?.close()
         window = nil
         message.close()
     }
 
+    func forget() { removed.forget() }
+
     // MARK: What is in it
+
+    private func prepareItems() {
+        var items = options.items ?? []
+        let isFirst = options.items == nil
+        guard isFirst || items.contains(where: { $0.kind == .folder && $0.folder == nil }) else { return }
+        let found = apple.items()
+        if isFirst {
+            items = DockItem.arranged(
+                found, widgets: DockItem.startWidgets.map { DockItem(.widget, widget: $0) })
+        }
+        for index in items.indices where items[index].kind == .folder && items[index].folder == nil {
+            items[index].folder = found.first { $0.isSame(as: items[index]) }?.folder ?? DockFolder()
+        }
+        settings.edit { $0.settings.dock.items = DockItem.completed(items) }
+    }
 
     static func running() -> [DockTile.Program] {
         NSWorkspace.shared.runningApplications
@@ -134,10 +172,42 @@ final class Dock: Tool {
 
     func refresh() {
         guard !isStopped else { return }
-        let found = DockTile.all(items: items, running: programs(), widgets: widgets)
+        let running = programs()
+        let found = DockTile.all(items: items, running: running, isReady: isReady)
+        let inBar = DockTile.inMenuBar(items: items, running: running, isReady: isReady)
+        if barTiles != inBar { barTiles = inBar }
         for tile in found where tile.isRunning { starting.remove(tile.id) }
         if tiles != found { tiles = found }
+        let isFull = readsTrash()
+        if isTrashFull != isFull { isTrashFull = isFull }
         place()
+    }
+
+    /// macOS wakes us when something in such a folder changes. Read for the first time, it may ask the user.
+    private func followStacks() {
+        var wanted: [String: DockFolder] = [:]
+        for item in items {
+            if item.kind == .folder, let look = item.folder, look.isStack { wanted[item.path] = look }
+        }
+        guard wanted != watched else { return }
+        watched = wanted
+        stacks = stacks.filter { wanted[$0.key] != nil }
+        watcher.stop()
+        guard !wanted.isEmpty else { return }
+        watcher.start(wanted.keys.map { URL(filePath: $0) }) { [weak self] in self?.readStacks() }
+        readStacks()
+    }
+
+    private func readStacks() {
+        for (path, look) in watched {
+            Task { [weak self] in
+                let files = await DockFiles.read(path, order: look.order, most: 3)?.files ?? []
+                var pictures: [NSImage] = []
+                for file in files { pictures.append(await DockFiles.picture(of: file, side: 128)) }
+                guard let self, self.watched[path] == look else { return }
+                self.stacks[path] = pictures
+            }
+        }
     }
 
     private func listen() {
@@ -188,11 +258,7 @@ final class Dock: Tool {
     }
 
     private func followTimer() {
-        let isNeeded = options.hiding == .smart || options.showsBadges
-        guard isNeeded != (looking != nil), showsWindow else { return }
-        looking?.invalidate()
-        looking = nil
-        guard isNeeded else { return }
+        guard looking == nil, showsWindow else { return }
         let timer = Timer(timeInterval: Self.lookEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.look() }
         }
@@ -211,7 +277,10 @@ final class Dock: Tool {
     private func look() {
         guard !isStopped, !isBusy, showsWindow, let window, let screen else { return }
         turns += 1
-        glance(isShown && widgets.contains(.activity))
+        glance(
+            isShown && shows(.activity) || barTiles.contains { $0.kind == .widget(.activity) })
+        let isFull = readsTrash()
+        if isTrashFull != isFull { isTrashFull = isFull }
         let readsBadges = options.showsBadges && isShown && turns % Self.badgesEvery == 1
         if !options.showsBadges, !badges.isEmpty { badges = [:] }
         let readsWindows = options.hiding == .smart
@@ -264,7 +333,7 @@ final class Dock: Tool {
     /// - Parameter x: from the middle, nil when the pointer left.
     func point(at x: CGFloat?) {
         // The menu of a tile belongs to the Dock.
-        if x == nil, openMenus > 0 || dragged != nil { return }
+        if x == nil, openMenus > 0 || isHeld || dragged != nil { return }
         if pointer != x { pointer = x }
         let wants = x != nil
         if isWanted != wants { isWanted = wants }
@@ -277,20 +346,31 @@ final class Dock: Tool {
     func drop(isFar: Bool) {
         guard let dragged else { return }
         self.dragged = nil
-        guard let index = tiles.firstIndex(where: { $0.id == dragged.id }), let from = tiles[index].place
-        else {
-            return
+        guard let index = tiles.firstIndex(where: { $0.id == dragged.id }) else { return }
+        guard let from = tiles[index].place, items.indices.contains(from) else {
+            // A running app that wasn't kept until now.
+            guard !isFar, tiles[index].kind == .app else { return }
+            return keep(
+                DockItem(.app, path: tiles[index].path, bundleID: tiles[index].bundleID),
+                at: layout.slots[index].middle + dragged.by)
         }
         if isFar { return remove(at: from) }
-        let layout = layout
-        let x = layout.slots[index].middle + dragged.by
-        guard
-            let target = tiles.indices.min(by: {
-                abs(layout.slots[$0].middle - x) < abs(layout.slots[$1].middle - x)
-            }),
-            let to = tiles[target].place
-        else { return }
+        guard let to = landingPlace(at: layout.slots[index].middle + dragged.by) else { return }
         edit { DockOrder.move($0, from: from, to: to) }
+    }
+
+    /// The place among the kept items for something let go here.
+    private func landingPlace(at x: CGFloat) -> Int? {
+        layout.landing(at: x).map {
+            DockOrder.place(in: $0.bar.tiles, before: $0.tile, tiles: tiles, count: items.count)
+        }
+    }
+
+    /// Where the dragged icon would land.
+    var mark: CGFloat? {
+        guard let dragged, let index = tiles.firstIndex(where: { $0.id == dragged.id }) else { return nil }
+        let layout = layout
+        return layout.landing(at: layout.slots[index].middle + dragged.by)?.mark
     }
 
     // MARK: Changes
@@ -302,33 +382,110 @@ final class Dock: Tool {
     }
 
     func remove(at place: Int) {
+        guard items.indices.contains(place), items[place].canGo else { return }
         edit { items in items.enumerated().filter { $0.offset != place }.map(\.element) }
     }
-    func addSpace() { edit { $0 + [DockItem(.space)] } }
-    func readAppleDock() {
-        let found = apple.items()
-        edit { _ in found }
+
+    /// Spaces, lines, splits and widgets.
+    /// - Parameter place: in front of which item. Nil puts it at the end.
+    func add(_ item: DockItem, before place: Int? = nil) {
+        guard !items.contains(where: { $0.isSame(as: item) }) else { return }
+        edit { items in
+            var items = items
+            items.insert(item, at: min(place ?? items.count, items.count))
+            return items
+        }
     }
 
-    func keep(_ item: DockItem) {
-        edit { items in items.contains { $0.isSame(as: item) } ? items : items + [item] }
+    func move(from: Int, to: Int) { edit { DockOrder.move($0, from: from, to: to) } }
+    func show(at place: Int, in spot: DockSpot) { change(place) { $0.spot = spot } }
+    func change(_ place: Int, _ change: (inout DockItem) -> Void) {
+        guard items.indices.contains(place) else { return }
+        edit { items in
+            var items = items
+            change(&items[place])
+            return items
+        }
+        followStacks()
+    }
+
+    /// Apps and folders new, the widgets stay.
+    func readAppleDock() {
+        let found = apple.items()
+        edit { items in DockItem.arranged(found, widgets: items.filter { $0.kind == .widget }) }
+        followStacks()
+    }
+
+    /// Behind the last item of its kind, or where it was let go.
+    func keep(_ item: DockItem, at x: CGFloat? = nil) {
+        var item = item
+        if item.kind == .folder, item.folder == nil { item.folder = DockFolder() }
+        let place = x.flatMap(landingPlace) ?? items.lastIndex { $0.kind == item.kind }.map { $0 + 1 }
+        add(item, before: place)
+    }
+
+    // MARK: Trash
+
+    /// - Returns: false when something stayed where it was.
+    @discardableResult
+    func trash(_ files: [URL]) async -> Bool {
+        let marks = files.compactMap { url in FileMark(Files.plain(url)).map { (mark: $0, size: Int64(0)) } }
+        let title = files.count == 1 ? files[0].lastPathComponent : Strings.files(files.count)
+        let stayed = await removed.remove(marks, title: title)
+        refresh()
+        let isDone = stayed.isEmpty && marks.count == files.count
+        if !isDone, showsWindow { message.show(Strings.dockTrashFailed, symbol: "trash.slash", seconds: 4) }
+        return isDone
+    }
+
+    func putBackLast() {
+        guard let last = removed.groups.first else { return }
+        Task {
+            if !(await removed.putBack(last.id)) { NSSound.beep() }
+            refresh()
+        }
+    }
+
+    /// Finder deletes, after the user agreed here.
+    func askToEmptyTrash() {
+        Task {
+            let alert = NSAlert()
+            alert.messageText = Strings.dockEmptyAsk
+            alert.informativeText = Strings.dockEmptyNote
+            alert.addButton(withTitle: Strings.dockEmptyTrash).hasDestructiveAction = true
+            alert.addButton(withTitle: Strings.cancel)
+            // Return must not delete.
+            alert.buttons[0].keyEquivalent = ""
+            alert.buttons[1].keyEquivalent = "\r"
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            alert.window.level = .floating
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            if await FinderTrash.empty() == .notAllowed {
+                message.show(Strings.dockNoFinder, symbol: "trash.slash", seconds: 6)
+            }
+            refresh()
+        }
     }
 
     // MARK: Using it
 
-    /// Something that isn't an app of the user's Mac any more can't be opened.
-    func click(_ tile: DockTile, reveals: Bool = false) {
-        let url = URL(filePath: tile.path)
+    /// - Parameter anchor: what was clicked, in the Dock or in the menu bar.
+    func click(_ tile: DockTile, reveals: Bool = false, from anchor: DockAnchor = .dock) {
         switch tile.kind {
         case .app:
-            if reveals { return NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            if reveals {
+                return NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tile.path)])
+            }
             open([], with: tile)
-        case .folder: window?.showFolder(tile)
-        case .trash: NSWorkspace.shared.open(URL.homeDirectory.appending(path: ".Trash"))
-        case .widget(let widget): click(widget)
-        case .space, .line: break
+        case .folder: window?.showFolder(tile, from: anchor)
+        case .trash: FinderTrash.open()
+        case .widget(let widget): click(widget, tile, from: anchor)
+        case .space, .line, .split: break
         }
     }
+
+    func showMenu(_ tile: DockTile, from anchor: DockAnchor) { window?.showMenu(tile, from: anchor) }
+    func showCard(_ tile: DockTile, from anchor: DockAnchor = .dock) { window?.showCard(tile, from: anchor) }
 
     func open(_ files: [URL], with tile: DockTile) {
         if !tile.isRunning { start(tile.id) }
@@ -360,15 +517,10 @@ final class Dock: Tool {
         }
     }
 
-    func click(_ widget: DockWidget) {
+    /// Switches switch. The others have more to show, so they open their card.
+    private func click(_ widget: DockWidget, _ tile: DockTile, from anchor: DockAnchor) {
         switch widget {
-        case .clock: NSWorkspace.shared.open(URL(filePath: "/System/Applications/Calendar.app"))
-        case .battery:
-            if let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") {
-                NSWorkspace.shared.open(url)
-            }
-        case .activity: tools?.openWindow?(.stats)
-        case .timer: window?.showLengths()
+        case .clock, .battery, .activity, .timer: showCard(tile, from: anchor)
         case .awake:
             guard let awake = tools?.awake else { return }
             awake.isAwake ? awake.turnOff() : awake.turnOn(for: .untilOff)

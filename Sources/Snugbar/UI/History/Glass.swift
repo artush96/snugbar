@@ -8,9 +8,10 @@ struct Glass<Outline: InsettableShape>: ViewModifier {
     var hasShadow = true
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.hasSolidGlass) private var isSolid
 
     func body(content: Content) -> some View {
-        if reduceTransparency {
+        if reduceTransparency || isSolid {
             content
                 .background(Theme.Palette.glassSolid, in: shape)
                 .overlay(shape.strokeBorder(.primary.opacity(0.3)))
@@ -26,6 +27,11 @@ struct Glass<Outline: InsettableShape>: ViewModifier {
                     y: Theme.Space.small)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Glass can't be drawn into a picture. Pictures of the tests show the look for Reduce Transparency instead.
+    @Entry var hasSolidGlass = false
 }
 
 /// Lets neighbouring pieces of glass be drawn together.

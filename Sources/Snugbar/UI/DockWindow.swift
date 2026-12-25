@@ -2,6 +2,13 @@ import AppKit
 import SnugbarCore
 import SwiftUI
 
+/// What was clicked: something in the Dock, or its icon in the menu bar.
+@MainActor
+enum DockAnchor {
+    case dock
+    case menuBar(NSStatusBarButton)
+}
+
 /// The windows of the Dock: the Dock itself, the name above an icon, and a thin edge that waits while the Dock is away.
 /// At rest the first one is only as high as the glass, so it never takes a click meant for something else.
 @MainActor
@@ -9,7 +16,8 @@ final class DockWindow {
     private static let edge: CGFloat = 3
     /// How far up an icon must be let go to be taken out.
     static let far: CGFloat = 90
-    nonisolated private static let mostFiles = 25
+    private static let mostInList = 40
+    private static let mostInGrid = 60
 
     private unowned let dock: Dock
     private let panel = DockPanel()
@@ -18,6 +26,13 @@ final class DockWindow {
     private var isShown = false
     private var following: Timer?
     private var labelled: String?
+    private var card: DockPanel?
+    /// Whose card is open.
+    private var cardOf: String?
+    private var clicks: [Any] = []
+    /// Of the icon in the menu bar whose card is open. Its own click closes the card.
+    private weak var anchorWindow: NSWindow?
+    private var isClosed = false
 
     init(dock: Dock) {
         self.dock = dock
@@ -30,10 +45,19 @@ final class DockWindow {
     }
 
     func close() {
+        isClosed = true
+        closeCard()
         following?.invalidate()
         following = nil
+        // A fade that is cut off would hold its window.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 0
+        }
         for panel in [panel, edgePanel, label] {
             panel.orderOut(nil)
+            // AppKit can hold a closed window for a while. It must not hold the Dock with it.
+            panel.contentView = nil
             panel.close()
         }
     }
@@ -74,6 +98,8 @@ final class DockWindow {
         }
         updateLabel()
         follow()
+        // Its widget was taken out, or its tool was turned off.
+        if let cardOf, !(dock.tiles + dock.barTiles).contains(where: { $0.id == cardOf }) { closeCard() }
     }
 
     private var fade: TimeInterval { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.18 }
@@ -102,7 +128,7 @@ final class DockWindow {
     }
 
     private func updateLabel() {
-        guard isShown, let index = dock.hovered, dock.tiles.indices.contains(index) else {
+        guard isShown, card == nil, let index = dock.hovered, dock.tiles.indices.contains(index) else {
             labelled = nil
             return label.orderOut(nil)
         }
@@ -119,7 +145,7 @@ final class DockWindow {
             label.setContentSize(view.fittingSize)
         }
         let slot = dock.layout.slots[index]
-        let isWidget = if case .widget = tile.kind { true } else { false }
+        let isWidget = tile.isWidget
         let lift =
             isWidget
             ? 0
@@ -156,50 +182,203 @@ final class DockWindow {
         dock.point(at: pointer.x - panel.frame.midX)
     }
 
+    // MARK: Cards
+
+    /// Above an icon of the Dock or below one of the menu bar, and never outside of the screen.
+    private func open(_ view: some View, for tile: DockTile, from anchor: DockAnchor, isFan: Bool = false) {
+        closeCard()
+        let host = FirstClickView(rootView: AnyView(view))
+        // Its window is resized here and not by AppKit, which would keep the upper side.
+        host.sizingOptions = .intrinsicContentSize
+        let size = host.fittingSize
+        let panel = DockPanel(takesKeys: true)
+        panel.onEscape = { [weak self] in self?.closeCard() }
+        panel.contentView = host
+        var middle = NSEvent.mouseLocation.x
+        var bottom = floor + DockView.below + DockView.barHeight(dock.layout.icon)
+        var area = screen?.visibleFrame ?? .zero
+        switch anchor {
+        case .dock:
+            if let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) {
+                middle = self.panel.frame.midX + dock.layout.slots[index].middle
+            }
+        case .menuBar(let button):
+            let frame = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
+            middle = frame.midX
+            bottom = frame.minY - size.height
+            area = button.window?.screen?.visibleFrame ?? area
+            anchorWindow = button.window
+        }
+        // The pictures of a fan stand right over the folder.
+        let left =
+            isFan
+            ? middle - size.width + DockFolderCard.side / 2 + fanLean(size.height) : middle - size.width / 2
+        panel.setFrame(
+            CGRect(
+                x: min(max(left, area.minX), max(area.maxX - size.width, area.minX)), y: bottom,
+                width: size.width,
+                height: size.height), display: true)
+        panel.level = .popUpMenu
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        // The side at the icon stays where it is.
+        let hangs = anchorWindow != nil
+        let place = panel.frame
+        host.onResize = { [weak panel, weak host] in
+            guard let panel, let size = host?.fittingSize, size.height > 0 else { return }
+            let frame = CGRect(
+                x: place.midX - size.width / 2, y: hangs ? place.maxY - size.height : place.minY,
+                width: size.width, height: size.height)
+            if frame != panel.frame { panel.setFrame(frame, display: true) }
+        }
+        card = panel
+        cardOf = tile.id
+        dock.isHeld = true
+        label.orderOut(nil)
+        // A click anywhere else closes it.
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        if let other = NSEvent.addGlobalMonitorForEvents(
+            matching: mask, handler: { [weak self] _ in MainActor.assumeIsolated { self?.closeCard() } })
+        {
+            clicks.append(other)
+        }
+        if let own = NSEvent.addLocalMonitorForEvents(
+            matching: mask,
+            handler: { [weak self] event in
+                MainActor.assumeIsolated {
+                    if let self, event.window !== self.card, event.window !== self.panel,
+                        self.anchorWindow == nil || event.window !== self.anchorWindow
+                    {
+                        self.closeCard()
+                    }
+                }
+                return event
+            })
+        {
+            clicks.append(own)
+        }
+    }
+
+    /// How far the pictures lie from the right side of the fan.
+    private func fanLean(_ height: CGFloat) -> CGFloat {
+        let rows = ((height - 2 * Theme.Space.medium) / DockFolderCard.row).rounded()
+        return rows * rows * 0.9 + Theme.Space.large
+    }
+
+    func closeCard(unlessOf tile: DockTile?) { if tile == nil || tile?.id != cardOf { closeCard() } }
+
+    func closeCard() {
+        anchorWindow = nil
+        for monitor in clicks { NSEvent.removeMonitor(monitor) }
+        clicks = []
+        guard let card else { return }
+        self.card = nil
+        cardOf = nil
+        card.orderOut(nil)
+        // What it shows ends with it.
+        card.contentView = nil
+        card.close()
+        dock.isHeld = false
+        checkPointer()
+    }
+
+    func showCard(_ tile: DockTile, from anchor: DockAnchor) {
+        guard case .widget(let widget) = tile.kind else { return }
+        // A second click closes it.
+        guard cardOf != tile.id else { return closeCard() }
+        guard widget != .mirror else { return dock.click(tile) }
+        open(DockCard(dock: dock, widget: widget), for: tile, from: anchor)
+    }
+
+    func showFolder(_ tile: DockTile, from anchor: DockAnchor) {
+        guard cardOf != tile.id else { return closeCard() }
+        closeCard()
+        let look =
+            tile.place.flatMap { dock.items.indices.contains($0) ? dock.items[$0].folder : nil }
+            ?? DockFolder()
+        Task { [weak self] in
+            let most = look.view == .list ? Self.mostInList : Self.mostInGrid
+            let content = await DockFiles.read(tile.path, order: look.order, most: most)
+            guard let self, !self.isClosed else { return }
+            guard let content else { return self.showList(nil, tile, anchor) }
+            var view = look.view.real(for: content.count)
+            if content.files.isEmpty { view = .grid }
+            // A fan stands on the Dock. From the menu bar it would hang.
+            if case .menuBar = anchor, view == .fan { view = .grid }
+            guard view != .list else { return self.showList(content, tile, anchor) }
+            let shown =
+                view == .fan
+                ? DockFiles.Content(
+                    files: Array(content.files.prefix(DockFolder.mostInFan)), count: content.count) : content
+            self.open(
+                DockFolderCard(
+                    title: DockPictures.name(of: tile), content: shown, view: view,
+                    openFinder: { [weak self] in
+                        self?.closeCard()
+                        NSWorkspace.shared.open(URL(filePath: tile.path))
+                    }, close: { [weak self] in self?.closeCard() }),
+                for: tile, from: anchor, isFan: view == .fan)
+        }
+    }
+
+    private func showList(_ content: DockFiles.Content?, _ tile: DockTile, _ anchor: DockAnchor) {
+        let menu = NSMenu()
+        for file in content?.files ?? [] {
+            let item = menu.add(DockFiles.name(of: file)) { NSWorkspace.shared.open(file) }
+            let picture = NSWorkspace.shared.icon(forFile: file.path(percentEncoded: false))
+            picture.size = NSSize(width: 18, height: 18)
+            item.image = picture
+        }
+        if menu.items.isEmpty {
+            menu.addItem(
+                withTitle: content == nil ? Strings.dockNoFolder : Strings.dockEmptyFolder, action: nil,
+                keyEquivalent: "")
+        }
+        menu.addItem(.separator())
+        menu.add(Strings.dockOpenInFinder) { NSWorkspace.shared.open(URL(filePath: tile.path)) }
+        show(menu, over: tile, from: anchor)
+    }
+
     // MARK: Menus
 
-    private func show(_ menu: NSMenu, over tile: DockTile) {
-        guard let view = panel.contentView, let index = dock.tiles.firstIndex(where: { $0.id == tile.id })
-        else {
-            return
+    private func show(_ menu: NSMenu, over tile: DockTile, from anchor: DockAnchor) {
+        closeCard()
+        switch anchor {
+        case .dock:
+            guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return }
+            show(menu, at: dock.layout.slots[index].start)
+        case .menuBar(let button):
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 5), in: button)
         }
-        let slot = dock.layout.slots[index]
+    }
+
+    /// - Parameter x: from the middle of the Dock.
+    private func show(_ menu: NSMenu, at x: CGFloat) {
+        guard let view = panel.contentView else { return }
         menu.popUp(
             positioning: nil,
             at: NSPoint(
-                x: view.bounds.midX + slot.start,
+                x: view.bounds.midX + x,
                 y: DockView.below + DockView.barHeight(dock.layout.icon) + menu.size.height), in: view)
     }
 
-    func showMenu(_ tile: DockTile) {
+    /// On an empty piece of glass there is only one thing to do with it.
+    func showBarMenu(_ bar: DockLayout.Bar) {
         let menu = NSMenu()
-        let programs =
-            tile.kind == .app
-            ? NSWorkspace.shared.runningApplications.filter {
-                $0.bundleURL.map(Files.plain) == tile.path
-                    || ($0.bundleIdentifier != nil && $0.bundleIdentifier == tile.bundleID)
-            } : []
-        if tile.kind == .app || tile.kind == .folder || tile.kind == .trash {
-            menu.add(Strings.dockOpen) { [dock] in
-                if tile.kind == .folder {
-                    NSWorkspace.shared.open(URL(filePath: tile.path))
-                } else {
-                    dock.click(tile)
-                }
-            }
-        }
-        if tile.kind == .app || tile.kind == .folder {
-            menu.add(Strings.dockShow) {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tile.path)])
-            }
-        }
-        if let place = tile.place {
-            menu.add(Strings.dockTakeOut) { [dock] in dock.remove(at: place) }
-        } else if tile.kind == .app, tile.id != DockTile.finder {
-            menu.add(Strings.dockKeep) { [dock] in
-                dock.keep(DockItem(.app, path: tile.path, bundleID: tile.bundleID))
-            }
-        }
+        let splits = [bar.tiles.lowerBound - 1, bar.tiles.upperBound]
+        guard bar.tiles.isEmpty,
+            let place = splits.lazy.compactMap({ [dock] in
+                dock.tiles.indices.contains($0) && dock.tiles[$0].kind == .split ? dock.tiles[$0].place : nil
+            }).first
+        else { return }
+        menu.add(Strings.dockJoin) { [dock] in dock.remove(at: place) }
+        show(menu, at: bar.slot.start)
+    }
+
+    func showMenu(_ tile: DockTile, from anchor: DockAnchor) {
+        let menu = NSMenu()
+        addOpening(tile, to: menu, from: anchor)
+        let programs = tile.kind == .app ? running(tile) : []
         if !programs.isEmpty {
             menu.addItem(.separator())
             menu.add(Strings.dockHideApp) { for program in programs { program.hide() } }
@@ -208,67 +387,113 @@ final class DockWindow {
             }
         }
         if !menu.items.isEmpty { menu.addItem(.separator()) }
-        menu.add(Strings.dockSettings) { [dock] in dock.openSettings() }
-        show(menu, over: tile)
-    }
-
-    func showLengths() {
-        guard let tile = dock.tiles.first(where: { $0.kind == .widget(.timer) }) else { return }
-        let menu = NSMenu()
-        if dock.countdown.isRunning || dock.countdown.isPaused {
-            menu.add(dock.countdown.isPaused ? Strings.timerResume : Strings.timerPause) { [dock] in
-                dock.toggleCountdown()
-            }
-            menu.add(Strings.stop) { [dock] in dock.cancelCountdown() }
-        } else {
-            for minutes in Countdown.lengths {
-                menu.add(Strings.minutes(minutes)) { [dock] in dock.startCountdown(minutes: minutes) }
+        if let place = tile.place, dock.items.indices.contains(place) {
+            addKeeping(dock.items[place], at: place, to: menu)
+        } else if tile.kind == .app {
+            menu.add(Strings.dockKeep) { [dock] in
+                dock.keep(DockItem(.app, path: tile.path, bundleID: tile.bundleID))
             }
         }
-        show(menu, over: tile)
+        menu.addItem(.separator())
+        menu.add(Strings.dockSettings) { [dock] in dock.openSettings() }
+        show(menu, over: tile, from: anchor)
     }
 
-    /// The newest files of a folder. Read only now, because macOS may ask the user first.
-    func showFolder(_ tile: DockTile) {
-        Task { [weak self] in
-            let files = await Task.detached { Self.newest(in: tile.path) }.value
-            guard let self else { return }
-            let menu = NSMenu()
-            for file in files ?? [] {
-                let item = menu.add(FileManager.default.displayName(atPath: file.path(percentEncoded: false)))
-                {
-                    NSWorkspace.shared.open(file)
-                }
-                let picture = NSWorkspace.shared.icon(forFile: file.path(percentEncoded: false))
-                picture.size = NSSize(width: 18, height: 18)
-                item.image = picture
-            }
-            if menu.items.isEmpty {
-                menu.addItem(
-                    withTitle: files == nil ? Strings.dockNoFolder : Strings.dockEmptyFolder, action: nil,
-                    keyEquivalent: "")
+    private func running(_ tile: DockTile) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            $0.bundleURL.map(Files.plain) == tile.path
+                || ($0.bundleIdentifier != nil && $0.bundleIdentifier == tile.bundleID)
+        }
+    }
+
+    private func addOpening(_ tile: DockTile, to menu: NSMenu, from anchor: DockAnchor) {
+        switch tile.kind {
+        case .app:
+            menu.add(Strings.dockOpen) { [dock] in dock.click(tile) }
+            menu.add(Strings.dockShow) { [dock] in dock.click(tile, reveals: true) }
+        case .folder:
+            menu.add(Strings.dockOpenInFinder) { NSWorkspace.shared.open(URL(filePath: tile.path)) }
+        case .trash:
+            menu.add(Strings.dockOpen) { [dock] in dock.click(tile) }
+            if let last = dock.removed.groups.first {
+                menu.add(Strings.dockPutBack(last.title)) { [dock] in dock.putBackLast() }
             }
             menu.addItem(.separator())
-            menu.add(Strings.dockShow) { NSWorkspace.shared.open(URL(filePath: tile.path)) }
-            self.show(menu, over: tile)
+            menu.add(Strings.dockEmptyTrash + "…") { [dock] in dock.askToEmptyTrash() }.isEnabled =
+                dock.isTrashFull
+            menu.autoenablesItems = false
+        case .widget(let widget) where widget != .mirror:
+            menu.add(Strings.dockOpenCard) { [dock] in dock.showCard(tile, from: anchor) }
+        case .widget, .space, .line, .split: break
         }
     }
 
-    nonisolated static func newest(in folder: String) -> [URL]? {
-        let key = URLResourceKey.addedToDirectoryDateKey
-        guard
-            let files = try? FileManager.default.contentsOfDirectory(
-                at: URL(filePath: folder), includingPropertiesForKeys: [key], options: .skipsHiddenFiles)
-        else { return nil }
-        return
-            files
-            .map { ($0, (try? $0.resourceValues(forKeys: [key]).addedToDirectoryDate) ?? .distantPast) }
-            .sorted { $0.1 > $1.1 }.prefix(mostFiles).map(\.0)
+    /// Everything about where an item is and how it looks.
+    private func addKeeping(_ item: DockItem, at place: Int, to menu: NSMenu) {
+        if item.kind == .folder {
+            let look = item.folder ?? DockFolder()
+            menu.choice(Strings.dockSort, DockFolder.Order.allCases, look.order, Strings.title(of:)) {
+                [dock] order in
+                dock.change(place) {
+                    $0.folder = DockFolder(view: look.view, isStack: look.isStack, order: order)
+                }
+            }
+            menu.choice(Strings.dockDisplay, [false, true], look.isStack, Strings.dockStack(_:)) {
+                [dock] isStack in
+                dock.change(place) {
+                    $0.folder = DockFolder(view: look.view, isStack: isStack, order: look.order)
+                }
+            }
+            menu.choice(Strings.dockView, DockFolder.View.allCases, look.view, Strings.title(of:)) {
+                [dock] view in
+                dock.change(place) {
+                    $0.folder = DockFolder(view: view, isStack: look.isStack, order: look.order)
+                }
+            }
+            menu.addItem(.separator())
+        }
+        if !item.kind.isGap {
+            menu.choice(Strings.dockSpot, DockSpot.allCases, item.spot, Strings.title(of:)) { [dock] spot in
+                dock.show(at: place, in: spot)
+            }
+        }
+        if item.spot.isInDock {
+            let adding = NSMenu()
+            for (title, kind) in [
+                (Strings.dockSplit, DockItem.Kind.split), (Strings.dockSpace, .space),
+                (Strings.dockLine, .line),
+            ] {
+                adding.add(title) { [dock] in dock.add(DockItem(kind), before: place) }
+            }
+            menu.addItem(withTitle: Strings.dockAddBefore, action: nil, keyEquivalent: "").submenu = adding
+            if let split = DockOrder.split(before: place, in: dock.items) {
+                menu.add(Strings.dockJoin) { [dock] in dock.remove(at: split) }
+            }
+        }
+        if item.canGo { menu.add(Strings.dockTakeOut) { [dock] in dock.remove(at: place) } }
     }
 }
 
+/// Takes the first click, also while another app is in front.
+private final class FirstClickView: NSHostingView<AnyView> {
+    /// The content became larger or smaller.
+    var onResize: (() -> Void)?
+
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        // Not in the middle of a layout.
+        Task { [weak self] in self?.onResize?() }
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class DockPanel: NSPanel {
-    init() {
+    private let takesKeys: Bool
+    var onEscape: (() -> Void)?
+
+    /// - Parameter takesKeys: for a card, so Escape closes it. The app in front stays in front.
+    init(takesKeys: Bool = false) {
+        self.takesKeys = takesKeys
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
             defer: false)
@@ -284,7 +509,8 @@ final class DockPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { takesKeys }
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
@@ -312,7 +538,9 @@ private final class DockEdge: NSView {
 final class DockHost: NSView {
     private let dock: Dock
     private weak var owner: DockWindow?
+    private static let holding: TimeInterval = 0.45
     private var pressed: (tile: DockTile, at: NSPoint)?
+    private var hold: Timer?
 
     init(dock: Dock, window: DockWindow) {
         self.dock = dock
@@ -345,17 +573,40 @@ final class DockHost: NSView {
         guard !event.modifierFlags.contains(.control) else { return rightMouseDown(with: event) }
         let point = convert(event.locationInWindow, from: nil)
         pressed = tile(at: point).map { ($0, NSEvent.mouseLocation) }
+        owner?.closeCard(unlessOf: pressed?.tile)
+        endHold()
+        guard let tile = pressed?.tile else { return }
+        let timer = Timer(timeInterval: Self.holding, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.held(tile) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hold = timer
+    }
+
+    private func endHold() {
+        hold?.invalidate()
+        hold = nil
+    }
+
+    /// Pressed without moving: the large view of a widget, and the menu of everything else.
+    private func held(_ tile: DockTile) {
+        guard dock.dragged == nil, pressed?.tile.id == tile.id else { return }
+        pressed = nil
+        tile.isWidget ? owner?.showCard(tile, from: .dock) : owner?.showMenu(tile, from: .dock)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let pressed, pressed.tile.place != nil else { return }
+        guard let pressed else { return }
         let now = NSEvent.mouseLocation
         guard dock.dragged != nil || hypot(now.x - pressed.at.x, now.y - pressed.at.y) > 6 else { return }
+        endHold()
+        owner?.closeCard()
         dock.drag(pressed.tile.id, by: now.x - pressed.at.x)
         owner?.update()
     }
 
     override func mouseUp(with event: NSEvent) {
+        endHold()
         guard let pressed else { return }
         self.pressed = nil
         if dock.dragged != nil {
@@ -367,7 +618,12 @@ final class DockHost: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        if let tile = tile(at: convert(event.locationInWindow, from: nil)) { owner?.showMenu(tile) }
+        let point = convert(event.locationInWindow, from: nil)
+        if let tile = tile(at: point) {
+            owner?.showMenu(tile, from: .dock)
+        } else if let bar = dock.layout.bar(at: point.x - bounds.midX) {
+            owner?.showBarMenu(bar)
+        }
     }
 
     // MARK: Files
@@ -377,17 +633,19 @@ final class DockHost: NSView {
             forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
+    private func use(_ sender: any NSDraggingInfo) -> (() -> Void)? {
+        let point = convert(sender.draggingLocation, from: nil)
+        return dock.takes(files(sender), on: tile(at: point), at: point.x - bounds.midX)
+    }
+
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
         owner?.pointerMoved()
-        guard let tile = tile(at: convert(sender.draggingLocation, from: nil)) else { return [] }
-        return dock.takes(files(sender), on: tile) == nil ? [] : .generic
+        return use(sender) == nil ? [] : .generic
     }
     override func draggingExited(_ sender: (any NSDraggingInfo)?) { owner?.checkPointer() }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        guard let tile = tile(at: convert(sender.draggingLocation, from: nil)),
-            let use = dock.takes(files(sender), on: tile)
-        else { return false }
+        guard let use = use(sender) else { return false }
         use()
         return true
     }
@@ -396,9 +654,11 @@ final class DockHost: NSView {
 extension Dock {
     func openSettings() { tools?.openPage?(.dock) }
 
-    /// What dropping these files on a tile would do. Nil when nothing.
-    func takes(_ files: [URL], on tile: DockTile) -> (() -> Void)? {
+    /// What dropping these files here would do. Nil when nothing.
+    /// - Parameter tile: nil on the glass between the icons, or on an empty piece.
+    func takes(_ files: [URL], on tile: DockTile?, at x: CGFloat) -> (() -> Void)? {
         guard !files.isEmpty else { return nil }
+        if tile?.kind == .trash { return { Task { await self.trash(files) } } }
         let kept = files.compactMap { url -> DockItem? in
             guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else {
                 return nil
@@ -408,11 +668,11 @@ extension Dock {
                 ? DockItem(.app, path: path, bundleID: Bundle(url: url)?.bundleIdentifier)
                 : DockItem(.folder, path: path)
         }
-        // Apps, and folders between the folders, are to be kept. Everything else is opened with the app below it.
+        // Apps, and folders that aren't let go on an app, are to be kept. The rest is opened with the app below it.
         let isForDock =
-            kept.count == files.count && (kept.allSatisfy { $0.kind == .app } || tile.kind != .app)
-        if isForDock { return { for item in kept { self.keep(item) } } }
-        if tile.kind == .app, tile.id != DockTile.finder { return { self.open(files, with: tile) } }
+            kept.count == files.count && (kept.allSatisfy { $0.kind == .app } || tile?.kind != .app)
+        if isForDock { return { for item in kept { self.keep(item, at: x) } } }
+        if let tile, tile.kind == .app, tile.id != DockTile.finder { return { self.open(files, with: tile) } }
         return nil
     }
 }
@@ -435,5 +695,15 @@ extension NSMenu {
         let item = ActionMenuItem(title, act)
         addItem(item)
         return item
+    }
+
+    /// A submenu with a tick at the chosen one.
+    fileprivate func choice<Value: Equatable>(
+        _ title: String, _ values: [Value], _ chosen: Value, _ name: (Value) -> String,
+        _ act: @escaping (Value) -> Void
+    ) {
+        let menu = NSMenu()
+        for value in values { menu.add(name(value)) { act(value) }.state = value == chosen ? .on : .off }
+        addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
     }
 }
