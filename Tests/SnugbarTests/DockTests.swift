@@ -393,6 +393,97 @@ struct DockTests {
         dock.stop()
     }
 
+    @Test func theTrashSoundsSwallowsAndEjects() async throws {
+        store.edit {
+            $0.settings.dock.items = [.finder, DockItem(.folder, path: mac.home), DockItem(.trash)]
+        }
+        var (sounds, ejected): ([DockSound], [String]) = ([], [])
+        let dock = Dock(
+            settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows, programs: { [] },
+            screens: { [Self.screen] }, showsWindow: false, removed: mac.removedByHand, home: mac.home,
+            note: note,
+            meetings: { [meetings] in meetings }, readsTrash: { false },
+            isDisk: { $0.path.hasPrefix("/Volumes/") },
+            eject: {
+                ejected.append($0.lastPathComponent)
+                return true
+            }, sound: { sounds.append($0) }, ring: {})
+        dock.settingsChanged()
+        let trash = try #require(dock.tiles.first { $0.kind == .trash })
+        try mac.write(mac.home + "/letter.txt")
+        await dock.trash([URL(filePath: mac.home + "/letter.txt")])
+        #expect(sounds == [.trash] && dock.swallowed[trash.id] == 1)
+        // Refused: no sound, as nothing went.
+        await dock.trash([URL(filePath: mac.home)])
+        #expect(sounds == [.trash] && dock.swallowed[trash.id] == 1)
+        let disk = URL(filePath: "/Volumes/Stick")
+        let drop = try #require(dock.first.takes([disk], on: trash, at: 0))
+        #expect(drop.title == Strings.dockEject && drop.symbol != nil)
+        drop.act()
+        await wait { !ejected.isEmpty }
+        #expect(ejected == ["Stick"] && dock.removed.groups.count == 1)
+        // A disk together with a file isn't ejected.
+        let both = dock.first.takes([disk, URL(filePath: mac.home + "/a")], on: trash, at: 0)
+        #expect(both?.symbol == nil && both?.title == Strings.dockDropTrash)
+        for sound in [DockSound.trash, .takeOut] {
+            #expect(FileManager.default.fileExists(atPath: Files.plain(sound.file)))
+        }
+        // The disk that macOS runs from is never ejected.
+        #expect(!DockDisk.isDisk(URL(filePath: "/")) && !DockDisk.isDisk(URL(filePath: mac.home)))
+        dock.stop()
+    }
+
+    @Test func aFinishedDownloadMakesItsFolderJump() async throws {
+        let box = mac.home + "/Downloads"
+        try mac.write(box + "/film.mp4")
+        store.edit { $0.settings.dock.items = [.finder, DockItem(.folder, path: box), DockItem(.trash)] }
+        let dock = make()
+        let tile = try #require(dock.tiles.first { $0.kind == .folder })
+        dock.downloadFinished(mac.home + "/Desktop/film.mp4")
+        #expect(dock.starting.isEmpty)
+        dock.downloadFinished(box + "/film.mp4")
+        #expect(dock.starting == [tile.id])
+        await wait { dock.starting.isEmpty }
+        #expect(dock.starting.isEmpty)
+        dock.stop()
+    }
+
+    @Test func anAppInTheTrashTellsTheUninstaller() async throws {
+        store.edit {
+            $0.settings.uninstaller.isOn = true
+            $0.settings.dock.items = [.finder, DockItem(.trash)]
+        }
+        // Not in a watched folder, and nobody would notice for a long time.
+        let app = mac.home + "/Downloads/Draw.app"
+        try FileManager.default.createDirectory(
+            atPath: mac.home + "/Downloads", withIntermediateDirectories: true)
+        try mac.addApp("Draw", "com.maker.draw")
+        try mac.write(mac.home + "/Library/Caches/com.maker.draw/a", Data(count: 5000))
+        try FileManager.default.moveItem(atPath: mac.apps + "/Draw.app", toPath: app)
+        var offered: [String] = []
+        var around = mac.uninstaller()
+        around.patience = .seconds(600)
+        around.trashPatience = .seconds(600)
+        around.offer = { app, _, _ in offered.append(app.name) }
+        let host = ToolHost(
+            settings: store, make: { [around] _, settings in Uninstaller(settings: settings, around: around) }
+        )
+        host.start()
+        await wait { host.uninstaller != nil }
+        let dock = Dock(
+            settings: store, tools: host, apple: apple, power: FakePower(), windows: windows,
+            programs: { [] },
+            screens: { [Self.screen] }, showsWindow: false, removed: mac.removedByHand, home: mac.home,
+            note: note,
+            meetings: { [meetings] in meetings }, readsTrash: { false }, ring: {})
+        dock.settingsChanged()
+        #expect(await dock.trash([URL(filePath: app)]))
+        await wait { !offered.isEmpty }
+        #expect(offered == ["Draw"])
+        dock.stop()
+        host.stop()
+    }
+
     @Test func aFullTrashIsSeenWithoutReadingIt() throws {
         #expect(!FinderTrash.isFull(mac.trashFolder) && !FinderTrash.isFull(mac.base + "/none"))
         try mac.write(mac.trashFolder + "/.DS_Store")
@@ -1070,7 +1161,8 @@ struct DockTests {
                     let content = try #require(DockFiles.list(many, order: .name, most: most))
                     try await draw(
                         "folder-\(view.rawValue)",
-                        DockFolderCard(title: "Many", content: content, view: view, openFinder: {}, close: {})
+                        DockFolderCard(
+                            title: "Many", content: content, view: view, openFinder: { _ in }, close: {})
                     )
                 }
             }

@@ -31,12 +31,13 @@ Let go of the key and the trackpad is a trackpad again.
 
 ## Install
 ### Download
-1. Download the zip from this repository's **Releases** page, open it, and move Snugbar to Applications.
+1. Download the disk image (`.dmg`) from this repository's **Releases** page, open it, and drag Snugbar to Applications.
+   There is also a zip with the same app.
 2. Open Snugbar, and confirm that you want to open an app from the internet. It is signed by GH Tech, LLC and checked by
    Apple (notarized).
 
-To update, download the new version, unzip it and open it while Snugbar runs. It takes the place of the old one and starts by
-itself.
+To update, download the new version and choose it under Settings > General > Update Snugbar: the disk image, the zip or the
+unpacked app. You can also open the new app while Snugbar runs. It takes the place of the old one and starts by itself.
 
 ### Build it yourself
 You need Xcode with Swift 6 or later. Download or clone this repository, then run in its folder:

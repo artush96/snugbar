@@ -7,6 +7,8 @@ enum UpdateFailure: Error, Equatable {
     /// Not signed by the same maker, changed after signing, or another app.
     case notOurs
     case notSnugbar
+    /// A damaged zip or disk image, one with a password, or one without an app.
+    case notReadable
     /// The folder of the running app can't be changed.
     case notAllowed
     case didNotQuit
@@ -70,7 +72,7 @@ struct AppUpdate: Sendable {
             prepared.clear()
             throw .notOurs
         }
-        prepared.allowOpening()
+        Self.allowOpening(prepared.app)
         return prepared
     }
 
@@ -88,16 +90,16 @@ struct AppUpdate: Sendable {
         }
 
         func clear() { try? FileManager.default.removeItem(at: folder) }
+    }
 
-        /// macOS would open a downloaded app that the user didn't move by hand from a hidden place. It was already allowed when it was
-        /// opened, and it has the maker of the app that it replaces.
-        fileprivate func allowOpening() {
-            let name = "com.apple.quarantine"
-            removexattr(Files.plain(app), name, XATTR_NOFOLLOW)
-            let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
-            for case let file as URL in files ?? .init() {
-                removexattr(Files.plain(file), name, XATTR_NOFOLLOW)
-            }
+    /// macOS would open a downloaded app that the user didn't move by hand from a hidden place. Only for one that the user chose or
+    /// opened, and that has the maker of the app it replaces.
+    static func allowOpening(_ app: URL) {
+        let name = "com.apple.quarantine"
+        removexattr(Files.plain(app), name, XATTR_NOFOLLOW)
+        let files = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
+        for case let file as URL in files ?? .init() {
+            removexattr(Files.plain(file), name, XATTR_NOFOLLOW)
         }
     }
 }

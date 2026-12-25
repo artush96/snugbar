@@ -10,6 +10,7 @@ struct GeneralPane: View {
     @State private var loginFailed = false
     @State private var isAllowed = Permission.isGranted
     @State private var updateFailure: UpdateFailure?
+    @State private var isUpdating = false
 
     var body: some View {
         SettingsForm(pane: .general) {
@@ -54,9 +55,11 @@ struct GeneralPane: View {
                     SettingLabel(title: Strings.updateNew, note: Strings.text(of: versions))
                 }
                 LabeledContent {
-                    Button(Strings.updateChoose, action: chooseUpdate)
+                    Button(Strings.updateChoose, action: chooseUpdate).disabled(isUpdating)
                 } label: {
-                    SettingLabel(title: Strings.updateTitle, note: Strings.updateRowNote)
+                    SettingLabel(
+                        title: Strings.updateTitle,
+                        note: isUpdating ? Strings.updateChecking : Strings.updateRowNote)
                 }
                 if let updateFailure { Notice(text: Strings.text(of: updateFailure)) }
             }
@@ -71,29 +74,45 @@ struct GeneralPane: View {
     /// The new version does the rest itself, as when it is opened in Finder.
     private func chooseUpdate() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowedContentTypes = UpdatePackage.types
         panel.directoryURL = URL.downloadsDirectory
         panel.prompt = Strings.update
         guard panel.runModal() == .OK, let file = panel.url else { return }
         updateFailure = nil
-        let update = AppUpdate(new: file, old: Bundle.main.bundleURL)
+        isUpdating = true
         Task {
-            let failure = await Task.detached { () -> UpdateFailure? in
-                do throws(UpdateFailure) { try update.check() } catch { return error }
-                return nil
-            }.value
-            guard failure == nil else {
-                updateFailure = failure
-                return
-            }
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.arguments = [UpdateRun.agreed]
-            configuration.createsNewApplicationInstance = true
-            if (try? await NSWorkspace.shared.openApplication(at: file, configuration: configuration)) == nil
-            {
-                updateFailure = .didNotStart
-            }
+            defer { isUpdating = false }
+            let package = UpdatePackage()
+            do throws(UpdateFailure) {
+                let app = try await package.app(from: file, for: Bundle.main.bundleURL)
+                guard isWanted(app) else { return await package.clear() }
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.arguments = [UpdateRun.agreed]
+                configuration.createsNewApplicationInstance = true
+                guard
+                    (try? await NSWorkspace.shared.openApplication(at: app, configuration: configuration))
+                        != nil
+                else {
+                    await package.clear()
+                    throw .didNotStart
+                }
+            } catch { updateFailure = error }
         }
+    }
+
+    /// In a folder with many downloads it is easy to choose an old one.
+    private func isWanted(_ app: URL) -> Bool {
+        let version = AppVersion.version(of: app)
+        guard let new = ReleaseVersion(version), let old = ReleaseVersion(AppVersion.current), new < old
+        else {
+            return true
+        }
+        let alert = NSAlert()
+        alert.messageText = Strings.updateOlder(version)
+        alert.informativeText = Strings.updateOlderNote(AppVersion.current)
+        alert.addButton(withTitle: Strings.cancel)
+        alert.addButton(withTitle: Strings.updateOlderUse)
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     private func refresh() {

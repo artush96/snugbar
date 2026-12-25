@@ -12,6 +12,10 @@ final class Dock: Tool {
     private static let rememberEvery: TimeInterval = 10
     private static let rememberWait: Duration = .milliseconds(900)
     private static let longestLaunch: TimeInterval = 12
+    /// Two jumps.
+    private static let arrival: Duration = .milliseconds(1100)
+    /// Browsers say this to the Dock of the Mac, with the path of the file.
+    private static let downloaded = Notification.Name("com.apple.DownloadFileFinished")
     private static let calendarEvery: TimeInterval = 60
     private static let quickCopy: Duration = .milliseconds(800)
     private static let longestCopy: TimeInterval = 3600
@@ -28,6 +32,8 @@ final class Dock: Tool {
     private(set) var windowPictures: [UInt32: NSImage] = [:]
     /// Apps that were clicked and are still starting.
     private(set) var starting: Set<String> = []
+    /// How often something was dropped into a tile. Each time it swallows once.
+    private(set) var swallowed: [String: Int] = [:]
     private(set) var countdown = Countdown()
     private(set) var battery: Battery?
     /// Only in memory, and only while the widget is there.
@@ -51,6 +57,9 @@ final class Dock: Tool {
     @ObservationIgnored private let message = MessagePanel()
     @ObservationIgnored private let readsTrash: () -> Bool
     @ObservationIgnored let removed: RemovedFiles
+    @ObservationIgnored let isDisk: (URL) -> Bool
+    @ObservationIgnored private let eject: (URL) async -> Bool
+    @ObservationIgnored private let sound: ((DockSound) -> Void)?
     @ObservationIgnored let paths: SafePaths
     @ObservationIgnored let note: DockNote
     @ObservationIgnored private let makeCalendar: () -> any MeetingReading
@@ -96,8 +105,14 @@ final class Dock: Tool {
             most: 5, finder: FinderTrash.move, byHand: true),
         home: String = Files.home, note: DockNote = DockNote(),
         meetings: @escaping () -> any MeetingReading = { CalendarMeetings() },
-        readsTrash: @escaping () -> Bool = { FinderTrash.isFull() }, ring: (() -> Void)? = nil
+        readsTrash: @escaping () -> Bool = { FinderTrash.isFull() },
+        isDisk: @escaping (URL) -> Bool = DockDisk.isDisk,
+        eject: @escaping (URL) async -> Bool = DockDisk.eject, sound: ((DockSound) -> Void)? = nil,
+        ring: (() -> Void)? = nil
     ) {
+        self.isDisk = isDisk
+        self.eject = eject
+        self.sound = sound
         self.removed = removed
         paths = SafePaths(home: home)
         self.note = note
@@ -419,6 +434,15 @@ final class Dock: Tool {
             $0.rememberWindows(of: path)
         }
         on(.default, NSApplication.didChangeScreenParametersNotification) { $0.place() }
+        let center = DistributedNotificationCenter.default()
+        listeners.append(
+            (
+                center,
+                center.addObserver(forName: Self.downloaded, object: nil, queue: .main) { [weak self] note in
+                    guard let path = note.object as? String else { return }
+                    MainActor.assumeIsolated { self?.downloadFinished(path) }
+                }
+            ))
         on(.default, NSMenu.didBeginTrackingNotification) { $0.openMenus += 1 }
         on(.default, NSMenu.didEndTrackingNotification) {
             $0.openMenus = max($0.openMenus - 1, 0)
@@ -545,6 +569,13 @@ final class Dock: Tool {
         refresh()
     }
 
+    /// Dragged out of the Dock.
+    func takeOut(at place: Int) {
+        guard items.indices.contains(place), items[place].canGo else { return }
+        play(.takeOut)
+        remove(at: place)
+    }
+
     func remove(at place: Int) {
         guard items.indices.contains(place), items[place].canGo else { return }
         edit { items in items.enumerated().filter { $0.offset != place }.map(\.element) }
@@ -591,14 +622,38 @@ final class Dock: Tool {
 
     // MARK: Trash
 
+    private func play(_ sound: DockSound) {
+        if let own = self.sound { own(sound) } else if showsWindow { sound.play() }
+    }
+
+    private func swallow(_ id: String) { swallowed[id, default: 0] += 1 }
+
+    func eject(_ disks: [URL]) async {
+        for disk in disks where !(await eject(disk)) {
+            if showsWindow {
+                message.show(Strings.dockEjectFailed(disk.lastPathComponent), symbol: "eject", seconds: 4)
+            }
+        }
+    }
+
     /// - Returns: false when something stayed where it was.
     @discardableResult
     func trash(_ files: [URL]) async -> Bool {
+        // Read now, while they are still there.
+        let paths =
+            tools?.uninstaller == nil ? [] : files.filter { $0.pathExtension == "app" }.map(Files.plain)
+        let apps =
+            paths.isEmpty ? [] : await Task.detached { paths.compactMap(LeftoverFinder.identity) }.value
         let marks = files.compactMap { url in FileMark(Files.plain(url)).map { (mark: $0, size: Int64(0)) } }
         let title = files.count == 1 ? files[0].lastPathComponent : Strings.files(files.count)
         let stayed = await removed.remove(marks, title: title)
         refresh()
         let isDone = stayed.isEmpty && marks.count == files.count
+        if stayed.count < marks.count {
+            play(.trash)
+            if let tile = tiles.first(where: { $0.kind == .trash }) { swallow(tile.id) }
+        }
+        for app in apps where FileMark(app.path) == nil { tools?.uninstaller?.wasTrashed(app) }
         if !isDone, showsWindow { message.show(Strings.dockTrashFailed, symbol: "trash.slash", seconds: 4) }
         return isDone
     }
@@ -650,6 +705,7 @@ final class Dock: Tool {
         waiting.cancel()
         let wasShown = await waiting.value
         guard !isStopped else { return result.failed == 0 }
+        if result.failed < drop.files.count { swallow(tile.id) }
         if !result.moved.isEmpty { lastMoved[tile.path] = result.moved }
         guard showsWindow else { return result.failed == 0 }
         if result.failed > 0 {
@@ -688,7 +744,11 @@ final class Dock: Tool {
                 return NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tile.path)])
             }
             open([], with: tile)
-        case .folder: window(of: anchor)?.showFolder(tile, from: anchor)
+        case .folder:
+            if reveals {
+                return NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: tile.path)])
+            }
+            window(of: anchor)?.showFolder(tile, from: anchor)
         case .trash: FinderTrash.open()
         case .widget(let widget): click(widget, tile, from: anchor)
         case .window(let id): if let window = window(id) { bringUp(window) }
@@ -727,6 +787,24 @@ final class Dock: Tool {
                 self?.starting.remove(tile.id)
                 NSSound.beep()
             }
+        }
+    }
+
+    /// The folder jumps, as in the Dock of the Mac. The path is used here and then forgotten.
+    func downloadFinished(_ path: String) {
+        let folder = (path as NSString).deletingLastPathComponent
+        guard !isStopped,
+            let tile = tiles.first(where: {
+                $0.kind == .folder && ($0.path == folder || Files.realPath($0.path) == Files.realPath(folder))
+            }), starting.insert(tile.id).inserted
+        else { return }
+        // There is room to jump only while the window is larger.
+        for place in places { place.window?.update() }
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.arrival)
+            guard let self else { return }
+            self.starting.remove(tile.id)
+            for place in self.places { place.window?.update() }
         }
     }
 

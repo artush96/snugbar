@@ -105,6 +105,9 @@ extension Strings {
         free.map { $0.formatted(.byteCount(style: .file, allowedUnits: [.gb, .tb])) } ?? "–"
     }
     static let dockDropTrash = "Move to Trash"
+    static let dockEject = "Eject"
+    static func dockEjectFailed(_ disk: String) -> String { "“\(disk)” is still in use and was not ejected" }
+    static let dockBack = "Back"
     static func dockDrop(_ verb: DroppedFiles.Verb, _ folder: String) -> String {
         verb == .move ? "Move to \(folder)" : "Copy to \(folder)"
     }

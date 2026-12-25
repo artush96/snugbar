@@ -28,6 +28,8 @@ final class DockWindow {
     private var following: Timer?
     private var labelled: String?
     private var card: DockPanel?
+    /// Of the folder that is open.
+    private var unfolding: DockUnfolding?
     /// Whose card is open.
     private var cardOf: String?
     private var clicks: [Any] = []
@@ -377,10 +379,23 @@ final class DockWindow {
         guard let card else { return }
         self.card = nil
         cardOf = nil
-        card.orderOut(nil)
-        // What it shows ends with it.
-        card.contentView = nil
-        card.close()
+        func remove() {
+            card.orderOut(nil)
+            // What it shows ends with it.
+            card.contentView = nil
+            card.close()
+        }
+        if let unfolding, !isClosed, fade > 0 {
+            unfolding.isOpen = false
+            card.ignoresMouseEvents = true
+            Task {
+                try? await Task.sleep(for: .seconds(DockUnfolding.duration))
+                remove()
+            }
+        } else {
+            remove()
+        }
+        unfolding = nil
         place.isHeld = false
         checkPointer()
     }
@@ -414,25 +429,37 @@ final class DockWindow {
                 view == .fan
                 ? DockFiles.Content(
                     files: Array(content.files.prefix(DockFolder.mostInFan)), count: content.count) : content
+            let unfolding = DockUnfolding(isOpen: self.fade == 0)
             self.open(
                 DockFolderCard(
-                    title: DockPictures.name(of: tile), content: shown, view: view,
-                    openFinder: { [weak self] in
+                    title: DockPictures.name(of: tile), content: shown, view: view, unfolding: unfolding,
+                    origin: self.origin(from: anchor),
+                    read: { await DockFiles.read(Files.plain($0), order: look.order, most: most) },
+                    openFinder: { [weak self] folder in
                         self?.closeCard()
-                        NSWorkspace.shared.open(URL(filePath: tile.path))
+                        NSWorkspace.shared.open(folder ?? URL(filePath: tile.path))
                     }, close: { [weak self] in self?.closeCard() }),
                 for: tile, from: anchor, isFan: view == .fan)
+            self.unfolding = unfolding
+        }
+    }
+
+    /// The side of a card that lies at its icon.
+    private func origin(from anchor: DockAnchor?) -> UnitPoint {
+        if case .menuBar = anchor { return .top }
+        return switch geometry.side {
+        case .bottom: .bottom
+        case .left: .leading
+        case .right: .trailing
         }
     }
 
     private func showList(_ content: DockFiles.Content?, _ tile: DockTile, _ anchor: DockAnchor?) {
         let menu = NSMenu()
-        for file in content?.files ?? [] {
-            let item = menu.add(DockFiles.name(of: file)) { NSWorkspace.shared.open(file) }
-            let picture = NSWorkspace.shared.icon(forFile: file.path(percentEncoded: false))
-            picture.size = NSSize(width: 18, height: 18)
-            item.image = picture
+        let order = tile.place.flatMap {
+            dock.items.indices.contains($0) ? dock.items[$0].folder?.order : nil
         }
+        menu.add(content?.files ?? [], order: order ?? .added)
         if menu.items.isEmpty {
             menu.addItem(
                 withTitle: content == nil ? Strings.dockNoFolder : Strings.dockEmptyFolder, action: nil,
@@ -708,6 +735,7 @@ final class DockHost: NSView {
         owner?.closeCard(unlessOf: pressed?.tile)
         owner?.quietPreviews(pressed?.tile.id)
         endHold()
+        place.press(pressed?.tile.id)
         guard let tile = pressed?.tile else { return }
         let timer = Timer(timeInterval: Self.holding, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.held(tile) }
@@ -725,6 +753,7 @@ final class DockHost: NSView {
     private func held(_ tile: DockTile) {
         guard place.dragged == nil, pressed?.tile.id == tile.id else { return }
         pressed = nil
+        place.press(nil)
         tile.isWidget ? owner?.showCard(tile, from: .dock(place)) : owner?.showMenu(tile, from: .dock(place))
     }
 
@@ -733,6 +762,7 @@ final class DockHost: NSView {
         let now = NSEvent.mouseLocation
         guard place.dragged != nil || hypot(now.x - pressed.at.x, now.y - pressed.at.y) > 6 else { return }
         endHold()
+        place.press(nil)
         owner?.closeCard()
         place.drag(
             pressed.tile.id, by: place.geometry.along(now) - place.geometry.along(pressed.at))
@@ -741,6 +771,7 @@ final class DockHost: NSView {
 
     override func mouseUp(with event: NSEvent) {
         endHold()
+        place.press(nil)
         guard let pressed else { return }
         self.pressed = nil
         if place.dragged != nil {
@@ -763,6 +794,25 @@ final class DockHost: NSView {
     }
 
     // MARK: Files
+
+    /// Lets the pictures of the files glide into the icon, as in the Dock of the Mac.
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard case .tile(let id) = drop(sender)?.target, let window,
+            let index = dock.tiles.firstIndex(where: { $0.id == id }),
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        else { return true }
+        let layout = place.layout
+        let side = layout.icon * 0.3
+        let target = place.geometry.rect(
+            of: CGSize(width: side, height: side), beside: layout.slots[index].middle,
+            away: DockView.below + DockLayout.padding + DockView.dotRoom + (layout.icon - side) / 2)
+        let frame = convert(window.convertFromScreen(target), from: nil)
+        sender.animatesToDestination = true
+        sender.enumerateDraggingItems(options: [], for: self, classes: [NSURL.self], searchOptions: [:]) {
+            item, _, _ in item.draggingFrame = frame
+        }
+        return true
+    }
 
     private func files(_ info: any NSDraggingInfo) -> [URL] {
         info.draggingPasteboard.readObjects(
@@ -831,7 +881,46 @@ private final class ActionMenuItem: NSMenuItem {
     @objc private func run() { act() }
 }
 
+/// The files of a folder, read when the user goes there.
+private final class FolderMenu: NSMenu, NSMenuDelegate {
+    private static let most = 40
+    private let folder: URL
+    private let order: DockFolder.Order
+
+    init(_ folder: URL, order: DockFolder.Order) {
+        self.folder = folder
+        self.order = order
+        super.init(title: "")
+        delegate = self
+    }
+    @available(*, unavailable) required init(coder: NSCoder) { fatalError("Not used") }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard items.isEmpty else { return }
+        let content = DockFiles.list(Files.plain(folder), order: order, most: Self.most)
+        add(content?.files ?? [], order: order)
+        if items.isEmpty {
+            addItem(
+                withTitle: content == nil ? Strings.dockNoFolder : Strings.dockEmptyFolder, action: nil,
+                keyEquivalent: "")
+        }
+        addItem(.separator())
+        add(Strings.dockOpenInFinder) { [folder] in NSWorkspace.shared.open(folder) }
+    }
+}
+
 extension NSMenu {
+    /// A folder opens to the side.
+    fileprivate func add(_ files: [URL], order: DockFolder.Order) {
+        for file in files {
+            let item = add(DockFiles.name(of: file)) { NSWorkspace.shared.open(file) }
+            let picture = NSWorkspace.shared.icon(forFile: file.path(percentEncoded: false))
+            picture.size = NSSize(width: 18, height: 18)
+            item.image = picture
+            if DockFiles.isFolder(file) { item.submenu = FolderMenu(file, order: order) }
+        }
+    }
+
     @discardableResult
     fileprivate func add(_ title: String, _ act: @escaping () -> Void) -> NSMenuItem {
         let item = ActionMenuItem(title, act)

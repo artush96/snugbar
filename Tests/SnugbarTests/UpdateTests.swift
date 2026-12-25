@@ -64,6 +64,89 @@ struct UpdateTests {
         #expect(!mac.exists(Files.plain(prepared.folder)) && FileMark(new.path)?.identity == newMark)
     }
 
+    private func run(_ tool: String, _ arguments: [String]) async {
+        _ = await CommandTool.run(URL(filePath: tool), arguments, timeout: .seconds(30))
+    }
+
+    @Test(arguments: ["zip", "dmg"])
+    func aNewVersionComesOutOfItsPackage(_ kind: String) async throws {
+        let old = try await app("Applications")
+        let new = try await app("New")
+        let other = try await app("Other", text: "two")
+        let stranger = try await app("Stranger", id: "test.other")
+        try mac.write(mac.home + "/Empty/readme.txt")
+        let package = UpdatePackage(folder: mac.data.appending(path: "Update/Package"), archives: .test())
+        func pack(_ name: String) async throws -> URL {
+            let (folder, file) = (mac.home + "/" + name, mac.home + "/\(name).\(kind)")
+            // As in the release: a link that must not be followed.
+            try? FileManager.default.createSymbolicLink(
+                atPath: folder + "/Applications", withDestinationPath: mac.home + "/Applications")
+            if kind == "zip" {
+                await run("/usr/bin/ditto", ["-c", "-k", "--keepParent", folder, file])
+            } else {
+                await run("/usr/bin/hdiutil", ["create", "-srcfolder", folder, "-format", "UDZO", file])
+            }
+            let mark = "0083;0;Safari;"
+            #expect(setxattr(file, "com.apple.quarantine", mark, mark.utf8.count, 0, 0) == 0)
+            return URL(filePath: file)
+        }
+        let found = try await package.app(from: try await pack("New"), for: old)
+        #expect(package.holds(found) && !package.holds(new) && !package.holds(old))
+        #expect(getxattr(found.path, "com.apple.quarantine", nil, 0, 0, 0) == -1)
+        let before = FileMark(old.path)?.identity
+        let prepared = try AppUpdate(new: found, old: old).prepare()
+        try prepared.swap()
+        #expect(FileMark(old.path)?.identity != before && AppUpdate.isNewVersion(old, of: new))
+        prepared.clear()
+        await package.clear()
+        #expect(!mac.exists(Files.plain(package.folder)))
+
+        // What isn't ours leaves nothing behind.
+        await #expect(throws: UpdateFailure.notOurs) {
+            try await package.app(from: try await pack("Other"), for: old)
+        }
+        await #expect(throws: UpdateFailure.notSnugbar) {
+            try await package.app(from: try await pack("Stranger"), for: old)
+        }
+        await #expect(throws: UpdateFailure.notReadable) {
+            try await package.app(from: try await pack("Empty"), for: old)
+        }
+        let damaged = mac.home + "/Damaged.\(kind)"
+        try mac.write(damaged, Data(repeating: 7, count: 9000))
+        await #expect(throws: UpdateFailure.notReadable) {
+            try await package.app(from: URL(filePath: damaged), for: old)
+        }
+        #expect(
+            !mac.exists(Files.plain(package.folder)) && mac.exists(other.path) && mac.exists(stranger.path))
+    }
+
+    @Test func aLockedImageFailsWithoutAsking() async throws {
+        let old = try await app("Applications")
+        let file = mac.home + "/Locked.dmg"
+        let create = Process()
+        create.executableURL = URL(filePath: "/usr/bin/hdiutil")
+        create.arguments = [
+            "create", "-srcfolder", mac.home + "/Applications", "-encryption", "-stdinpass", "-format",
+            "UDZO", file,
+        ]
+        let input = Pipe()
+        create.standardInput = input
+        create.standardOutput = FileHandle.nullDevice
+        create.standardError = FileHandle.nullDevice
+        let end = ProcessEnd(of: create)
+        try create.run()
+        try input.fileHandleForWriting.write(contentsOf: Data("test".utf8))
+        try input.fileHandleForWriting.close()
+        await end.wait()
+        #expect(mac.exists(file))
+        let package = UpdatePackage(folder: mac.data.appending(path: "Update/Package"), archives: .test())
+        let start = Date.now
+        await #expect(throws: UpdateFailure.notReadable) {
+            try await package.app(from: URL(filePath: file), for: old)
+        }
+        #expect(Date.now.timeIntervalSince(start) < 20 && !mac.exists(Files.plain(package.folder)))
+    }
+
     @Test func whatIsHandedOverIsUsedOnce() throws {
         var time = Date.now
         let files = HandoverFiles(folder: mac.data.appending(path: "Update"), now: { time })

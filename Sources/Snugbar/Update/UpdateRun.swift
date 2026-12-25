@@ -42,6 +42,9 @@ final class UpdateRun: NSObject, NSApplicationDelegate {
             if CommandLine.arguments.contains(Self.agreed) || ask() {
                 do throws(UpdateFailure) { try await update() } catch { tell(error) }
             }
+            // It came out of a zip or a disk image, and its copy is in place now.
+            let package = UpdatePackage()
+            if package.holds(Bundle.main.bundleURL) { package.removeFolder() }
             NSApplication.shared.terminate(nil)
         }
     }

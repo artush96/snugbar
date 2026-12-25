@@ -102,6 +102,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         versions.start()
         hasStarted = true
         if CommandLine.arguments.contains(UpdateRun.done) { finishUpdate(received) }
+        if !CommandLine.arguments.contains(UpdateRun.done),
+            !CommandLine.arguments.contains(UpdateRun.unchanged)
+        {
+            // Left by an update that was cut short.
+            let package = UpdatePackage()
+            if !package.holds(Bundle.main.bundleURL) { Task { await package.clear() } }
+        }
         // Left hidden, for example by a power cut, and the Dock isn't used any more.
         if !model.store.settings.dock.isOn { AppleDockSwitch.usual.giveBack() }
         openFiles([])

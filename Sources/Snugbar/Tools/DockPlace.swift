@@ -38,6 +38,8 @@ struct DockDrop {
     let target: Target
     let operation: NSDragOperation
     let title: String
+    /// Shown instead of the picture of the tile.
+    var symbol: String?
     let act: () -> Void
 }
 
@@ -52,7 +54,9 @@ final class DockPlace {
     /// The tile that follows the pointer.
     private(set) var dragged: (id: String, by: CGFloat)?
     /// Files over the Dock, and where they would go.
-    private(set) var landing: (target: DockDrop.Target, title: String, at: CGFloat)?
+    private(set) var landing: (target: DockDrop.Target, title: String, symbol: String?, at: CGFloat)?
+    /// The tile that is held down.
+    private(set) var pressed: String?
     private(set) var isCovered = false
     private(set) var isWanted = false
 
@@ -116,6 +120,7 @@ final class DockPlace {
         window?.update()
     }
 
+    func press(_ id: String?) { if pressed != id { pressed = id } }
     func drag(_ id: String, by distance: CGFloat) { dragged = (id, distance) }
 
     /// - Parameter isFar: let go far away from the edge, which takes it out.
@@ -131,7 +136,7 @@ final class DockPlace {
             return dock.keep(
                 DockItem(.app, path: tile.path, bundleID: tile.bundleID), before: landingPlace(at: x))
         }
-        if isFar { return dock.remove(at: from) }
+        if isFar { return dock.takeOut(at: from) }
         guard let to = landingPlace(at: x) else { return }
         dock.move(from: from, to: to)
     }
@@ -155,7 +160,7 @@ final class DockPlace {
 
     /// - Parameter drop: nil when the files left, or can't go here.
     func show(_ drop: DockDrop?, at x: CGFloat) {
-        landing = drop.map { ($0.target, $0.title, x) }
+        landing = drop.map { ($0.target, $0.title, $0.symbol, x) }
     }
 
     /// What dropping these files here would do. Nil when nothing.
@@ -169,6 +174,13 @@ final class DockPlace {
         let dock = dock
         func first(_ wanted: [NSDragOperation]) -> NSDragOperation? { wanted.first(where: offers.contains) }
         if let tile, tile.kind == .trash {
+            if files.allSatisfy(dock.isDisk) {
+                return first([.generic, .move, .copy, .link]).map {
+                    DockDrop(
+                        target: .tile(tile.id), operation: $0, title: Strings.dockEject, symbol: "eject.fill"
+                    ) { Task { await dock.eject(files) } }
+                }
+            }
             return first([.generic, .move]).map {
                 DockDrop(target: .tile(tile.id), operation: $0, title: Strings.dockDropTrash) {
                     Task { await dock.trash(files) }

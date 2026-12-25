@@ -46,6 +46,12 @@ enum DockFiles {
         return Content(files: Array(sorted.prefix(most)), count: files.count)
     }
 
+    /// Not an app or another file that only looks like one.
+    static func isFolder(_ file: URL) -> Bool {
+        let values = try? file.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        return values?.isDirectory == true && values?.isPackage != true
+    }
+
     static func name(of file: URL) -> String {
         FileManager.default.displayName(atPath: file.path(percentEncoded: false))
     }

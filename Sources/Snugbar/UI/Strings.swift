@@ -116,7 +116,13 @@ enum Strings {
     static let updateTitle = "Update Snugbar"
     static let updateChoose = "Choose…"
     static let updateRowNote =
-        "Open the new version, or choose it here. It takes this one's place and comes back by itself. Timers and settings go on"
+        "Choose the new version: a disk image, a zip or the app. It takes this one's place and comes back by itself. Timers and settings go on"
+    static let updateChecking = "Checking the new version…"
+    static func updateOlder(_ version: String) -> String { "Go back to version \(version)?" }
+    static func updateOlderNote(_ current: String) -> String {
+        "You use \(current), which is newer. Settings that the older one doesn't know can get lost."
+    }
+    static let updateOlderUse = "Use Older Version"
     static let updateFailed = "Snugbar was not updated"
     static func updateAsk(_ name: String) -> String { "Update \(name)?" }
     static func updateNote(from old: String, to new: String, built: Date?) -> String {
@@ -132,6 +138,8 @@ enum Strings {
         case .notOurs:
             "This copy is not from the same maker as the one you use, or it was changed. Nothing was replaced."
         case .notSnugbar: "This is another app, or another kind of Snugbar. Nothing was replaced."
+        case .notReadable:
+            "No Snugbar was found in this file, or it is damaged or locked. Download it again."
         case .notAllowed: "macOS didn't let Snugbar change its folder. Move the new version there in Finder."
         case .didNotQuit: "The running Snugbar didn't quit. Quit it yourself and try again."
         case .didNotStart: "The new version didn't start, so the one from before is back."

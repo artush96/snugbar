@@ -46,13 +46,9 @@ struct DockView: View {
                     let isTarget = place.landing?.target == .tile(tile.id)
                     DockTileView(dock: dock, place: place, tile: tile, side: layout.icon)
                         .frame(width: size.width, height: size.height)
-                        .background {
-                            if isTarget {
-                                RoundedRectangle(cornerRadius: layout.icon * 0.24, style: .continuous)
-                                    .fill(Theme.Palette.accent)
-                                    .padding(-DockLayout.padding * 0.7)
-                            }
-                        }
+                        // Darker while files are over it or while it is pressed, as in the Dock of the Mac.
+                        .modifier(Darker(isOn: isTarget || place.pressed == tile.id && !tile.isWidget))
+                        .modifier(Swallow(count: reduceMotion ? 0 : dock.swallowed[tile.id] ?? 0))
                         .modifier(
                             Bounce(
                                 isOn: dock.starting.contains(tile.id) && !reduceMotion,
@@ -90,6 +86,29 @@ struct DockView: View {
             .opacity(tile.isRunning ? 1 : 0)
             .offset(geometry.inward(-side / 2 - Self.dotRoom))
             .accessibilityHidden(true)
+    }
+}
+
+private struct Darker: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        // Only the picture and not the empty corners around it.
+        content.overlay { if isOn { Color.black.opacity(0.4).mask { content }.allowsHitTesting(false) } }
+    }
+}
+
+/// The icon gives way once when something falls into it.
+private struct Swallow: ViewModifier {
+    let count: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 1.0, trigger: count) { view, scale in
+            view.scaleEffect(scale)
+        } keyframes: { _ in
+            CubicKeyframe(0.84, duration: 0.1)
+            SpringKeyframe(1, duration: 0.35, spring: .bouncy)
+        }
     }
 }
 
@@ -169,8 +188,21 @@ struct DockTileView: View {
                 .frame(width: area.size.width, height: area.size.height)
             }
         } else {
-            Image(nsImage: DockPictures.picture(of: tile, isTrashFull: dock.isTrashFull)).resizable()
-                .scaledToFit()
+            if let symbol = place.landing?.symbol, place.landing?.target == .tile(tile.id) {
+                Image(systemName: symbol).resizable().scaledToFit().padding(side * 0.2)
+            } else if tile.kind == .trash {
+                // One fades into the other.
+                ZStack {
+                    ForEach([false, true], id: \.self) { isFull in
+                        Image(nsImage: DockPictures.picture(of: tile, isTrashFull: isFull)).resizable()
+                            .scaledToFit()
+                            .opacity(isFull == dock.isTrashFull ? 1 : 0)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: dock.isTrashFull)
+            } else {
+                Image(nsImage: DockPictures.picture(of: tile)).resizable().scaledToFit()
+            }
         }
     }
 
@@ -353,16 +385,24 @@ enum DockPictures {
 
     static func picture(of tile: DockTile, isTrashFull: Bool = false) -> NSImage {
         if tile.kind == .trash {
-            return NSImage(named: isTrashFull ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage()
+            let name = isTrashFull ? NSImage.trashFullName : NSImage.trashEmptyName
+            if let known = cache.object(forKey: name as NSString) { return known }
+            return keep(NSImage(named: name) ?? NSImage(), as: name)
         }
         return icon(at: tile.path)
     }
 
+    /// macOS gives icons in a small size, and SwiftUI would enlarge the small picture.
+    private static func keep(_ picture: NSImage, as key: String) -> NSImage {
+        let large = picture.copy() as? NSImage ?? picture
+        large.size = NSSize(width: 256, height: 256)
+        cache.setObject(large, forKey: key as NSString)
+        return large
+    }
+
     static func icon(at path: String) -> NSImage {
         if let known = cache.object(forKey: path as NSString) { return known }
-        let picture = NSWorkspace.shared.icon(forFile: path)
-        cache.setObject(picture, forKey: path as NSString)
-        return picture
+        return keep(NSWorkspace.shared.icon(forFile: path), as: path)
     }
 
     static func name(of tile: DockTile) -> String {

@@ -104,6 +104,7 @@ final class Uninstaller: Tool {
     @ObservationIgnored var isSuspended = false
 
     private static let latency = 0.3
+    private static let afterDrop: Duration = .milliseconds(400)
     private var indexFile: URL { around.folder.appending(path: "apps.json") }
 
     /// - Parameter openWindow: shows this tool's window.
@@ -200,6 +201,20 @@ final class Uninstaller: Tool {
         waiting[app.bundleID] = app
         missing[app.bundleID] = Task { [weak self, around] in
             try? await Task.sleep(for: isTrashed ? around.trashPatience : around.patience)
+            guard !Task.isCancelled else { return }
+            await self?.offer(app)
+        }
+    }
+
+    /// Our own Dock says so at once, also for an app that wasn't in one of the watched folders.
+    func wasTrashed(_ app: AppIdentity) {
+        guard isWatching else { return }
+        missing.removeValue(forKey: app.bundleID)?.cancel()
+        apps.removeAll { $0.path == app.path }
+        waiting[app.bundleID] = app
+        missing[app.bundleID] = Task { [weak self] in
+            // Until the icon in the Dock has swallowed it.
+            try? await Task.sleep(for: Self.afterDrop)
             guard !Task.isCancelled else { return }
             await self?.offer(app)
         }

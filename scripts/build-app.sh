@@ -3,7 +3,7 @@
 #
 # dev      debug build with its own bundle ID, so macOS keeps its permission and settings apart
 # prod     optimised build for this Mac
-# release  optimised build for Apple silicon and Intel, zipped for a GitHub release
+# release  optimised build for Apple silicon and Intel, as a disk image and a zip for a GitHub release
 #
 # dev and prod use your own signing identity if you have one. Without it the app is signed ad hoc, and
 # macOS asks for the permission again after every build.
@@ -72,6 +72,7 @@ echo "Built $app"
 
 if [ "$flavour" = release ]; then
     zip="Snugbar-$(cat VERSION).zip"
+    dmg="Snugbar-$(cat VERSION).dmg"
     ditto -c -k --norsrc --keepParent "$app" "$folder/$zip"
     if [ "$identity" != "-" ]; then
         xcrun notarytool submit "$folder/$zip" --keychain-profile "$profile" --wait
@@ -81,5 +82,15 @@ if [ "$flavour" = release ]; then
         rm -f "$folder/$zip"
         ditto -c -k --norsrc --keepParent "$app" "$folder/$zip"
     fi
-    (cd "$folder" && shasum -a 256 "$zip" | tee "$zip.sha256")
+    # Made after the app got its answer from Apple, so the app in it has it, too.
+    scripts/make-dmg.sh "$app" "$folder/$dmg"
+    if [ "$identity" != "-" ]; then
+        codesign --force "$stamp" --sign "$identity" "$folder/$dmg"
+        xcrun notarytool submit "$folder/$dmg" --keychain-profile "$profile" --wait
+        xcrun stapler staple "$folder/$dmg"
+        spctl --assess --type open --context context:primary-signature --verbose "$folder/$dmg"
+    fi
+    for file in "$dmg" "$zip"; do
+        (cd "$folder" && shasum -a 256 "$file" | tee "$file.sha256")
+    done
 fi

@@ -7,7 +7,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 ## Commands
 - `scripts/check.sh`: lint, build with warnings as errors, test. Must pass before a change is done.
 - `scripts/build-app.sh dev|prod`: builds and signs `build/Snugbar Dev.app` or `build/Snugbar.app`.
-- `scripts/build-app.sh release`: the zip for a GitHub release, in `build/release`. The version comes from `VERSION`.
+- `scripts/build-app.sh release`: the disk image and the zip for a GitHub release, in `build/release` (`scripts/make-dmg.sh` makes the image). The version comes from `VERSION`.
 - `SNUGBAR_SNAPSHOTS=<existing folder> swift test`: also writes the screens as PNG files.
 
 ## Layout
@@ -43,6 +43,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   that Dock without both. Tests use `FakeAppleDock`, never the real one.
 - Only `AppWindows` reads titles and takes pictures of windows, for the previews and minimised windows of `Dock`. Both stay in memory, are never
   logged, and go when the window, the app or the switch goes. Ask for Screen Recording only from a button.
+- Sounds and icons of macOS are used from where they lie (`DockSound`), never copied into the project. The path of a finished download, which
+  browsers announce, is only compared with the folders in the Dock and then forgotten.
 - To hide itself, `Dock` reads only places and sizes of windows. Its window is only as large as the glass while the pointer is away.
   Places are written as along and away from the edge (`DockGeometry`), never for one side. What differs per screen is in `DockPlace`.
   It reads a folder only when the user opens it or chose to show it as a stack.
@@ -68,6 +70,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - A tool exists only while its switch is on (`ToolHost`). Its `stop` gives back everything; test 100 times on and off.
 - Only `AppUpdate` replaces the app, and only by a version that meets the signing requirement of the old one. The old one is kept until the
   new one runs. What goes on is passed in `Handover`: a tool that hides or mutes something gives it back if the new version never comes.
+- `UpdatePackage` takes a new version out of a zip (with `ArchiveProgram`) or a disk image (read-only, not shown) into our own folder. Nothing in it
+  is opened, and its quarantine mark is kept, until `AppUpdate` has agreed to the copy. Never follow a link in it.
 - Only `GitHubReleases` and the torrent process use the network. `GitHubReleases`: after the user turned it on or clicked, one fixed
   address, nothing about the user in it. Never open an address from the answer. Tests never use the network, only this Mac itself.
 - Everything from other people in `Torrents` is untrusted. It is read only in a process of its own, which runs only while there is something
