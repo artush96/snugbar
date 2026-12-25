@@ -101,6 +101,37 @@ struct DockTests {
         #expect(values.restarts == restarts)
     }
 
+    @Test func theMacsDockStaysHiddenDuringAnUpdate() throws {
+        values.all = ["autohide-delay": 0.15]
+        #expect(control.hide())
+        let restarts = values.restarts
+        control.handOver()
+        // The guard of the old version waits, and leaves when the new one is in charge.
+        var turns = 0
+        let owner = mac.data.appending(path: "Dock/owner")
+        control.wait(every: 0.001, for: 1) {
+            turns += 1
+            if turns == 5 { try? Data(String(getppid()).utf8).write(to: owner) }
+            return false
+        }
+        #expect(turns == 5 && control.isHidden && values.restarts == restarts)
+        // The new one finds it hidden and doesn't start the Mac's Dock again.
+        #expect(control.hide() && values.restarts == restarts)
+        // When it ends without giving back, its own guard does it.
+        control.wait(every: 0.001) { false }
+        #expect(!control.isHidden && values.all["autohide-delay"] as? Double == 0.15)
+        // One in charge that is gone doesn't count, whoever the guard belongs to.
+        #expect(control.hide())
+        try Data("99999999".utf8).write(to: owner)
+        control.wait(every: 0.001, for: 1) { false }
+        #expect(!control.isHidden)
+        // The new version never comes.
+        #expect(control.hide())
+        control.handOver()
+        control.wait(every: 0.001, for: 1, longest: 0.01) { false }
+        #expect(!control.isHidden && !mac.exists(Files.plain(owner)))
+    }
+
     @Test func hidingFollowsTheSwitch() {
         store.edit { $0.settings.dock.hidesAppleDock = true }
         let dock = make()

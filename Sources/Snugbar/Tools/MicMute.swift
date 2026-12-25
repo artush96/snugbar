@@ -42,17 +42,19 @@ final class MicMute: Tool {
         didSet { if isSuspended != oldValue { followShortcuts() } }
     }
 
-    /// - Parameter say: shows the message. Tests replace it.
+    /// - Parameters:
+    ///   - staysMuted: after an update, where the version before left them silent on purpose.
+    ///   - say: shows the message. Tests replace it.
     init(
         settings: ConfigStore, microphones: any MicrophoneControlling = Microphones(),
-        defaults: UserDefaults = .standard, say: ((String) -> Void)? = nil
+        defaults: UserDefaults = .standard, staysMuted: Bool = false, say: ((String) -> Void)? = nil
     ) {
         self.settings = settings
         self.microphones = microphones
         self.defaults = defaults
         self.say = say
         silenced = defaults.dictionary(forKey: Self.silencedKey) as? [String: Double] ?? [:]
-        giveBack()
+        if !staysMuted { giveBack() }
         let found = microphones.all
         known = Set(found.map(\.id))
         let states = found.compactMap(\.isMuted)
@@ -75,9 +77,21 @@ final class MicMute: Tool {
 
     func settingsChanged() { followShortcuts() }
 
+    /// Nobody may be heard while the new version starts. If it never does, the next start gives them back.
+    func handOver(to next: inout Handover) {
+        microphones.stop()
+        next.isMuted = isMuted && !silenced.isEmpty
+        if !next.isMuted { giveBack() }
+        end()
+    }
+
     func stop() {
         microphones.stop()
         giveBack()
+        end()
+    }
+
+    private func end() {
         hotKey.stop()
         holdKey.stop()
         message.close()

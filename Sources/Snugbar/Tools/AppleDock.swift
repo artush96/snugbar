@@ -10,6 +10,8 @@ protocol AppleDocking: AnyObject {
     /// - Returns: false when nothing was changed.
     func hide() -> Bool
     func giveBack()
+    /// Leaves it hidden for a new version of Snugbar that starts at once.
+    func handOver()
 }
 
 /// The only place that changes Apple's Dock. The settings from before are saved first, and a process of its own gives them
@@ -44,6 +46,19 @@ struct AppleDockSwitch: Sendable {
 
     var isHidden: Bool { FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) }
 
+    /// Who has to give it back: the number of a process, or that the next version will take it.
+    private var owner: URL { file.deletingLastPathComponent().appending(path: "owner") }
+    private static let next = "next"
+    /// Seconds that the next version may take to start.
+    static let longestHandover = 25.0
+
+    private func setOwner(_ name: String) -> Bool {
+        (try? Files.writePrivately(Data(name.utf8), to: owner)) != nil
+    }
+    private var ownerName: String? { try? String(contentsOf: owner, encoding: .utf8) }
+
+    func handOver() { if isHidden { _ = setOwner(Self.next) } }
+
     private var now: AppleDockBefore {
         AppleDockBefore(hides: read(Self.hides) as? Bool, delay: read(Self.delay) as? Double)
     }
@@ -56,6 +71,10 @@ struct AppleDockSwitch: Sendable {
             guard let data = try? JSONEncoder().encode(before),
                 (try? Files.writePrivately(data, to: file)) != nil
             else { return false }
+        }
+        guard setOwner(String(getpid())) else {
+            giveBack()
+            return false
         }
         guard !now.isOurs else { return true }
         write(Self.delay, AppleDockBefore.hiddenDelay)
@@ -72,7 +91,7 @@ struct AppleDockSwitch: Sendable {
         write(Self.delay, before?.delay)
         write(Self.hides, before?.hides)
         restart()
-        try? FileManager.default.removeItem(at: file)
+        for file in [file, owner] { try? FileManager.default.removeItem(at: file) }
     }
 
     // MARK: The guard
@@ -94,12 +113,24 @@ struct AppleDockSwitch: Sendable {
         signal(SIGTERM, SIG_IGN)
         signal(SIGHUP, SIG_IGN)
         // Whoever loses its parent gets number 1. So a number that macOS uses again can't fool us.
-        wait(every: 0.5) { getppid() != 1 }
+        let parent = getppid()
+        wait(every: 0.5, for: parent) { getppid() != 1 }
     }
 
-    func wait(every seconds: Double, whileAlive isAlive: () -> Bool) {
+    /// - Parameter parent: whose settings are guarded. Another one in charge has a guard of its own.
+    func wait(
+        every seconds: Double, for parent: Int32 = getpid(), longest: Double = longestHandover,
+        whileAlive isAlive: () -> Bool
+    ) {
+        var waited = 0.0
         while isHidden {
-            guard isAlive() else { return giveBack() }
+            if !isAlive() {
+                // After an update the new version writes its own number. If it never does, the Mac gets its Dock back.
+                let owner = ownerName
+                if let id = owner.flatMap(Int32.init), id != parent, kill(id, 0) == 0 { return }
+                guard owner == Self.next, waited < longest else { return giveBack() }
+                waited += seconds
+            }
             usleep(UInt32(seconds * 1_000_000))
         }
     }
@@ -132,6 +163,12 @@ final class AppleDock: AppleDocking {
     func giveBack() {
         hasGuard = false
         control.giveBack()
+    }
+
+    func handOver() {
+        guard hasGuard else { return giveBack() }
+        hasGuard = false
+        control.handOver()
     }
 
     func badges() async -> [String: String] {

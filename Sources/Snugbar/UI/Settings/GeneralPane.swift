@@ -8,6 +8,7 @@ struct GeneralPane: View {
     @State private var login = LoginItem.state
     @State private var loginFailed = false
     @State private var isAllowed = Permission.isGranted
+    @State private var updateFailure: UpdateFailure?
 
     var body: some View {
         SettingsForm(pane: .general) {
@@ -38,12 +39,46 @@ struct GeneralPane: View {
                 } label: {
                     SettingLabel(title: Strings.version, note: Strings.licenseNote)
                 }
+                LabeledContent {
+                    Button(Strings.updateChoose, action: chooseUpdate)
+                } label: {
+                    SettingLabel(title: Strings.updateTitle, note: Strings.updateRowNote)
+                }
+                if let updateFailure { Notice(text: Strings.text(of: updateFailure)) }
             }
         }
         .onAppear(perform: refresh)
         // The user may come back from System Settings.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
             _ in refresh()
+        }
+    }
+
+    /// The new version does the rest itself, as when it is opened in Finder.
+    private func chooseUpdate() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL.downloadsDirectory
+        panel.prompt = Strings.update
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        updateFailure = nil
+        let update = AppUpdate(new: file, old: Bundle.main.bundleURL)
+        Task {
+            let failure = await Task.detached { () -> UpdateFailure? in
+                do throws(UpdateFailure) { try update.check() } catch { return error }
+                return nil
+            }.value
+            guard failure == nil else {
+                updateFailure = failure
+                return
+            }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.arguments = [UpdateRun.agreed]
+            configuration.createsNewApplicationInstance = true
+            if (try? await NSWorkspace.shared.openApplication(at: file, configuration: configuration)) == nil
+            {
+                updateFailure = .didNotStart
+            }
         }
     }
 
@@ -82,5 +117,18 @@ struct GeneralPane: View {
 enum AppVersion {
     static var current: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
+    }
+    static var name: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Snugbar"
+    }
+
+    static func version(of app: URL) -> String {
+        let info = NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist"))
+        return info?["CFBundleShortVersionString"] as? String ?? "–"
+    }
+    /// When this copy was made.
+    static var built: Date? {
+        let program = Bundle.main.executableURL
+        return try? program?.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 }

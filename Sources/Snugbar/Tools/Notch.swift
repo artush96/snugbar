@@ -128,6 +128,11 @@ final class Notch: Tool {
         placeAll()
     }
 
+    func handOver(to next: inout Handover) {
+        if countdown.isRunning || countdown.isPaused { next.notchTimer = countdown }
+        stop()
+    }
+
     func stop() {
         isStopped = true
         close()
@@ -418,6 +423,11 @@ final class Notch: Tool {
     }
 
     // MARK: Meeting
+
+    func goOn(with timer: Countdown) {
+        countdown = timer
+        checkCountdown()
+    }
 
     private func readMeeting() {
         meetingAccess = meetings.access

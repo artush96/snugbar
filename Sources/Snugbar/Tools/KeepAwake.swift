@@ -68,6 +68,11 @@ final class KeepAwake: Tool {
         hotKey.stop()
     }
 
+    func handOver(to next: inout Handover) {
+        if isAwake { next.awake = Handover.Awake(end: end) }
+        stop()
+    }
+
     func settingsChanged() {
         followShortcut()
         guard isAwake else { return }

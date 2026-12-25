@@ -154,9 +154,20 @@ final class Dock: Tool {
         followTimer()
     }
 
+    /// The Mac's Dock stays hidden, so it doesn't come and go during an update.
+    func handOver(to next: inout Handover) {
+        if countdown.isRunning || countdown.isPaused { next.dockTimer = countdown }
+        apple.handOver()
+        end()
+    }
+
     func stop() {
-        isStopped = true
         apple.giveBack()
+        end()
+    }
+
+    private func end() {
+        isStopped = true
         for (center, listener) in listeners { center.removeObserver(listener) }
         listeners = []
         if let clicks { NSEvent.removeMonitor(clicks) }
@@ -802,6 +813,11 @@ final class Dock: Tool {
     }
     func cancelCountdown() {
         countdown.cancel()
+        followCountdown()
+    }
+
+    func goOn(with timer: Countdown) {
+        countdown = timer
         followCountdown()
     }
 

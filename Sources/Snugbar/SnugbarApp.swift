@@ -6,6 +6,7 @@ import AppKit
 enum SnugbarApp {
     /// The app itself doesn't keep its delegate.
     private static let delegate = AppDelegate()
+    private static var update: UpdateRun?
 
     static func main() {
         let arguments = CommandLine.arguments
@@ -20,6 +21,13 @@ enum SnugbarApp {
             exit(0)
         }
         let app = NSApplication.shared
+        // Opened while an older copy runs: only takes its place.
+        if let update = UpdateRun.ifNeeded() {
+            self.update = update
+            app.delegate = update
+            app.setActivationPolicy(.accessory)
+            return app.run()
+        }
         app.delegate = delegate
         app.mainMenu = MainMenu.make { delegate.settingsWindow.show() }
         app.run()
@@ -50,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItem?
     private var toolIcons: ToolIcons?
     private var toolWindows: ToolWindows?
+    private let handover = HandoverFiles()
+    private let message = MessagePanel()
     private var hasReplied = false
     private var hasStarted = false
     private var waitingFiles: [URL] = []
@@ -82,8 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toolIcons = ToolIcons(store: model.store, tools: tools) { [weak self] in
             self?.settingsWindow.show(SettingsPane($0))
         }
-        start()
+        let received = handover.take()
+        start(with: received)
         hasStarted = true
+        if CommandLine.arguments.contains(UpdateRun.done) { finishUpdate(received) }
         // Left hidden, for example by a power cut, and the Dock isn't used any more.
         if !model.store.settings.dock.isOn { AppleDockSwitch.usual.giveBack() }
         openFiles([])
@@ -91,10 +103,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Safe to call again, for example after permission is granted.
-    func start() {
+    func start(with received: Handover? = nil) {
         controller.start()
         history.start()
-        tools.start()
+        tools.start(with: received)
+    }
+
+    private func finishUpdate(_ received: Handover?) {
+        message.show(Strings.updated(AppVersion.current), symbol: "checkmark", seconds: 2.5)
+        if received?.hadSettingsOpen == true { settingsWindow.show() }
     }
 
     /// Archives from the Finder. macOS can send them before the app has finished starting.
@@ -141,7 +158,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.stop()
         history.stop()
         toolIcons?.stop()
-        tools.stop()
+        if handover.isAsked {
+            var next = tools.handOver()
+            next.hadSettingsOpen = settingsWindow.isOpen
+            handover.leave(next)
+        } else {
+            tools.stop()
+        }
         model.store.flush()
     }
 }

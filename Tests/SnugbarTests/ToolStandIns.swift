@@ -345,7 +345,9 @@ final class FakeAppleDock: AppleDocking {
         isHidden = !refuses
         return !refuses
     }
+    private(set) var isHandedOver = false
     func giveBack() { isHidden = false }
+    func handOver() { isHandedOver = true }
 }
 
 final class FakeWindows: WindowReading {

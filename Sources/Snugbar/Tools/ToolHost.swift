@@ -10,12 +10,15 @@ protocol Tool: AnyObject {
     func settingsChanged()
     /// Gives back everything: timers, listeners, shortcuts, windows. The tool is not used again.
     func stop()
+    /// Instead of `stop` when a new version takes over at once. What the user started goes on there.
+    func handOver(to next: inout Handover)
     /// Called after `stop` when the user turned the switch off, and not when Snugbar quits.
     func forget()
     func run(_ action: ToolAction) throws(ActionFailure)
 }
 
 extension Tool {
+    func handOver(to next: inout Handover) { stop() }
     func forget() {}
 }
 
@@ -27,6 +30,8 @@ final class ToolHost {
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let make: (@MainActor (ToolID, ConfigStore) -> any Tool)?
     @ObservationIgnored private var isRunning = false
+    /// From the version before an update. Used once.
+    @ObservationIgnored private var received: Handover?
     /// Shows the window of a tool.
     @ObservationIgnored var openWindow: ((ToolID) -> Void)?
     /// Shows the settings page of a tool.
@@ -49,7 +54,7 @@ final class ToolHost {
         if let make { return make(id, settings) }
         return switch id {
         case .keepAwake: KeepAwake(settings: settings)
-        case .micMute: MicMute(settings: settings)
+        case .micMute: MicMute(settings: settings, staysMuted: received?.isMuted == true)
         case .watch:
             DeviceWatch(settings: settings, isOwnCamera: { [weak self] in self?.mirror?.isOpen == true })
         case .mirror: Mirror(settings: settings)
@@ -88,19 +93,34 @@ final class ToolHost {
     var dock: Dock? { tools[.dock] as? Dock }
 
     /// Again after the permission was given, so a tool that needs it can go on.
-    func start() {
+    /// - Parameter received: what was going on when the old version made room.
+    func start(with received: Handover? = nil) {
         guard !isRunning else {
             for tool in tools.values { tool.settingsChanged() }
             return
         }
         isRunning = true
+        self.received = received
         follow()
+        self.received = nil
+        guard let received else { return }
+        if let left = received.awake { awake?.turnOn(until: left.end) }
+        if let timer = received.dockTimer { dock?.goOn(with: timer) }
+        if let timer = received.notchTimer { notch?.goOn(with: timer) }
     }
 
     func stop() {
         isRunning = false
         for tool in tools.values { tool.stop() }
         tools = [:]
+    }
+
+    func handOver() -> Handover {
+        isRunning = false
+        var next = Handover()
+        for tool in tools.values { tool.handOver(to: &next) }
+        tools = [:]
+        return next
     }
 
     func run(_ action: ToolAction) throws(ActionFailure) {

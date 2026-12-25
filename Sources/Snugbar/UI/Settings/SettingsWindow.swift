@@ -9,6 +9,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let place: SettingsPlace
     private let actions: SettingsView.Actions
     private var window: NSWindow?
+    var isOpen: Bool { window?.isVisible == true }
 
     init(
         model: PadModel, history: HistoryController, tools: ToolHost,

@@ -204,7 +204,10 @@ enum SettingsSearch {
                 Strings.notchOthers, Strings.notchFullScreen, Strings.notchScreenshots, Strings.notchAge,
             ]
         case .general:
-            [Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version]
+            [
+                Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version,
+                Strings.updateTitle,
+            ]
         }
     }
 }

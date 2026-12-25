@@ -95,6 +95,31 @@ enum Strings {
     static let allowed = "Allowed"
     static let about = "About"
     static let version = "Version"
+    static let update = "Update"
+    static let updateTitle = "Update Snugbar"
+    static let updateChoose = "Choose…"
+    static let updateRowNote =
+        "Open the new version, or choose it here. It takes this one's place and comes back by itself. Timers and settings go on"
+    static let updateFailed = "Snugbar was not updated"
+    static func updateAsk(_ name: String) -> String { "Update \(name)?" }
+    static func updateNote(from old: String, to new: String, built: Date?) -> String {
+        let versions = old == new ? "Both are version \(new)." : "Version \(old) becomes \(new)."
+        let date = built.map { " This one was made \($0.formatted(date: .abbreviated, time: .shortened))." }
+        return versions + (date ?? "")
+            + " Snugbar closes and comes back by itself. Your settings and timers go on."
+    }
+    static func updated(_ version: String) -> String { "Snugbar was updated to \(version)" }
+    static func text(of failure: UpdateFailure) -> String {
+        switch failure {
+        case .isSame: "This is the Snugbar that is running. Choose the new version."
+        case .notOurs:
+            "This copy is not from the same maker as the one you use, or it was changed. Nothing was replaced."
+        case .notSnugbar: "This is another app, or another kind of Snugbar. Nothing was replaced."
+        case .notAllowed: "macOS didn't let Snugbar change its folder. Move the new version there in Finder."
+        case .didNotQuit: "The running Snugbar didn't quit. Quit it yourself and try again."
+        case .didNotStart: "The new version didn't start, so the one from before is back."
+        }
+    }
     static let licenseNote = "Open source, GPL-3.0"
     static let addLayout = "Add layout"
     static let duplicate = "Duplicate"

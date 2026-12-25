@@ -53,7 +53,7 @@ public struct NotchPlace: Equatable, Sendable {
 }
 
 /// A countdown. The time is not counted but worked out, so sleep doesn't matter.
-public struct Countdown: Equatable, Sendable {
+public struct Countdown: Codable, Equatable, Sendable {
     /// Minutes.
     public static let lengths = [5, 10, 25, 60]
     public private(set) var end: Date?
