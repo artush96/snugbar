@@ -22,6 +22,8 @@ final class PadModel {
     var isEnabled = true
     var isPadVisible = false
     var highlighted: Int?
+    /// The part in use, for showing only that.
+    let touch = TouchShow()
     /// The edge a finger is sliding along.
     var slidingEdge: PadEdge?
     /// Whether the middle offers to cancel the slide.

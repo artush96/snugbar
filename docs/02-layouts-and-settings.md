@@ -32,7 +32,7 @@ Apple Shortcut, go to layout.
 | Group | Page | What is there |
 |---|---|---|
 | Trackpad | Layouts | Layouts in swiping order, the chosen one, and a panel for one button or edge, or the whole layout. Import and export |
-| | Pad | On or off, hold key, always on, start layout, position, size |
+| | Pad | On or off, hold key, always on, start layout, full layout or only the touched button or nothing, position, size |
 | | Gestures | Two-finger swipe, sliding along an edge, tap feedback |
 | Clipboard history | What to save | On or off, kinds, screenshots, words in images |
 | | Open and paste | Double key press, shortcut, Return, formatting, the Clips layout |
@@ -62,6 +62,7 @@ Apple Shortcut, go to layout.
 - [x] Changes are still there after quitting and reopening
 - [x] Each hold key works, and fn doesn't get in the way
 - [x] Pad beside the pointer, hidden, and all three sizes
+- [ ] Only the touched button: a quick tap, moving between buttons, a slide, a swipe
 - [x] Brightness, app windows and show desktop work
 - [x] An Apple Shortcut runs
 - [x] Open at login works after a restart

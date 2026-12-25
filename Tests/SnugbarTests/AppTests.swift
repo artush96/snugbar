@@ -130,6 +130,62 @@ struct AppTests {
         }
     }
 
+    @Test func aTappedButtonStaysForAMoment() async throws {
+        let show = TouchShow(time: .milliseconds(120))
+        let (one, two) = (Zone(action: .media(.playPause)), Zone(action: .openClipboard))
+        // Left without running: gone at once.
+        show.show(.button(one))
+        #expect(show.isVisible)
+        show.settle()
+        #expect(!show.isVisible && show.part == .button(one))
+        // Run: still there when the finger and the key are up, then gone by itself.
+        show.show(.button(one), isDone: true)
+        show.settle()
+        #expect(show.isVisible)
+        // The next finger keeps it open past that time.
+        show.show(.button(two))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(show.isVisible && show.part == .button(two))
+        // A slider stays for a moment, so its last level can be read.
+        show.show(.slider(.volume))
+        show.settle()
+        #expect(show.isVisible)
+        for _ in 0..<100 where show.isVisible { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!show.isVisible)
+    }
+
+    @Test func theWindowShowsWhatTheUserChose() async throws {
+        let mac = TemporaryMac()
+        let store = ConfigStore(file: mac.data.appending(path: "config.json"))
+        let model = PadModel(store: store)
+        let overlay = OverlayPanel(model: model)
+        func settled(_ isRight: () -> Bool) async throws -> Bool {
+            for _ in 0..<100 where !isRight() { try await Task.sleep(for: .milliseconds(20)) }
+            return isRight()
+        }
+        let margin = Theme.Size.shadowRoom * 2
+        store.edit { $0.settings.look = .touched }
+        model.isPadVisible = true
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(!overlay.isVisible)
+        model.touch.show(.button(model.layouts[1].zones[0]))
+        #expect(try await settled { overlay.isVisible })
+        #expect(overlay.frame.width == Theme.Size.touched.width + margin)
+        // Changing the setting changes the window that is open.
+        store.edit { $0.settings.look = .full }
+        #expect(try await settled { overlay.frame.width == Theme.Size.pad.width + margin })
+        #expect(overlay.isVisible)
+        store.edit { $0.settings.look = .nothing }
+        #expect(try await settled { !overlay.isVisible })
+        store.edit { $0.settings.look = .touched }
+        #expect(
+            try await settled {
+                overlay.isVisible && overlay.frame.width == Theme.Size.touched.width + margin
+            })
+        model.touch.hide()
+        #expect(try await settled { !overlay.isVisible })
+    }
+
     @Test func draggedItemsKeepTheirKind() {
         let id = UUID()
         #expect(DragItem(DragItem.zone(3).text) == .zone(3))
@@ -251,6 +307,7 @@ struct AppTests {
                 origin: .unknown, madeAt: .now, isTimeExact: true)
         }
         try save(OverlayContent(model: clips), to: folder.appending(path: "clips.png"))
+        try saveTouched(clips: clips, in: folder)
         clips.copies = nil
         try save(OverlayContent(model: clips), to: folder.appending(path: "clips-off.png"))
         let sliding = PadModel(store: store)
@@ -343,6 +400,31 @@ struct AppTests {
             .frame(width: Theme.Size.settingsWindow.width, height: 1300)
             .background(Theme.Palette.window),
             to: folder.appending(path: "clips-editor.png"))
+    }
+
+    private func saveTouched(clips model: PadModel, in folder: URL) throws {
+        model.levels = [.volume: 0.45]
+        model.media = MediaTime(position: 1890, duration: 3700)
+        let parts: [(String, TouchShow.Part, PadModel.SlideCancel?)] = [
+            ("app", .button(Zone(action: .openApp(bundleID: "com.apple.Safari", name: "Safari"))), nil),
+            ("copy", .button(Zone(action: .pasteCopy(1))), nil),
+            ("volume", .slider(.volume), .offered), ("media", .slider(.media), .offered),
+            ("holding", .slider(.volume), .holding), ("done", .slider(.volume), .done),
+            ("skip", .skip(seconds: 10, forward: true), nil), ("layout", .layout(model.layouts[1]), nil),
+        ]
+        for (name, part, cancel) in parts {
+            model.touch.show(part)
+            model.slideCancel = cancel
+            try save(TouchedView(model: model), to: folder.appending(path: "touched-\(name).png"))
+        }
+        model.slideCancel = nil
+        for look in PadLook.allCases {
+            model.store.edit { $0.settings.look = look }
+            try save(
+                PadPane(model: model, setEnabled: { _ in })
+                    .frame(width: Theme.Size.formWidth + 60, height: 760).background(Theme.Palette.window),
+                to: folder.appending(path: "look-\(look.rawValue).png"))
+        }
     }
 
     // Two tests, because drawing every page takes long and these can run side by side.

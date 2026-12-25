@@ -41,12 +41,18 @@ struct PadPane: View {
                 }
                 Section(Strings.onScreen) {
                     SettingChoice(
-                        title: Strings.positionTitle, values: PadPosition.allCases, isMenu: true,
-                        selection: store.binding(\.position)
+                        title: Strings.lookTitle, note: settings.look.note, values: PadLook.allCases,
+                        selection: store.binding(\.look)
                     ) {
                         Text($0.title)
                     }
-                    if settings.position != .hidden {
+                    if settings.look != .nothing {
+                        SettingChoice(
+                            title: Strings.positionTitle, values: PadPosition.allCases,
+                            selection: store.binding(\.position)
+                        ) {
+                            Text($0.title)
+                        }
                         SettingChoice(
                             title: Strings.sizeTitle, values: PadSize.allCases,
                             selection: store.binding(\.size)
@@ -103,15 +109,25 @@ private struct PadPreview: View {
     var body: some View {
         ZStack(alignment: settings.position == .pointer ? .center : .bottom) {
             Theme.Palette.desktop
-            if settings.position != .hidden {
-                ZoneGrid(shape: PadShape(grid: .large), spacing: 2) {
-                    ForEach(0..<PadGrid.large.zoneCount, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(index == 2 ? Theme.Palette.accent : Theme.Palette.zoneRaised)
+            if settings.look != .nothing {
+                Group {
+                    if settings.look == .touched {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: width / 9))
+                            .foregroundStyle(Theme.Palette.ink)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Theme.Palette.accent, in: RoundedRectangle(cornerRadius: 5))
+                    } else {
+                        ZoneGrid(shape: PadShape(grid: .large), spacing: 2) {
+                            ForEach(0..<PadGrid.large.zoneCount, id: \.self) { index in
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(index == 2 ? Theme.Palette.accent : Theme.Palette.zoneRaised)
+                            }
+                        }
                     }
                 }
                 .padding(Theme.Space.small / 2)
-                .frame(width: width, height: width * Theme.Size.pad.height / Theme.Size.pad.width)
+                .frame(width: width, height: width * shape.height / shape.width)
                 .background(Theme.Palette.pad, in: RoundedRectangle(cornerRadius: Theme.Space.small))
                 .padding(.bottom, settings.position == .bottom ? Theme.Space.small : 0)
                 .offset(x: settings.position == .pointer ? width / 2 + Theme.Space.large : 0)
@@ -137,12 +153,17 @@ private struct PadPreview: View {
         .accessibilityHidden(true)
     }
 
+    private var shape: CGSize { settings.look == .touched ? Theme.Size.touched : Theme.Size.pad }
+
+    /// The single button is larger here than it really is, so it can still be seen.
     private var width: CGFloat {
-        switch settings.size {
-        case .small: 100
-        case .medium: 134
-        case .large: 168
-        }
+        let full: CGFloat =
+            switch settings.size {
+            case .small: 100
+            case .medium: 134
+            case .large: 168
+            }
+        return settings.look == .touched ? full / 2 : full
     }
 }
 
@@ -156,12 +177,29 @@ extension HoldKey {
     }
 }
 
+extension PadLook {
+    fileprivate var title: String {
+        switch self {
+        case .full: Strings.lookFull
+        case .touched: Strings.lookTouched
+        case .nothing: Strings.lookNothing
+        }
+    }
+
+    fileprivate var note: String {
+        switch self {
+        case .full: Strings.lookFullNote
+        case .touched: Strings.lookTouchedNote
+        case .nothing: Strings.lookNothingNote
+        }
+    }
+}
+
 extension PadPosition {
     fileprivate var title: String {
         switch self {
         case .bottom: Strings.bottom
         case .pointer: Strings.besidePointer
-        case .hidden: Strings.hidden
         }
     }
 }

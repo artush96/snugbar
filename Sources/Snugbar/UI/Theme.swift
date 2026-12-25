@@ -111,6 +111,8 @@ enum Theme {
     enum Size {
         /// The pad keeps the built-in trackpad's proportions, about 143 by 85 mm.
         static let pad = CGSize(width: 640, height: 381)
+        /// The pad when it shows only the button in use.
+        static let touched = CGSize(width: 200, height: 136)
         static let padHeader: CGFloat = 34
         static let edgeBar = CGSize(width: 4, height: 180)
         static let edgeBadge: CGFloat = 64

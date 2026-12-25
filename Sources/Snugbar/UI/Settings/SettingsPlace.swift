@@ -110,7 +110,7 @@ enum SettingsSearch {
         case .pad:
             [
                 Strings.trackpadPad, Strings.holdKeyTitle, Strings.alwaysOn, Strings.startTitle,
-                Strings.positionTitle, Strings.sizeTitle,
+                Strings.lookTitle, Strings.positionTitle, Strings.sizeTitle,
             ]
         case .gestures:
             [

@@ -234,7 +234,15 @@ enum Strings {
     static let positionTitle = "Position"
     static let bottom = "Bottom of screen"
     static let besidePointer = "Beside pointer"
-    static let hidden = "Hidden"
+    static let lookTitle = "Show"
+    static let lookFull = "Full layout"
+    static let lookTouched = "Touched button"
+    static let lookNothing = "Nothing"
+    static let lookFullNote = "All buttons, while you hold the key"
+    static let lookTouchedNote =
+        "Only the button or slider under your finger, and the name of a layout you swipe to"
+    static let lookNothingNote = "The buttons work without a picture"
+    static func percent(_ share: Double) -> String { share.formatted(.percent.precision(.fractionLength(0))) }
     static let sizeTitle = "Size"
     static let small = "Small"
     static let medium = "Medium"

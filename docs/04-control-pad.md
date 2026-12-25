@@ -50,7 +50,7 @@
 - Off until the user turns it on, for one control pad at a time. A grid can't be always on, because it would leave no
   normal trackpad. Holding the key still opens the other layouts.
 - "Go to layout" moves to another control pad until Snugbar restarts. To a grid it only beeps.
-- The pad appears for a moment after a button or slide, unless the pad is set to hidden.
+- The pad appears for a moment after a button or slide, unless the pad is set to show nothing.
 - Pauses during sleep, on the lock screen and when another user is active. Starts again 1.5 s after waking.
 - A connected or removed trackpad restarts the reading.
 

@@ -8,6 +8,23 @@ struct ConfigurationTests {
         try Configuration(layouts: names.map { PadLayout(name: $0) })
     }
 
+    @Test func aHiddenPadStaysHidden() throws {
+        func settings(_ json: String) throws -> AppSettings {
+            try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        }
+        let hidden = try settings(#"{"position":"hidden"}"#)
+        #expect(hidden.look == .nothing && hidden.position == .bottom)
+        #expect(try settings("{}").look == .full)
+        #expect(try settings(#"{"position":"pointer","look":"odd"}"#).look == .full)
+        for look in PadLook.allCases {
+            var changed = AppSettings()
+            changed.look = look
+            changed.position = .pointer
+            #expect(
+                try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(changed)) == changed)
+        }
+    }
+
     private func decode(_ json: String) throws -> Configuration {
         try JSONDecoder().decode(Configuration.self, from: Data(json.utf8))
     }

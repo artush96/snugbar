@@ -4,8 +4,17 @@ public enum HoldKey: String, Codable, CaseIterable, Sendable {
     case rightCommand, rightOption, leftControl, function
 }
 
+/// How much of the pad is on screen.
+public enum PadLook: String, Codable, CaseIterable, Sendable {
+    /// The whole layout.
+    case full
+    /// Only the button or slider in use.
+    case touched
+    case nothing
+}
+
 public enum PadPosition: String, Codable, CaseIterable, Sendable {
-    case bottom, pointer, hidden
+    case bottom, pointer
 }
 
 public enum PadSize: String, Codable, CaseIterable, Sendable {
@@ -82,6 +91,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The layout that works without the key. See `Configuration.alwaysOnLayout`.
     public var alwaysOn: UUID?
     public var holdKey = HoldKey.rightCommand
+    public var look = PadLook.full
     public var position = PadPosition.bottom
     public var size = PadSize.medium
     public var startLayout = StartLayout.first
@@ -116,6 +126,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         holdKey = (try? values.decode(HoldKey.self, forKey: .holdKey)) ?? holdKey
         position = (try? values.decode(PadPosition.self, forKey: .position)) ?? position
+        // Hiding the pad used to be a position.
+        let wasHidden = (try? values.decode(String.self, forKey: .position)) == "hidden"
+        look = (try? values.decode(PadLook.self, forKey: .look)) ?? (wasHidden ? .nothing : look)
         size = (try? values.decode(PadSize.self, forKey: .size)) ?? size
         startLayout = (try? values.decode(StartLayout.self, forKey: .startLayout)) ?? startLayout
         tapFeedback = (try? values.decode(Bool.self, forKey: .tapFeedback)) ?? tapFeedback

@@ -265,6 +265,7 @@ final class PadController {
         model.highlighted = nil
         model.slidingEdge = nil
         model.isPadVisible = false
+        model.touch.settle()
     }
 
     private func showPad() {
@@ -309,7 +310,8 @@ final class PadController {
     }
 
     private func readLevels() {
-        guard model.layout.style == .controls else { return }
+        // A whole grid shows no levels, but its slider alone does.
+        guard model.layout.style == .controls || model.store.settings.look == .touched else { return }
         let sliders = Set(PadEdge.allCases.map(model.slider))
         for slider in sliders { model.levels[slider] = SystemLevels.read(slider) }
         if sliders.contains(.media), !isMovingMedia {
@@ -334,6 +336,10 @@ final class PadController {
             let hasAction = canFire(model.layout.zones[zone])
             model.highlighted = hasAction ? zone : nil
             if hasAction { tick(.alignment) }
+            // Always on can't know yet whether this finger wants the button or the pointer.
+            if mode == .hold {
+                hasAction ? model.touch.show(.button(model.layout.zones[zone])) : model.touch.hide()
+            }
         case .fired(let zone):
             if mode == .alwaysOn {
                 showPad()
@@ -341,7 +347,9 @@ final class PadController {
             } else {
                 model.highlighted = nil
             }
-            fire(model.layout.zones[zone])
+            let used = model.layout.zones[zone]
+            if canFire(used) { model.touch.show(.button(used), isDone: true) }
+            fire(used)
         case .swiped(let direction):
             guard let step = model.store.settings.swipe.step(for: direction),
                 let target = model.store.configuration.layout(from: model.layout.id, step: step)
@@ -351,6 +359,7 @@ final class PadController {
             model.highlighted = nil
             model.slidingEdge = edge
             model.slideCancel = .offered
+            model.touch.show(.slider(model.slider(on: edge)))
             // First, so that showing the pad doesn't read the media a second time.
             slide(model.slider(on: edge), steps: steps)
             showPad()
@@ -364,6 +373,7 @@ final class PadController {
             cancelSlide()
         case .skipped(let edge, let forward):
             let seconds = Double(model.layout.controls.skip(on: edge))
+            model.touch.show(.skip(seconds: Int(seconds), forward: forward), isDone: true)
             // Before showing the pad, for the same reason.
             skip(by: forward ? seconds : -seconds)
             showPad()
@@ -379,6 +389,7 @@ final class PadController {
         levelSlide = nil
         if model.slideCancel != .done { model.slideCancel = nil }
         model.slidingEdge = nil
+        model.touch.settle()
         if mode == .alwaysOn, model.isPadVisible {
             hidePadSoon()
         } else {
@@ -415,6 +426,7 @@ final class PadController {
         lastUsedLayout = layout.id
         defaults.set(layout.id.uuidString, forKey: Self.lastLayoutKey)
         machine.setSurface(layout.surface)
+        model.touch.show(.layout(layout), isDone: true)
         readLevels()
         showPad()
         tick(.levelChange)
@@ -445,6 +457,7 @@ final class PadController {
         jump = (chosen, layout.id)
         model.highlighted = nil
         updateAlwaysOn()
+        model.touch.show(.layout(model.layout), isDone: true)
         readLevels()
     }
 

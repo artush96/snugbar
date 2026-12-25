@@ -21,6 +21,8 @@ the permission window, the menu with on and off (since replaced, see `05-clipboa
 - Fingers resting before the key was pressed are ignored until they lift.
 - The pad appears after 140 ms, or at once when a finger lands, so quick shortcuts don't flash it.
 
+- With "Touched button" only the part in use is shown (`TouchShow`): from landing on it until 0.85 s after a tap, a slide or a
+  change of layout. A button that didn't run goes at once. Always on shows it after the tap, never while it is only touched.
 - `sliding` starts from `tracking`, only for a finger that landed on an edge set up as a slider. See `03`.
 
 ## Pointer

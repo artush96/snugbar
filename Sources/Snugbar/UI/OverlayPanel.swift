@@ -13,13 +13,20 @@ final class OverlayPanel {
         follow()
     }
 
+    var isVisible: Bool { panel.isVisible }
+    var frame: NSRect { panel.frame }
+
     private func follow() {
         let isVisible = withObservationTracking {
-            model.isPadVisible
+            switch model.store.settings.look {
+            case .full: model.isPadVisible
+            case .touched: model.touch.isVisible
+            case .nothing: false
+            }
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
-        isVisible && model.store.settings.position != .hidden ? show() : panel.orderOut(nil)
+        isVisible ? show() : panel.orderOut(nil)
     }
 
     private func show() {
@@ -49,7 +56,7 @@ final class OverlayPanel {
     }
 
     private func makePanel() -> NSPanel {
-        let view = NSHostingView(rootView: OverlayContent(model: model))
+        let view = NSHostingView(rootView: PadOnScreen(model: model))
         view.frame.size = view.fittingSize
         let panel = NSPanel(
             contentRect: view.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -72,7 +79,6 @@ struct OverlayContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let scale = model.store.settings.size.scale
         VStack(spacing: 0) {
             if model.layouts.count > 1, !model.isAlwaysOn {
                 LayoutHeader(layouts: model.layouts, index: model.layoutIndex)
@@ -96,13 +102,7 @@ struct OverlayContent: View {
             .animation(
                 reduceMotion || !model.isPadVisible ? nil : .snappy(duration: 0.22), value: model.layout.id)
         }
-        .background(Theme.Palette.pad)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.pad).strokeBorder(Theme.Palette.edge))
-        .compositingGroup()
-        .shadow(color: .black.opacity(0.4), radius: Theme.Space.large, y: Theme.Space.small)
-        .scaled(scale)
-        .padding(Theme.Size.shadowRoom)
+        .padFrame(scale: model.store.settings.size.scale)
     }
 
     private var slide: AnyTransition {
@@ -159,6 +159,17 @@ extension PadSize {
 }
 
 extension View {
+    /// The dark, floating background of the pad, with room for its shadow.
+    func padFrame(scale: CGFloat) -> some View {
+        background(Theme.Palette.pad)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.pad).strokeBorder(Theme.Palette.edge))
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.4), radius: Theme.Space.large, y: Theme.Space.small)
+            .scaled(scale)
+            .padding(Theme.Size.shadowRoom)
+    }
+
     /// Scales the drawing and the space it takes.
     fileprivate func scaled(_ scale: CGFloat) -> some View {
         ScaledLayout(scale: scale) { scaleEffect(scale, anchor: .topLeading) }

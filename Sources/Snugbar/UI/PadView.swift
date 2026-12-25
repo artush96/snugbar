@@ -78,22 +78,17 @@ struct PadView: View {
             ForEach(shape.visibleZones, id: \.self) { place in
                 let zone = layout.zones[first + place]
                 ZoneCell(
-                    zone: zone, title: zone.title(in: layouts), copy: copy(for: zone),
+                    zone: zone, title: zone.title(in: layouts), copy: ZoneCell.Copy(zone, from: copies),
                     isHighlighted: first + place == highlighted, isLarge: style == .overlay)
             }
         }
-    }
-
-    private func copy(for zone: Zone) -> ZoneCell.Copy? {
-        guard case .pasteCopy(let number) = zone.action, let copies else { return nil }
-        return copies.indices.contains(number - 1) ? .clip(copies[number - 1]) : .missing
     }
 
     private var gap: CGFloat { style == .overlay ? Theme.Space.small : Theme.Space.small / 2 }
 }
 
 /// A slider of a control pad, filled up to the current level.
-private struct SliderCell: View {
+struct SliderCell: View {
     let slider: EdgeSlider
     let level: Double?
     let time: String?
@@ -148,11 +143,17 @@ private struct SliderCell: View {
     }
 }
 
-private struct ZoneCell: View {
+struct ZoneCell: View {
     enum Copy {
         case clip(Clip)
         /// The history has fewer copies than this button needs.
         case missing
+
+        /// Nil for a button that doesn't paste a copy, and while the copies aren't known.
+        init?(_ zone: Zone, from copies: [Clip]?) {
+            guard case .pasteCopy(let number) = zone.action, let copies else { return nil }
+            self = copies.indices.contains(number - 1) ? .clip(copies[number - 1]) : .missing
+        }
     }
 
     let zone: Zone
@@ -226,16 +227,26 @@ struct LayoutHeader: View {
     var body: some View {
         HStack(spacing: Theme.Space.medium) {
             Text(layouts[index].name).font(Theme.Typeface.label).lineLimit(1)
-            HStack(spacing: Theme.Space.small / 2) {
-                ForEach(layouts.indices, id: \.self) { dot in
-                    Circle()
-                        .fill(dot == index ? Theme.Palette.accent : Theme.Palette.zoneRaised)
-                        .frame(width: Theme.Size.dot, height: Theme.Size.dot)
-                }
-            }
+            LayoutDots(count: layouts.count, index: index)
         }
         .foregroundStyle(Theme.Palette.onPad)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Strings.layoutPosition(layouts[index].name, index + 1, layouts.count))
+    }
+}
+
+/// One dot per layout, the current one bright.
+struct LayoutDots: View {
+    let count: Int
+    let index: Int?
+
+    var body: some View {
+        HStack(spacing: Theme.Space.small / 2) {
+            ForEach(0..<count, id: \.self) { dot in
+                Circle()
+                    .fill(dot == index ? Theme.Palette.accent : Theme.Palette.zoneRaised)
+                    .frame(width: Theme.Size.dot, height: Theme.Size.dot)
+            }
+        }
     }
 }
