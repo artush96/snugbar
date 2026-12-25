@@ -65,6 +65,33 @@ struct DockRulesTests {
             ])
     }
 
+    @Test func minimisedWindowsHaveTheirPlace() {
+        func window(_ id: UInt32, _ isMinimized: Bool = true) -> AppWindow {
+            AppWindow(
+                id: id, process: 1, app: "/a", title: "T", size: CGSize(width: 800, height: 500),
+                isMinimized: isMinimized)
+        }
+        func ids(_ items: [DockItem]) -> [String] {
+            let tiles = DockTile.all(items: items, running: []) { _ in true }
+            return DockTile.adding([window(1), window(2, false), window(3)], to: tiles).map(\.id)
+        }
+        let clock = DockItem(.widget, widget: .clock)
+        let finder = DockTile.finder
+        #expect(
+            ids([.finder, DockItem(.trash), clock]) == [
+                finder, "window 1", "window 3", "trash", "widget clock",
+            ])
+        #expect(
+            ids([clock, DockItem(.split), .finder, DockItem(.split), clock])
+                == ["widget clock", "split 1", finder, "window 1", "window 3", "split 3", "widget clock"])
+        #expect(ids([]) == ["window 1", "window 3"])
+        // Only the real size makes a good picture.
+        #expect(window(1, false).isWhole(at: CGSize(width: 800, height: 501)))
+        #expect(!window(1, false).isWhole(at: CGSize(width: 190, height: 212)))
+        #expect(!window(1).isWhole(at: CGSize(width: 800, height: 500)))
+        #expect(!window(1, false).isWhole(at: .zero))
+    }
+
     @Test func splitsMakeAnyNumberOfPieces() throws {
         for count in 0..<7 {
             let kinds = [.app] + Array(repeating: [DockTile.Kind.split, .app], count: count).flatMap(\.self)
@@ -223,6 +250,8 @@ struct DockRulesTests {
             DockItem(.trash, spot: .menuBar),
         ]
         settings.dock.hiding = .always
+        settings.dock.showsPreviews = false
+        settings.dock.showsMinimized = false
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)) == settings)
         let odd =
             #"{"dock":{"isOn":true,"size":900,"hover":"spin","items":[{"kind":"app","path":"/a","spot":"moon"},{"kind":"star"},{"kind":"widget","widget":"moon"}]}}"#

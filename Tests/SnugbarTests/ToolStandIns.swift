@@ -141,6 +141,7 @@ extension ToolHost {
                     let mac = TemporaryMac()
                     return Dock(
                         settings: settings, tools: nil, apple: FakeAppleDock(), power: FakePower(),
+                        windows: FakeWindows(),
                         programs: { [] }, showsWindow: false, removed: mac.removedByHand,
                         readsTrash: { false },
                         ring: {})
@@ -344,6 +345,43 @@ final class FakeAppleDock: AppleDocking {
         return !refuses
     }
     func giveBack() { isHidden = false }
+}
+
+final class FakeWindows: WindowReading {
+    var canRead = true
+    var canTakePictures = true
+    var all: [AppWindow] = []
+    var picture = NSImage(size: NSSize(width: 200, height: 120), flipped: false) { area in
+        NSColor.systemTeal.setFill()
+        area.fill()
+        return true
+    }
+    private(set) var isFollowed = false
+    private(set) var pictured: [UInt32] = []
+    private var onChange: (@MainActor (String) -> Void)?
+
+    func windows(of app: String) async -> [AppWindow] { all.filter { $0.app == app } }
+    func pictures(of windows: [AppWindow], each: @escaping @MainActor (UInt32, NSImage) -> Void) async {
+        for window in windows where canTakePictures && !window.isMinimized {
+            pictured.append(window.id)
+            each(window.id, picture)
+        }
+    }
+    func minimize(_ id: UInt32, _ isMinimized: Bool) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        all[index].isMinimized = isMinimized
+        onChange?(all[index].app)
+    }
+    func bringUp(_ window: AppWindow) async { minimize(window.id, false) }
+    func close(_ window: AppWindow) async { all.removeAll { $0.id == window.id } }
+    func follow(_ onChange: @escaping @MainActor (String) -> Void) {
+        self.onChange = onChange
+        isFollowed = true
+    }
+    func stop() {
+        onChange = nil
+        isFollowed = false
+    }
 }
 
 /// Remembers who opens what, instead of asking macOS.

@@ -37,7 +37,9 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   gets the quarantine mark of its archive. A password is never an argument.
 - Only `AppleDockSwitch` changes Apple's Dock: the settings from before are saved first, and its guard process gives them back. Never hide
   that Dock without both. Tests use `FakeAppleDock`, never the real one.
-- `Dock` reads places and sizes of windows, never their names. Its window is only as high as the glass while the pointer is away.
+- Only `AppWindows` reads titles and takes pictures of windows, for the previews and minimised windows of `Dock`. Both stay in memory, are never
+  logged, and go when the window, the app or the switch goes. Ask for Screen Recording only from a button.
+- To hide itself, `Dock` reads only places and sizes of windows. Its window is only as high as the glass while the pointer is away.
   It reads a folder only when the user opens it or chose to show it as a stack.
 - The calendar is read only while its card in the notch is open.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.

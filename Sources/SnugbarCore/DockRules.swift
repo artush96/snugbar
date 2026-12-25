@@ -204,6 +204,9 @@ public struct DockSettings: Codable, Equatable, Sendable {
     public var hover = DockHover.rise
     public var hiding = DockHiding.smart
     public var showsBadges = true
+    /// The windows of an app above its icon.
+    public var showsPreviews = true
+    public var showsMinimized = true
 
     public init() {}
 
@@ -232,6 +235,34 @@ public struct DockSettings: Codable, Equatable, Sendable {
         hover = (try? values.decode(DockHover.self, forKey: .hover)) ?? hover
         hiding = (try? values.decode(DockHiding.self, forKey: .hiding)) ?? hiding
         showsBadges = (try? values.decode(Bool.self, forKey: .showsBadges)) ?? showsBadges
+        showsPreviews = (try? values.decode(Bool.self, forKey: .showsPreviews)) ?? showsPreviews
+        showsMinimized = (try? values.decode(Bool.self, forKey: .showsMinimized)) ?? showsMinimized
+    }
+}
+
+/// A window of another app.
+public struct AppWindow: Identifiable, Equatable, Sendable {
+    public let id: UInt32
+    public let process: Int32
+    /// The path of its app.
+    public let app: String
+    public let title: String
+    public let size: CGSize
+    public var isMinimized: Bool
+
+    public init(id: UInt32, process: Int32, app: String, title: String, size: CGSize, isMinimized: Bool) {
+        self.id = id
+        self.process = process
+        self.app = app
+        self.title = title
+        self.size = size
+        self.isMinimized = isMinimized
+    }
+
+    /// Windows that Stage Manager put aside are drawn small and tilted. A picture of that is no use.
+    public func isWhole(at drawn: CGSize) -> Bool {
+        !isMinimized && drawn.width > 1 && drawn.height > 1 && abs(drawn.width - size.width) < 3
+            && abs(drawn.height - size.height) < 3
     }
 }
 
@@ -240,6 +271,8 @@ public struct DockTile: Identifiable, Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case app, folder, trash, space, line, split
         case widget(DockWidget)
+        /// A minimised window.
+        case window(UInt32)
     }
 
     public let id: String
@@ -249,6 +282,8 @@ public struct DockTile: Identifiable, Equatable, Sendable {
     public var isRunning = false
     /// Its place among the kept items.
     public var place: Int?
+    /// Of a window.
+    public var title = ""
 
     public struct Program: Equatable, Sendable {
         public let bundleID: String?
@@ -322,6 +357,22 @@ public struct DockTile: Identifiable, Equatable, Sendable {
         let last =
             tiles[start..<end].lastIndex { $0.kind == .app } ?? tiles.lastIndex { $0.kind == .app } ?? -1
         tiles.insert(contentsOf: others, at: last + 1)
+        return tiles
+    }
+
+    /// Minimised windows lie in front of the Trash. Without a Trash they come behind everything beside Finder.
+    public static func adding(_ windows: [AppWindow], to tiles: [DockTile]) -> [DockTile] {
+        let home = tiles.firstIndex { $0.bundleID == finder } ?? 0
+        let place =
+            tiles.firstIndex { $0.kind == .trash } ?? tiles[home...].firstIndex { $0.kind == .split }
+            ?? tiles.count
+        var tiles = tiles
+        tiles.insert(
+            contentsOf: windows.filter(\.isMinimized).map {
+                var tile = DockTile(id: "window \($0.id)", kind: .window($0.id), path: $0.app)
+                tile.title = $0.title
+                return tile
+            }, at: place)
         return tiles
     }
 
@@ -403,7 +454,7 @@ public struct DockLayout: Equatable, Sendable {
 
     private static func unit(_ kind: DockTile.Kind) -> CGFloat {
         switch kind {
-        case .app, .folder, .trash: 1
+        case .app, .folder, .trash, .window: 1
         case .space: 0.5
         case .line, .split: 0
         case .widget(let widget): widget.width
@@ -426,7 +477,7 @@ public struct DockLayout: Equatable, Sendable {
             for index in piece {
                 var width = kinds[index] == .line ? line : unit(kinds[index]) * icon
                 switch kinds[index] {
-                case .app, .folder, .trash: width *= scale(index)
+                case .app, .folder, .trash, .window: width *= scale(index)
                 case .space, .line, .split, .widget: break
                 }
                 slots.append(Slot(start: x, width: width))

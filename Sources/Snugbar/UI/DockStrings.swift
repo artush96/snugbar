@@ -19,6 +19,19 @@ extension Strings {
     static let dockHover = "Under the pointer"
     static let dockBadges = "Show badges"
     static let dockBadgesNote = "Reads them from the Mac's Dock. Needs the same permission as the trackpad"
+    static let dockPreviews = "Show windows above an app"
+    static let dockPreviewsNote = "When the pointer rests on its icon. Click one to go there"
+    static let dockMinimised = "Minimised"
+    static let dockShowMinimised = "Show minimised windows"
+    static let dockShowMinimisedNote =
+        "Beside the Trash. With Stage Manager, macOS puts windows aside instead of minimising them"
+    static let dockPictures = "Pictures of windows"
+    static let dockPicturesNote =
+        "Needs Screen Recording in System Settings. They are taken when you point at an app or switch to it, stay in memory and are never saved. Without it you see icons and titles"
+    static let dockPicturesAllow = "Allow"
+    static let dockPicturesOn = "Allowed"
+    static let dockAllowPictures = "Allow pictures of windows…"
+    static let dockCloseWindow = "Close Window"
     static let dockWidgets = "Widgets"
     static let dockItems = "Everything in the Dock"
     static let dockItemsNote =

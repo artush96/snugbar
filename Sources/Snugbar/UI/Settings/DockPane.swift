@@ -40,6 +40,25 @@ struct DockPane: View {
                 isOn: store.binding(\.dock.showsBadges))
         }
         Section {
+            SettingSwitch(
+                title: Strings.dockPreviews, note: Strings.dockPreviewsNote,
+                isOn: store.binding(\.dock.showsPreviews))
+            if settings.showsPreviews {
+                LabeledContent {
+                    if tools.dock?.canTakePictures == true {
+                        Text(Strings.dockPicturesOn)
+                    } else {
+                        Button(Strings.dockPicturesAllow) { Permission.requestScreen() }
+                    }
+                } label: {
+                    SettingLabel(title: Strings.dockPictures, note: Strings.dockPicturesNote)
+                }
+            }
+            SettingSwitch(
+                title: Strings.dockShowMinimised, note: Strings.dockShowMinimisedNote,
+                isOn: store.binding(\.dock.showsMinimized))
+        }
+        Section {
             LabeledContent {
                 Menu(Strings.dockAdd) {
                     Button(Strings.dockSplit) { tools.dock?.add(DockItem(.split)) }

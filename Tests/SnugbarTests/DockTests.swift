@@ -17,6 +17,7 @@ struct DockTests {
     private let store: ConfigStore
     private let values = Values()
     private let apple = FakeAppleDock()
+    private let windows = FakeWindows()
 
     init() { store = ConfigStore(file: mac.data.appending(path: "config.json")) }
 
@@ -31,7 +32,8 @@ struct DockTests {
         ring: @escaping () -> Void = {}
     ) -> Dock {
         let dock = Dock(
-            settings: store, tools: nil, apple: apple, power: FakePower(), programs: { programs }, now: now,
+            settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
+            programs: { programs }, now: now,
             showsWindow: false, removed: mac.removedByHand, readsTrash: { false }, ring: ring)
         dock.settingsChanged()
         return dock
@@ -290,6 +292,105 @@ struct DockTests {
         }
     }
 
+    private static let notes = "/System/Applications/Notes.app"
+    private func window(_ id: UInt32, _ title: String, isMinimized: Bool = false, app: String = notes)
+        -> AppWindow
+    {
+        AppWindow(
+            id: id, process: 1, app: app, title: title, size: CGSize(width: 800, height: 480),
+            isMinimized: isMinimized)
+    }
+    private static let running = [
+        DockTile.Program(bundleID: "com.apple.Notes", path: notes),
+        DockTile.Program(bundleID: "com.apple.iCal", path: "/System/Applications/Calendar.app"),
+    ]
+    private func wait(until done: () -> Bool) async {
+        for _ in 0..<400 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @Test func minimisedWindowsLieBesideTheTrash() async throws {
+        windows.all = [window(1, "One", isMinimized: true), window(2, "Two"), window(3, "Three")]
+        let dock = make(programs: Self.running)
+        func shown() -> [String] { dock.tiles.filter { $0.id.hasPrefix("window") }.map(\.title) }
+        await wait { shown() == ["One"] }
+        #expect(shown() == ["One"])
+        let trash = try #require(dock.tiles.firstIndex { $0.kind == .trash })
+        #expect(dock.tiles[trash - 1].id == "window 1")
+        // Told by the app, and the older one keeps its place.
+        windows.minimize(3, true)
+        await wait { shown().count == 2 }
+        #expect(shown() == ["One", "Three"])
+        // It can't be dragged out or into the kept items.
+        let count = dock.items.count
+        dock.drag("window 1", by: -200)
+        dock.drop(isFar: false)
+        dock.drag("window 1", by: 0)
+        dock.drop(isFar: true)
+        #expect(dock.items.count == count && shown().count == 2)
+        // A click brings it back.
+        dock.click(try #require(dock.tiles.first { $0.id == "window 1" }))
+        await wait { shown() == ["Three"] }
+        #expect(shown() == ["Three"])
+        store.edit { $0.settings.dock.showsMinimized = false }
+        dock.settingsChanged()
+        #expect(shown().isEmpty && !windows.isFollowed)
+        dock.stop()
+    }
+
+    @Test func windowsOfAnApp() async throws {
+        windows.all = [window(1, "One", isMinimized: true), window(2, "Two")]
+        let dock = make(programs: Self.running)
+        let notes = try #require(dock.tiles.first { $0.bundleID == "com.apple.Notes" })
+        let found = await dock.windows(of: notes)
+        #expect(found.map(\.id) == [2, 1])
+        await dock.takePictures(of: found, app: Self.notes)
+        #expect(dock.windowPictures.keys.sorted() == [2])
+        // One that is minimised keeps the last picture, and it goes with its window.
+        windows.minimize(2, true)
+        await wait { dock.minimized.count == 2 }
+        await dock.takePictures(of: windows.all, app: Self.notes)
+        #expect(dock.windowPictures.keys.sorted() == [2])
+        // Pictures of another app stay.
+        let other = "/System/Applications/Calendar.app"
+        await dock.takePictures(of: [window(9, "Nine", app: other)], app: other)
+        await dock.end(try #require(dock.window(2)))
+        await wait { dock.minimized.count == 1 }
+        await dock.takePictures(of: windows.all, app: Self.notes)
+        #expect(dock.windowPictures.keys.sorted() == [9])
+        // Never more than a few.
+        await dock.takePictures(of: (100..<200).map { window($0, "W") }, app: Self.notes)
+        #expect(dock.windowPictures.count == 40 && dock.windowPictures[199] != nil)
+        store.edit { $0.settings.dock.showsPreviews = false }
+        let none = await dock.windows(of: notes)
+        dock.settingsChanged()
+        #expect(none.isEmpty && dock.windowPictures.isEmpty)
+        dock.stop()
+        #expect(!windows.isFollowed && dock.windowPictures.isEmpty)
+    }
+
+    @Test func anAppInFrontIsRememberedNowAndThen() async {
+        var time = Date.now
+        windows.all = [window(1, "One")]
+        let dock = make(programs: Self.running, now: { time })
+        dock.rememberWindows(of: Self.notes)
+        await wait { windows.pictured.count == 1 }
+        #expect(windows.pictured == [1])
+        dock.rememberWindows(of: Self.notes)
+        try? await Task.sleep(for: .seconds(1.1))
+        #expect(windows.pictured.count == 1)
+        time += 11
+        // Only passing by.
+        dock.rememberWindows(of: Self.notes)
+        dock.rememberWindows(of: "/other")
+        try? await Task.sleep(for: .seconds(1.1))
+        #expect(windows.pictured.count == 1)
+        windows.canTakePictures = false
+        dock.rememberWindows(of: Self.notes)
+        try? await Task.sleep(for: .seconds(1.1))
+        #expect(windows.pictured.count == 1)
+        dock.stop()
+    }
+
     /// With real windows.
     @Test func cardsOpenGrowAndClose() async throws {
         store.edit {
@@ -303,16 +404,14 @@ struct DockTests {
         tools.start()
         defer { tools.stop() }
         let dock = Dock(
-            settings: store, tools: tools, apple: apple, power: FakePower(), programs: { [] },
+            settings: store, tools: tools, apple: apple, power: FakePower(), windows: windows,
+            programs: { [] },
             removed: mac.removedByHand, readsTrash: { false }, ring: {})
         dock.settingsChanged()
         func card() -> DockPanel? {
             NSApplication.shared.windows.lazy.compactMap { $0 as? DockPanel }.first {
                 $0.canBecomeKey && $0.isVisible
             }
-        }
-        func wait(until done: () -> Bool) async {
-            for _ in 0..<400 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
         }
         let timer = try #require(dock.tiles.first { $0.kind == .widget(.timer) })
         dock.click(timer)
@@ -343,6 +442,40 @@ struct DockTests {
         dock.stop()
     }
 
+    /// The windows above an icon, with the real panel.
+    @Test func previewsOpenAndClose() async throws {
+        store.edit { $0.settings.dock.hiding = .never }
+        windows.all = [window(1, "One"), window(2, "Two")]
+        let screen = try #require(NSScreen.screens.first)
+        let away = NSPoint(x: screen.frame.midX, y: screen.frame.maxY - 100)
+        var mouse = away
+        let dock = Dock(
+            settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
+            programs: { Self.running }, mouse: { mouse }, removed: mac.removedByHand,
+            readsTrash: { false }, ring: {})
+        dock.settingsChanged()
+        func panel() -> NSWindow? {
+            NSApplication.shared.windows.first { $0 is DockPanel && $0.isVisible && $0.level == .popUpMenu }
+        }
+        let notes = try #require(dock.tiles.firstIndex { $0.bundleID == "com.apple.Notes" })
+        let x = dock.layout.slots[notes].middle
+        mouse = NSPoint(x: screen.frame.midX + x, y: screen.visibleFrame.minY + 25)
+        dock.point(at: x)
+        // Only after a moment.
+        #expect(panel() == nil)
+        await wait { panel() != nil && dock.windowPictures.count == 2 }
+        let shown = try #require(panel())
+        #expect(shown.frame.width > 2 * DockPreviews.card.width && dock.windowPictures.count == 2)
+        // The pointer may go up to the windows, also after the regular looks at it.
+        mouse = NSPoint(x: shown.frame.midX, y: shown.frame.midY)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(panel() != nil && dock.isWanted)
+        mouse = away
+        await wait { panel() == nil }
+        #expect(panel() == nil && !dock.isWanted)
+        dock.stop()
+    }
+
     // MARK: Off means off
 
     private struct WeakTool { weak var tool: Dock? }
@@ -353,7 +486,8 @@ struct DockTests {
         let host = ToolHost(settings: store) { [self] _, settings in
             // With its real windows, far below a second each.
             Dock(
-                settings: settings, tools: nil, apple: apple, power: FakePower(), programs: { [] },
+                settings: settings, tools: nil, apple: apple, power: FakePower(), windows: windows,
+                programs: { [] },
                 removed: mac.removedByHand, readsTrash: { false }, ring: {})
         }
         func wait(until done: () -> Bool) async {
@@ -366,7 +500,7 @@ struct DockTests {
             ]
         }
         host.start()
-        let windows = NSApplication.shared.windows.count
+        let before = NSApplication.shared.windows.count
         var held: [WeakTool] = []
         for _ in 0..<100 {
             store.edit { $0.settings.dock.isOn = true }
@@ -379,11 +513,11 @@ struct DockTests {
         #expect(held.count == 100)
         #expect(held.indices.filter { held[$0].tool != nil } == [])
         #expect(!apple.isHidden)
-        await wait { NSApplication.shared.windows.count < windows + 20 }
+        await wait { NSApplication.shared.windows.count < before + 20 }
         let kinds = Dictionary(grouping: NSApplication.shared.windows) {
             "\(type(of: $0)) visible \($0.isVisible)"
         }.mapValues(\.count)
-        #expect(NSApplication.shared.windows.count < windows + 20, "\(kinds)")
+        #expect(NSApplication.shared.windows.count < before + 20, "\(kinds)")
         host.stop()
     }
 
@@ -435,6 +569,11 @@ struct DockTests {
                     widget(.microphone), DockItem(.split),
                 ]
         }
+        windows.all = [
+            window(1, "Shopping list"), window(2, "A very long title of a note about the next journey"),
+            window(3, "Old ideas", isMinimized: true),
+            window(4, "", isMinimized: true, app: "/System/Applications/Calendar.app"),
+        ]
         let tools = ToolHost.standIns(settings: store)
         tools.start()
         defer { tools.stop() }
@@ -444,16 +583,22 @@ struct DockTests {
             store.edit { $0.settings.dock.hover = hover }
             let dock = Dock(
                 settings: store, tools: tools, apple: apple, power: FakePower(),
-                programs: {
-                    [DockTile.Program(bundleID: "com.apple.iCal", path: "/System/Applications/Calendar.app")]
-                },
+                windows: windows,
+                programs: { Self.running },
                 showsWindow: false, removed: mac.removedByHand, readsTrash: { true }, ring: {})
             dock.settingsChanged()
+            let shownWindows = await dock.windows(
+                of: try #require(dock.tiles.first { $0.path == Self.notes }))
+            await dock.takePictures(of: shownWindows, app: Self.notes)
             for _ in 0..<200 where dock.stacks.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
             if ["rise", "grow"].contains(name) { dock.point(at: dock.layout.slots[6].middle) }
             if name == "drag" { dock.drag("widget clock", by: 330) }
             try await draw(name, DockView(dock: dock), NSSize(width: 1400, height: 130))
             if name == "rest" {
+                try await draw(
+                    "previews",
+                    DockPreviews(
+                        dock: dock, windows: shownWindows, room: 1200, choose: { _ in }, end: { _ in }))
                 for widget in DockWidget.allCases where widget != .mirror {
                     if widget == .timer { dock.startCountdown(minutes: 25) }
                     try await draw("card-\(widget.rawValue)", DockCard(dock: dock, widget: widget))

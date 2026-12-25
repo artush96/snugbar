@@ -33,8 +33,15 @@ Measured with its real windows on 27.3.1: 0.08 % processor while visible, withou
 
 **Not tried yet:** hiding the real Dock of the Mac, badges while it is hidden, Stage Manager, full screen, a second screen.
 
-Open: files dropped on a folder are not moved into it; minimised windows show only through their app; left and right side; every screen;
-window previews; more widgets.
+**Windows** (`AppWindows`, `DockPreviews`): resting on a running app shows its windows; a click goes there, the cross closes one. Minimised windows lie
+in front of the Trash. Apps tell us when one is minimised. Titles need the permission of the trackpad, pictures need Screen Recording.
+
+Tried on 27.3.1: reading an app 20 to 50 ms, a picture about 120 ms. A window that Stage Manager put aside can't be pictured: the public way gives it
+small and tilted, the private one empty. So the last good picture is remembered when the app is in front. With Stage Manager on,
+minimising only puts a window aside, and it is never reported as minimised, so none can lie in the Dock then.
+Minimised windows without Stage Manager are only tested with stand-ins. Windows on other spaces are not in the list.
+
+Open: files dropped on a folder are not moved into it; left and right side; every screen; more widgets.
 
 ## Why it comes last
 Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this

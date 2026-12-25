@@ -13,6 +13,16 @@ enum Permission {
         if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
     }
 
+    /// For pictures of windows.
+    static var canSeeScreen: Bool { CGPreflightScreenCaptureAccess() }
+
+    /// Call only from a button: this adds Snugbar to the list and opens System Settings.
+    static func requestScreen() {
+        CGRequestScreenCaptureAccess()
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
+    }
+
     /// Shows which folders each app may open.
     static func openFolders() {
         let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"

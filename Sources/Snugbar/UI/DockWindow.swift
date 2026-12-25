@@ -30,6 +30,13 @@ final class DockWindow {
     /// Whose card is open.
     private var cardOf: String?
     private var clicks: [Any] = []
+    private static let previewWait: Duration = .milliseconds(450)
+    private var previews: DockPanel?
+    /// Whose windows are shown, or will be when the pointer stays.
+    private var previewOf: String?
+    private var previewing: Task<Void, Never>?
+    /// It was clicked, so its windows don't come again until the pointer was elsewhere.
+    private var quietTile: String?
     /// Of the icon in the menu bar whose card is open. Its own click closes the card.
     private weak var anchorWindow: NSWindow?
     private var isClosed = false
@@ -46,6 +53,7 @@ final class DockWindow {
 
     func close() {
         isClosed = true
+        closePreviews()
         closeCard()
         following?.invalidate()
         following = nil
@@ -96,6 +104,7 @@ final class DockWindow {
             edgePanel.setFrame(
                 CGRect(x: frame.minX, y: floor, width: frame.width, height: Self.edge), display: true)
         }
+        updatePreviews()
         updateLabel()
         follow()
         // Its widget was taken out, or its tool was turned off.
@@ -128,7 +137,9 @@ final class DockWindow {
     }
 
     private func updateLabel() {
-        guard isShown, card == nil, let index = dock.hovered, dock.tiles.indices.contains(index) else {
+        guard isShown, card == nil, previews == nil, let index = dock.hovered,
+            dock.tiles.indices.contains(index)
+        else {
             labelled = nil
             return label.orderOut(nil)
         }
@@ -174,12 +185,114 @@ final class DockWindow {
         following = timer
     }
 
-    func checkPointer() { if !panel.frame.contains(NSEvent.mouseLocation) { dock.point(at: nil) } }
+    func checkPointer() {
+        let pointer = dock.mouse()
+        // The windows above an icon belong to the Dock.
+        guard !panel.frame.contains(pointer), previews?.frame.contains(pointer) != true else { return }
+        dock.point(at: nil)
+    }
 
     func pointerMoved() {
-        let pointer = NSEvent.mouseLocation
+        let pointer = dock.mouse()
         guard panel.frame.contains(pointer) else { return dock.point(at: nil) }
         dock.point(at: pointer.x - panel.frame.midX)
+    }
+
+    // MARK: Previews
+
+    private func updatePreviews() {
+        let tile = dock.hovered.flatMap { dock.tiles.indices.contains($0) ? dock.tiles[$0] : nil }
+        if tile?.id != quietTile { quietTile = nil }
+        guard let tile, isShown, card == nil, quietTile == nil, tile.kind == .app, tile.isRunning,
+            dock.options.showsPreviews
+        else { return closePreviews() }
+        guard previewOf != tile.id else { return }
+        // From one icon to the next it goes without waiting.
+        let waits = previews == nil
+        previewing?.cancel()
+        previewOf = tile.id
+        previewing = Task { [weak self] in
+            if waits { try? await Task.sleep(for: Self.previewWait) }
+            guard !Task.isCancelled else { return }
+            await self?.loadPreviews(tile)
+        }
+    }
+
+    private func loadPreviews(_ tile: DockTile) async {
+        let windows = await dock.windows(of: tile)
+        guard !Task.isCancelled, !isClosed, previewOf == tile.id else { return }
+        guard !windows.isEmpty else {
+            previews?.close()
+            previews = nil
+            return updateLabel()
+        }
+        showPreviews(windows, tile)
+        await dock.takePictures(of: windows, app: tile.path)
+    }
+
+    private func showPreviews(_ windows: [AppWindow], _ tile: DockTile) {
+        guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }), let screen else { return }
+        let host = FirstClickView(
+            rootView: AnyView(
+                DockPreviews(
+                    dock: dock, windows: windows, room: screen.frame.width - 4 * Theme.Space.large,
+                    choose: { [weak self] window in
+                        self?.quietPreviews(tile.id)
+                        self?.dock.bringUp(window)
+                    },
+                    end: { [weak self] window in
+                        guard let self else { return }
+                        self.previewing?.cancel()
+                        self.previewing = Task { [weak self] in
+                            await self?.dock.end(window)
+                            guard !Task.isCancelled else { return }
+                            await self?.loadPreviews(tile)
+                        }
+                    })))
+        host.sizingOptions = .intrinsicContentSize
+        let size = host.fittingSize
+        let shown = previews ?? DockPanel()
+        shown.contentView = host
+        let middle = panel.frame.midX + dock.layout.slots[index].middle
+        let area = screen.visibleFrame
+        shown.setFrame(
+            CGRect(
+                x: min(max(middle - size.width / 2, area.minX), max(area.maxX - size.width, area.minX)),
+                y: floor + DockView.below + DockView.barHeight(dock.layout.icon)
+                    + lift(dock.layout.icon),
+                width: size.width, height: size.height), display: true)
+        shown.level = .popUpMenu
+        shown.orderFrontRegardless()
+        previews = shown
+        updateLabel()
+    }
+
+    /// Room for the icon under the pointer.
+    private func lift(_ icon: CGFloat) -> CGFloat {
+        switch dock.options.hover {
+        case .rise: DockView.rise
+        case .grow: icon * DockLayout.growth
+        case .none: 0
+        }
+    }
+
+    /// Until the pointer was on another icon.
+    func quietPreviews(_ tile: String?) {
+        quietTile = tile
+        closePreviews()
+    }
+
+    private func closePreviews() {
+        previewing?.cancel()
+        previewing = nil
+        previewOf = nil
+        guard let previews else { return }
+        self.previews = nil
+        previews.orderOut(nil)
+        previews.contentView = nil
+        previews.close()
+        // The pointer may have been over the windows and not over the Dock.
+        checkPointer()
     }
 
     // MARK: Cards
@@ -187,6 +300,7 @@ final class DockWindow {
     /// Above an icon of the Dock or below one of the menu bar, and never outside of the screen.
     private func open(_ view: some View, for tile: DockTile, from anchor: DockAnchor, isFan: Bool = false) {
         closeCard()
+        closePreviews()
         let host = FirstClickView(rootView: AnyView(view))
         // Its window is resized here and not by AppKit, which would keep the upper side.
         host.sizingOptions = .intrinsicContentSize
@@ -343,6 +457,7 @@ final class DockWindow {
 
     private func show(_ menu: NSMenu, over tile: DockTile, from anchor: DockAnchor) {
         closeCard()
+        quietPreviews(tile.id)
         switch anchor {
         case .dock:
             guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return }
@@ -424,6 +539,10 @@ final class DockWindow {
             menu.autoenablesItems = false
         case .widget(let widget) where widget != .mirror:
             menu.add(Strings.dockOpenCard) { [dock] in dock.showCard(tile, from: anchor) }
+        case .window(let id):
+            guard let window = dock.window(id) else { return }
+            menu.add(Strings.dockOpen) { [dock] in dock.bringUp(window) }
+            menu.add(Strings.dockCloseWindow) { [dock] in Task { await dock.end(window) } }
         case .widget, .space, .line, .split: break
         }
     }
@@ -574,6 +693,7 @@ final class DockHost: NSView {
         let point = convert(event.locationInWindow, from: nil)
         pressed = tile(at: point).map { ($0, NSEvent.mouseLocation) }
         owner?.closeCard(unlessOf: pressed?.tile)
+        owner?.quietPreviews(pressed?.tile.id)
         endHold()
         guard let tile = pressed?.tile else { return }
         let timer = Timer(timeInterval: Self.holding, repeats: false) { [weak self] _ in

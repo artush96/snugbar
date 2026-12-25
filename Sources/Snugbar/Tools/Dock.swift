@@ -8,6 +8,9 @@ import SnugbarCore
 final class Dock: Tool {
     private static let lookEvery: TimeInterval = 4
     private static let badgesEvery = 2
+    private static let mostPictures = 40
+    private static let rememberEvery: TimeInterval = 10
+    private static let rememberWait: Duration = .milliseconds(900)
     private static let longestLaunch: TimeInterval = 12
 
     private(set) var tiles: [DockTile] = []
@@ -17,6 +20,9 @@ final class Dock: Tool {
     /// The newest files of the folders that are shown as a stack.
     private(set) var stacks: [String: [NSImage]] = [:]
     private(set) var badges: [String: String] = [:]
+    private(set) var minimized: [AppWindow] = []
+    /// The last good picture of a window. Only in memory, and only as long as the window is there.
+    private(set) var windowPictures: [UInt32: NSImage] = [:]
     /// Apps that were clicked and are still starting.
     private(set) var starting: Set<String> = []
     private(set) var countdown = Countdown()
@@ -37,11 +43,20 @@ final class Dock: Tool {
     @ObservationIgnored private let power: any PowerReading
     @ObservationIgnored private let programs: @MainActor () -> [DockTile.Program]
     @ObservationIgnored private let now: () -> Date
+    /// Where the pointer is on the screen.
+    @ObservationIgnored let mouse: () -> NSPoint
     @ObservationIgnored private let showsWindow: Bool
     @ObservationIgnored private let ring: (() -> Void)?
     @ObservationIgnored private let message = MessagePanel()
     @ObservationIgnored private let readsTrash: () -> Bool
     @ObservationIgnored let removed: RemovedFiles
+    @ObservationIgnored private let windows: any WindowReading
+    @ObservationIgnored private var isFollowing = false
+    @ObservationIgnored private var pictureOwners: [UInt32: String] = [:]
+    /// The oldest first.
+    @ObservationIgnored private var pictureAges: [UInt32] = []
+    @ObservationIgnored private var remembered: [String: Date] = [:]
+    @ObservationIgnored private var remembering: Task<Void, Never>?
     @ObservationIgnored private var window: DockWindow?
     @ObservationIgnored private var icons: DockBarIcons?
     @ObservationIgnored private let watcher = FolderWatcher()
@@ -62,14 +77,17 @@ final class Dock: Tool {
     init(
         settings: ConfigStore, tools: ToolHost?, apple: any AppleDocking = AppleDock(),
         power: any PowerReading = PowerReader(),
+        windows: any WindowReading = AppWindows(),
         programs: @escaping @MainActor () -> [DockTile.Program] = Dock.running,
-        now: @escaping () -> Date = { .now }, showsWindow: Bool = true,
+        now: @escaping () -> Date = { .now },
+        mouse: @escaping () -> NSPoint = { NSEvent.mouseLocation }, showsWindow: Bool = true,
         removed: RemovedFiles = RemovedFiles(
             file: ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Dock/removed.json"),
             most: 5, finder: FinderTrash.move, byHand: true),
         readsTrash: @escaping () -> Bool = { FinderTrash.isFull() }, ring: (() -> Void)? = nil
     ) {
         self.removed = removed
+        self.windows = windows
         self.readsTrash = readsTrash
         self.settings = settings
         self.tools = tools
@@ -77,6 +95,7 @@ final class Dock: Tool {
         self.power = power
         self.programs = programs
         self.now = now
+        self.mouse = mouse
         self.showsWindow = showsWindow
         self.ring = ring
         battery = power.battery
@@ -118,6 +137,8 @@ final class Dock: Tool {
             icons = DockBarIcons(dock: self)
         }
         followStacks()
+        followWindows()
+        if !options.showsPreviews { forgetPictures() }
         place()
         look()
         followTimer()
@@ -134,6 +155,9 @@ final class Dock: Tool {
         (looking, ending) = (nil, nil)
         glance(false)
         power.stop()
+        windows.stop()
+        remembering?.cancel()
+        forgetPictures()
         watcher.stop()
         icons?.stop()
         icons = nil
@@ -173,7 +197,14 @@ final class Dock: Tool {
     func refresh() {
         guard !isStopped else { return }
         let running = programs()
-        let found = DockTile.all(items: items, running: running, isReady: isReady)
+        // An app that ended takes its windows along.
+        let gone = minimized.filter { window in !running.contains { $0.path == window.app } }
+        if !gone.isEmpty { minimized.removeAll(where: gone.contains) }
+        for (id, app) in pictureOwners where !running.contains(where: { $0.path == app }) {
+            forgetPicture(id)
+        }
+        let found = DockTile.adding(
+            minimized, to: DockTile.all(items: items, running: running, isReady: isReady))
         let inBar = DockTile.inMenuBar(items: items, running: running, isReady: isReady)
         if barTiles != inBar { barTiles = inBar }
         for tile in found where tile.isRunning { starting.remove(tile.id) }
@@ -210,6 +241,123 @@ final class Dock: Tool {
         }
     }
 
+    // MARK: Windows
+
+    var canTakePictures: Bool { windows.canTakePictures }
+
+    private func followWindows() {
+        guard options.showsMinimized != isFollowing else { return }
+        isFollowing = options.showsMinimized
+        guard isFollowing else {
+            windows.stop()
+            minimized = []
+            return refresh()
+        }
+        followNewApps()
+        for app in programs() { readMinimized(of: app.path) }
+    }
+
+    private func followNewApps() {
+        guard isFollowing, !isStopped else { return }
+        windows.follow { [weak self] app in
+            Task {
+                // Until the window has arrived.
+                try? await Task.sleep(for: .milliseconds(400))
+                self?.readMinimized(of: app)
+            }
+        }
+    }
+
+    func readMinimized(of app: String) {
+        Task { [weak self, windows] in
+            let found = await windows.windows(of: app)
+            guard let self, !self.isStopped, self.isFollowing else { return }
+            self.take(found, of: app)
+        }
+    }
+
+    private func take(_ found: [AppWindow], of app: String) {
+        // Those that were there keep their place, a new one comes last.
+        let new = found.filter(\.isMinimized)
+        let kept = minimized.compactMap { old in
+            old.app == app ? new.first { $0.id == old.id } : old
+        }
+        let all = kept + new.filter { window in !kept.contains { $0.id == window.id } }
+        guard all != minimized else { return }
+        minimized = all
+        refresh()
+    }
+
+    /// - Returns: the windows of an app, the ones on the screen first.
+    func windows(of tile: DockTile) async -> [AppWindow] {
+        guard options.showsPreviews, tile.kind == .app, tile.isRunning, windows.canRead else { return [] }
+        let found = await windows.windows(of: tile.path)
+        guard !isStopped else { return [] }
+        if isFollowing { take(found, of: tile.path) }
+        return found.filter { !$0.isMinimized } + found.filter(\.isMinimized)
+    }
+
+    /// - Parameter found: every window of the app.
+    func takePictures(of found: [AppWindow], app: String) async {
+        // Pictures of windows that are gone are no use to anyone.
+        let known = Set(found.map(\.id))
+        for id in pictureOwners.keys where pictureOwners[id] == app && !known.contains(id) {
+            forgetPicture(id)
+        }
+        await windows.pictures(of: found) { [weak self] id, picture in
+            guard let self, !self.isStopped, self.options.showsPreviews else { return }
+            self.forgetPicture(id)
+            self.pictureOwners[id] = app
+            self.pictureAges.append(id)
+            self.windowPictures[id] = picture
+            if self.pictureAges.count > Self.mostPictures { self.forgetPicture(self.pictureAges[0]) }
+        }
+    }
+
+    private func forgetPictures() {
+        for id in pictureAges { forgetPicture(id) }
+        remembered = [:]
+    }
+
+    private func forgetPicture(_ id: UInt32) {
+        pictureOwners[id] = nil
+        pictureAges.removeAll { $0 == id }
+        if windowPictures[id] != nil { windowPictures[id] = nil }
+    }
+
+    /// macOS gives no good picture of a window that was minimised or that Stage Manager put aside. So it is taken while the
+    /// window is in front, not more often than needed.
+    func rememberWindows(of app: String) {
+        guard options.showsPreviews, windows.canTakePictures, windows.canRead,
+            now().timeIntervalSince(remembered[app] ?? .distantPast) > Self.rememberEvery
+        else { return }
+        remembering?.cancel()
+        remembering = Task { [weak self, windows] in
+            // Until it stands still. Someone who only passes by costs nothing.
+            try? await Task.sleep(for: Self.rememberWait)
+            guard !Task.isCancelled else { return }
+            let found = await windows.windows(of: app)
+            guard let self, !Task.isCancelled, !self.isStopped else { return }
+            self.remembered[app] = self.now()
+            await self.takePictures(of: found, app: app)
+        }
+    }
+
+    func bringUp(_ window: AppWindow) {
+        Task {
+            await windows.bringUp(window)
+            readMinimized(of: window.app)
+        }
+    }
+
+    func end(_ window: AppWindow) async {
+        await windows.close(window)
+        try? await Task.sleep(for: .milliseconds(300))
+        if isFollowing { readMinimized(of: window.app) }
+    }
+
+    func window(_ id: UInt32) -> AppWindow? { minimized.first { $0.id == id } }
+
     private func listen() {
         let space = NSWorkspace.shared.notificationCenter
         func on(
@@ -229,6 +377,7 @@ final class Dock: Tool {
         ] {
             on(space, name) {
                 $0.refresh()
+                $0.followNewApps()
                 $0.look()
             }
         }
@@ -237,6 +386,12 @@ final class Dock: Tool {
             NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
         ] {
             on(space, name) { $0.look() }
+        }
+        on(space, NSWorkspace.didActivateApplicationNotification) {
+            guard let app = NSWorkspace.shared.frontmostApplication, app.activationPolicy == .regular,
+                let path = app.bundleURL.map(Files.plain)
+            else { return }
+            $0.rememberWindows(of: path)
         }
         on(.default, NSApplication.didChangeScreenParametersNotification) { $0.place() }
         on(.default, NSMenu.didBeginTrackingNotification) { $0.openMenus += 1 }
@@ -281,6 +436,11 @@ final class Dock: Tool {
             isShown && shows(.activity) || barTiles.contains { $0.kind == .widget(.activity) })
         let isFull = readsTrash()
         if isTrashFull != isFull { isTrashFull = isFull }
+        if turns % Self.badgesEvery == 1, isFollowing {
+            followNewApps()
+            // One can also be closed while it is minimised, and nobody tells us.
+            for app in Set(minimized.map(\.app)) { readMinimized(of: app) }
+        }
         let readsBadges = options.showsBadges && isShown && turns % Self.badgesEvery == 1
         if !options.showsBadges, !badges.isEmpty { badges = [:] }
         let readsWindows = options.hiding == .smart
@@ -480,6 +640,7 @@ final class Dock: Tool {
         case .folder: window?.showFolder(tile, from: anchor)
         case .trash: FinderTrash.open()
         case .widget(let widget): click(widget, tile, from: anchor)
+        case .window(let id): if let window = window(id) { bringUp(window) }
         case .space, .line, .split: break
         }
     }

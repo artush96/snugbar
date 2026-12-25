@@ -107,6 +107,13 @@ struct DockTileView: View {
                 .accessibilityValue(dock.badges[tile.path] ?? "")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { dock.click(tile) }
+        case .window(let id):
+            DockWindowPicture(tile: tile, picture: dock.windowPictures[id])
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(DockPictures.name(of: tile))
+                .accessibilityValue(Strings.dockMinimised)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { dock.click(tile) }
         case .space, .split: Color.clear.accessibilityHidden(true)
         case .line:
             RoundedRectangle(cornerRadius: 1).fill(.primary.opacity(0.25)).frame(width: 1, height: side * 0.8)
@@ -250,9 +257,13 @@ enum DockPictures {
         if tile.kind == .trash {
             return NSImage(named: isTrashFull ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage()
         }
-        if let known = cache.object(forKey: tile.path as NSString) { return known }
-        let picture = NSWorkspace.shared.icon(forFile: tile.path)
-        cache.setObject(picture, forKey: tile.path as NSString)
+        return icon(at: tile.path)
+    }
+
+    static func icon(at path: String) -> NSImage {
+        if let known = cache.object(forKey: path as NSString) { return known }
+        let picture = NSWorkspace.shared.icon(forFile: path)
+        cache.setObject(picture, forKey: path as NSString)
         return picture
     }
 
@@ -261,10 +272,14 @@ enum DockPictures {
         case .trash: return Strings.dockTrash
         case .widget(let widget): return Strings.title(of: widget)
         case .space, .line, .split: return ""
-        case .app, .folder:
-            let name = FileManager.default.displayName(atPath: tile.path)
-            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        case .window: return tile.title.isEmpty ? name(ofApp: tile.path) : tile.title
+        case .app, .folder: return name(ofApp: tile.path)
         }
+    }
+
+    static func name(ofApp path: String) -> String {
+        let name = FileManager.default.displayName(atPath: path)
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
 }
 
