@@ -98,6 +98,9 @@ struct ConfigStoreTests {
         try Data(old.utf8).write(to: file)
         let store = ConfigStore(file: file)
         #expect(store.configuration.layouts.map(\.name) == ["Mine", Strings.controlPad])
+        // Only new users start with it on.
+        #expect(store.configuration.alwaysOnLayout == nil)
+        #expect(Configuration.starter.alwaysOnLayout?.name == Strings.controlPad)
         #expect(store.settings.alwaysOn == nil)
         store.flush()
         #expect(ConfigStore(file: file).configuration == store.configuration)

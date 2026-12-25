@@ -4,7 +4,10 @@ import SnugbarCore
 extension Configuration {
     @MainActor static let starter: Configuration = {
         do {
-            return try Configuration(layouts: [.controlPad, .everyday, .editing])
+            var settings = AppSettings()
+            // Works at once. Old settings files without it keep it off.
+            settings.alwaysOn = PadLayout.controlPad.id
+            return try Configuration(layouts: [.controlPad, .everyday, .editing], settings: settings)
         } catch {
             preconditionFailure("The starter layouts must be valid")
         }

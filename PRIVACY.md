@@ -5,7 +5,7 @@ version. A website button opens your browser.
 
 | What | How Snugbar uses it |
 |---|---|
-| Finger positions | Read while you hold the key, or all the time if you turn on **Always on**. Never stored. |
+| Finger positions | Read while you hold the key, or all the time while **Always on** is on. It is on at the start; turn it off under Settings > Pad. Never stored. |
 | Key presses | Snugbar notices that a key was pressed, to end a hold and to ignore touches while you type. It never looks at which one, except for modifier keys such as Command. When you record a shortcut in Snugbar's own window, it saves the keys you press. **Show keys** is the exception, see below. |
 | Keys while Show keys is running | Only after you start **Show keys**, and with a red sign in the menu bar. Keys stay in memory until they leave the screen. If you start a recording, shortcuts, or every key if you choose that, are written with the time to `Snugbar keys.txt` in the folder you chose, as plain text. Only your Mac account can read it, but it isn't encrypted. Text you type can hold passwords in fields that aren't marked as password fields. Marked ones are never shown or written. It ends by itself after at most 4 hours, and when your Mac sleeps or is locked. |
 | What is playing | Only the position and length, when you use a media time slider. Never the title. Never stored. |

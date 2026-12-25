@@ -19,7 +19,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   date, and never link to them from a public file. Pictures of the README are in `.github/images`.
 
 ## Hard constraints
-- Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
+- Read the trackpad only while the key is held, or while Always on is on (the start setting for new users). Never log or store key codes, touch positions or app names.
   Exceptions, each in a file of its own: the app a clipboard copy came from; `DeviceWatch` (who used the microphone or camera)
   and `Uninstaller` (installed apps), both deleted when the tool goes off; and the recording of `ShowKeys`.
   File names are kept only in the diary of `FolderRules` and the shelf of `Notch`, never logged, and deleted the same way.
