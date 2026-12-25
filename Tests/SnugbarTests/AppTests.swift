@@ -674,6 +674,23 @@ struct AppTests {
                     .frame(width: Theme.Size.notchBody.width, height: Theme.Size.notchBody.height),
                 to: folder.appending(path: "notch-\(card.rawValue).png"))
         }
+        // As they lie on the screen, over a colour that shows every gap.
+        let neck = CGSize(width: 185, height: 33.5)
+        try save(
+            VStack(spacing: Theme.Space.extraLarge) {
+                HStack(spacing: 0) {
+                    NotchSigns(signs: [.recording], end: nil).frame(height: neck.height)
+                    NotchNeck(isOpen: false, hasSigns: true).frame(width: neck.width, height: neck.height)
+                }
+                VStack(spacing: 0) {
+                    NotchNeck(isOpen: true, hasSigns: true)
+                        .frame(width: neck.width + 2 * Theme.Radius.notch, height: neck.height)
+                    NotchView(notch: notch)
+                        .frame(width: Theme.Size.notchBody.width, height: Theme.Size.notchBody.height)
+                }
+            }
+            .padding(Theme.Space.large).background(Theme.Palette.desktop),
+            to: folder.appending(path: "notch-joined.png"))
         try save(
             NotchSigns(signs: NotchSign.allCases, end: .now + 600).frame(height: 34),
             to: folder.appending(path: "notch-signs.png"))

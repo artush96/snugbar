@@ -1,13 +1,53 @@
 import SnugbarCore
 import SwiftUI
 
-/// Black like the dead space of the screen, with round corners below.
-struct NotchShape: View {
-    var radius = Theme.Radius.notch
+/// The dead space of the screen. Closed it has round corners, except where a sign goes on. Open it flows into the panel below.
+struct NotchNeck: View {
+    let isOpen: Bool
+    let hasSigns: Bool
 
     var body: some View {
-        UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
+        if isOpen {
+            NotchFlare(radius: Theme.Radius.notch).fill(Theme.Palette.notch)
+        } else {
+            UnevenRoundedRectangle(
+                bottomLeadingRadius: hasSigns ? 0 : Theme.Radius.notch,
+                bottomTrailingRadius: Theme.Radius.notch
+            )
             .fill(Theme.Palette.notch)
+        }
+    }
+}
+
+/// Follows what the notch does.
+struct LiveNotchNeck: View {
+    let notch: Notch
+    let place: NotchPlace
+
+    var body: some View {
+        NotchNeck(
+            isOpen: place.hasNotch && notch.openPlace == place,
+            hasSigns: place.hasNotch && !notch.signs.isEmpty)
+    }
+}
+
+/// Gets wider at the bottom in a curve to each side. The curves lie outside of the notch.
+struct NotchFlare: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.maxY - radius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.maxY), control: CGPoint(x: rect.maxX - radius, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + radius, y: rect.maxY - radius),
+            control: CGPoint(x: rect.minX + radius, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -95,7 +135,7 @@ struct NotchView: View {
         .padding(.horizontal, Theme.Space.large)
         .padding(.vertical, Theme.Space.medium)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(NotchShape(radius: Theme.Radius.pad))
+        .background(Theme.Palette.notch, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
         .environment(\.colorScheme, .dark)
     }
 

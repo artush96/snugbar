@@ -22,6 +22,8 @@ final class Notch: Tool {
     private(set) var battery: Battery?
     /// There is a screen where it can be.
     private(set) var hasPlace = false
+    /// The screen where it is open.
+    private(set) var openPlace: NotchPlace?
     var card = NotchCard.shelf {
         didSet { if card != oldValue, isOpen { cardChanged(from: oldValue) } }
     }
@@ -175,7 +177,7 @@ final class Notch: Tool {
             let signs = NotchPanel(sharesScreen: !options.hidesInScreenshots)
             signs.ignoresMouseEvents = true
             let spot = Spot(place: place, panel: panel, signs: signs)
-            let view = NotchDropView(content: NotchShape())
+            let view = NotchDropView(content: LiveNotchNeck(notch: self, place: place))
             connect(view, to: spot)
             view.onClick = { [weak self, weak spot] in if let spot { self?.open(spot) } }
             panel.contentView = view
@@ -271,7 +273,14 @@ final class Notch: Tool {
         body.contentView = view
         body.setFrame(spot.place.opened(Theme.Size.notchBody), display: true)
         body.orderFrontRegardless()
+        openPlace = spot.place
+        if spot.place.hasNotch {
+            // Room for the curves to both sides.
+            spot.panel.setFrame(
+                spot.place.closed.insetBy(dx: -Theme.Radius.notch, dy: 0), display: true)
+        }
         setOpen()
+        placeSigns()
     }
 
     /// Also used by tests, which have no window.
@@ -291,7 +300,10 @@ final class Notch: Tool {
         watchStats(false)
         copies = nil
         meeting = nil
+        if let openSpot { openSpot.panel.setFrame(openSpot.place.closed, display: true) }
         openSpot = nil
+        openPlace = nil
+        placeSigns()
         body?.orderOut(nil)
         // Its cards go, and with them everything they show.
         body?.contentView = nil
@@ -445,7 +457,8 @@ final class Notch: Tool {
     private func placeSigns() {
         let signs = signs
         for spot in spots where spot.place.hasNotch {
-            guard !signs.isEmpty else {
+            // Open, they would push the shape to one side.
+            guard !signs.isEmpty, spot !== openSpot else {
                 spot.signs.orderOut(nil)
                 spot.signs.contentView = nil
                 continue
