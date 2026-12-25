@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: model, runner: ActionRunner(copies: history, tools: tools), copies: history)
     private(set) lazy var tools = ToolHost(settings: model.store)
     private(set) lazy var history = HistoryController(settings: model.store, runner: ActionRunner())
+    private(set) lazy var versions = NewVersions(settings: model.store)
     private(set) lazy var permissionWindow = PermissionWindow { [weak self] in self?.start() }
     private(set) lazy var settingsWindow = SettingsWindow(
         model: model, history: history, tools: tools,
@@ -53,7 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.tools.isSuspended = $0
             },
             setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
-            allowAccess: { [weak self] in self?.permissionWindow.show() }))
+            allowAccess: { [weak self] in self?.permissionWindow.show() },
+            versions: versions))
     private var overlay: OverlayPanel?
     private var statusItem: StatusItem?
     private var toolIcons: ToolIcons?
@@ -83,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onUse = { [weak self] in self?.tools.keys?.zoneUsed($0) }
         history.allowAccess = { [weak self] in self?.permissionWindow.show() }
         statusItem = StatusItem(
-            model: model, history: history, tools: tools,
+            model: model, history: history, tools: tools, versions: versions,
             actions: StatusItem.Actions(
                 setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
                 allowAccess: { [weak self] in self?.permissionWindow.show() },
@@ -94,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let received = handover.take()
         start(with: received)
+        versions.start()
         hasStarted = true
         if CommandLine.arguments.contains(UpdateRun.done) { finishUpdate(received) }
         // Left hidden, for example by a power cut, and the Dock isn't used any more.
@@ -158,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.stop()
         history.stop()
         toolIcons?.stop()
+        versions.stop()
         if handover.isAsked {
             var next = tools.handOver()
             next.hadSettingsOpen = settingsWindow.isOpen

@@ -19,13 +19,18 @@ final class StatusItem: NSObject {
     private let model: PadModel
     private let history: HistoryController
     private let tools: ToolHost
+    private let versions: NewVersions?
     private let actions: Actions
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
-    init(model: PadModel, history: HistoryController, tools: ToolHost, actions: Actions) {
+    init(
+        model: PadModel, history: HistoryController, tools: ToolHost, versions: NewVersions? = nil,
+        actions: Actions
+    ) {
         self.model = model
         self.history = history
         self.tools = tools
+        self.versions = versions
         self.actions = actions
         super.init()
         item.button?.target = self
@@ -122,6 +127,9 @@ final class StatusItem: NSObject {
         let status = NSMenuItem(title: statusText, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
+        if let versions, let found = versions.found {
+            menu.addItem(ActionItem(Strings.updateGet(found.description), versions.openPage))
+        }
         if model.isEnabled {
             switch model.problem {
             case .needsPermission: menu.addItem(ActionItem(Strings.allowAccess + "…", actions.allowAccess))

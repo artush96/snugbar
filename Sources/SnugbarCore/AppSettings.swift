@@ -100,6 +100,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var leftEdge = EdgeSlider.off
     public var rightEdge = EdgeSlider.off
     public var menuIcon = MenuIcon.grid
+    /// Asks GitHub once a day. The only thing that uses the internet by itself.
+    public var looksForUpdates = false
     /// Tools with an icon of their own in the menu bar. The others are in the menu of Snugbar.
     public var ownIcons: Set<ToolID> = []
     public var toolLook = ToolLook.apps
@@ -137,6 +139,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
         menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
+        looksForUpdates = (try? values.decode(Bool.self, forKey: .looksForUpdates)) ?? looksForUpdates
         let icons = (try? values.decode([String].self, forKey: .ownIcons)) ?? []
         ownIcons = Set(icons.compactMap(ToolID.init)).intersection(ToolID.withOwnIcon)
         toolLook = (try? values.decode(ToolLook.self, forKey: .toolLook)) ?? toolLook

@@ -113,6 +113,85 @@ struct UpdateTests {
         third.stop()
     }
 
+    @Test func readsTheAnswerOfGitHub() {
+        func read(_ text: String, _ status: Int?) -> ReleaseAnswer {
+            GitHubReleases.read(Data(text.utf8), status: status)
+        }
+        #expect(read(#"{"tag_name": "v0.2.0", "html_url": "https://a.example"}"#, 200) == .latest("v0.2.0"))
+        #expect(read("{}", 404) == .nothing)
+        for status in [403, 500, nil] { #expect(read(#"{"tag_name": "v1"}"#, status) == .failed) }
+        #expect(read("<html>", 200) == .failed && read("{}", 200) == .failed)
+        let request = GitHubReleases.request
+        #expect(request.url?.scheme == "https" && request.url?.query() == nil && request.httpBody == nil)
+        #expect(request.value(forHTTPHeaderField: "User-Agent") == "Snugbar")
+    }
+
+    /// Answers without the network, and counts.
+    private actor FakeGitHub {
+        var answer = ReleaseAnswer.nothing
+        private(set) var asked = 0
+        func set(_ answer: ReleaseAnswer) { self.answer = answer }
+        func ask() -> ReleaseAnswer {
+            asked += 1
+            return answer
+        }
+    }
+
+    @Test func looksOnlyWhenAsked() async throws {
+        let store = ConfigStore(file: mac.data.appending(path: "config.json"))
+        let (gitHub, defaults) = (FakeGitHub(), temporaryDefaults())
+        var time = Date.now
+        func make(_ version: String = "0.1.0") -> NewVersions {
+            NewVersions(
+                settings: store, defaults: defaults, current: version, now: { time },
+                ask: { await gitHub.ask() })
+        }
+        // Off from the start: no timer. A click still asks, and leaves nothing behind.
+        #expect(!store.settings.looksForUpdates)
+        let versions = make()
+        versions.start()
+        #expect(versions.next == nil)
+        await versions.check()
+        #expect(versions.state == .nothing && versions.next == nil)
+        await gitHub.set(.latest("v0.2.0"))
+        await versions.check()
+        #expect(versions.found?.description == "0.2.0" && versions.next == nil)
+        #expect(defaults.object(forKey: "askedForUpdates") == nil)
+        versions.stop()
+
+        // On: at once, then a day later, also over a restart.
+        store.edit { $0.settings.looksForUpdates = true }
+        let second = make()
+        second.start()
+        #expect(second.next.map { $0.timeIntervalSinceNow < 1 } == true)
+        await second.check()
+        second.stop()
+        #expect(second.next == nil)
+        time += 3600
+        let third = make()
+        third.start()
+        #expect(third.found?.description == "0.2.0")
+        #expect(third.next.map { $0.timeIntervalSinceNow > 22 * 3600 } == true)
+        // Without a connection what was found stays, and it asks again sooner. A strange answer counts the same.
+        for answer in [ReleaseAnswer.failed, .latest("nightly; rm")] {
+            await gitHub.set(answer)
+            await third.check()
+            #expect(third.state == .failed && third.found != nil)
+            #expect(third.next.map { $0.timeIntervalSinceNow < 3700 } == true)
+        }
+        third.stop()
+        // The new version doesn't offer itself.
+        let updated = make("0.2.0")
+        updated.start()
+        #expect(updated.found == nil)
+        store.edit { $0.settings.looksForUpdates = false }
+        for _ in 0..<100 where updated.next != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(updated.next == nil && defaults.string(forKey: "foundUpdate") == nil)
+        updated.stop()
+        // The timer of the second one may have asked too.
+        #expect((5...6).contains(await gitHub.asked))
+    }
+
     @Test func aMutedMicrophoneStaysSilent() {
         let store = ConfigStore(file: mac.data.appending(path: "config.json"))
         let (microphones, defaults) = (FakeMicrophones(), temporaryDefaults())

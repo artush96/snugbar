@@ -2,12 +2,12 @@
 
 Thank you for helping. For anything bigger than a small fix, open an issue first so we can agree on it.
 
-1. Read `docs/00-plan.md` for the plan and `CLAUDE.md` for the layout of the code and the rules it must keep.
+1. Read `CLAUDE.md` for the layout of the code and the rules it must keep.
 2. Put rules in `SnugbarCore` with a test. It has no AppKit, so it is quick to test.
 3. Run `scripts/check.sh`. It checks formatting, builds without warnings and runs the tests.
 4. Try the change with `scripts/build-app.sh dev`. The dev app has its own permission and settings. Quit any other
    Snugbar first, or both will react.
-5. Update the document in `docs/` if behaviour changed.
+5. Update `README.md` and `PRIVACY.md` if behaviour changed.
 
 A stuck pointer is the worst bug Snugbar can have. Please test changes to `PointerGuard` and `HoldKeyMonitor` by hand,
 including sleep and quitting during a hold.

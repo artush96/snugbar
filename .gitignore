@@ -11,6 +11,9 @@ xcuserdata/
 build/
 DerivedData/
 
+# Plans and working notes stay on the owner's Mac
+/docs/
+
 # Secrets and signing material: never commit
 .env*
 !.env.example

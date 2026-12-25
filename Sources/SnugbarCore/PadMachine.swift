@@ -1,6 +1,6 @@
 import Foundation
 
-/// The rules for one hold of the activation key. See docs/01-hold-pad.md for the state table.
+/// The rules for one hold of the activation key.
 public struct PadMachine: Sendable {
     public enum State: Equatable, Sendable {
         /// The key is up.

@@ -206,7 +206,7 @@ enum SettingsSearch {
         case .general:
             [
                 Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version,
-                Strings.updateTitle,
+                Strings.updateLook, Strings.updateNew, Strings.updateTitle,
             ]
         }
     }

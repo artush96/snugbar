@@ -4,6 +4,7 @@ import SwiftUI
 /// Snugbar itself: starting, its icon, its permission and its version.
 struct GeneralPane: View {
     let store: ConfigStore
+    let versions: NewVersions
     let allowAccess: @MainActor () -> Void
     @State private var login = LoginItem.state
     @State private var loginFailed = false
@@ -38,6 +39,19 @@ struct GeneralPane: View {
                     Text(AppVersion.current)
                 } label: {
                     SettingLabel(title: Strings.version, note: Strings.licenseNote)
+                }
+                SettingSwitch(
+                    title: Strings.updateLook, note: Strings.updateLookNote,
+                    isOn: store.binding(\.looksForUpdates))
+                LabeledContent {
+                    if versions.found != nil {
+                        Button(Strings.updateDownload, action: versions.openPage)
+                    } else {
+                        Button(Strings.updateCheck) { Task { await versions.check() } }
+                            .disabled(versions.state == .asking)
+                    }
+                } label: {
+                    SettingLabel(title: Strings.updateNew, note: Strings.text(of: versions))
                 }
                 LabeledContent {
                     Button(Strings.updateChoose, action: chooseUpdate)

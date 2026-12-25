@@ -96,6 +96,23 @@ enum Strings {
     static let about = "About"
     static let version = "Version"
     static let update = "Update"
+    static let updateLook = "Look for new versions"
+    static let updateLookNote =
+        "Asks GitHub once a day. Nothing about you is sent, but GitHub sees your internet address"
+    static let updateNew = "New version"
+    static let updateCheck = "Check now"
+    static let updateDownload = "Open download page"
+    static func updateGet(_ version: String) -> String { "Get Snugbar \(version)…" }
+    @MainActor static func text(of versions: NewVersions) -> String {
+        if let found = versions.found { return "Snugbar \(found) is out" }
+        return switch versions.state {
+        case .unknown: "Check now asks GitHub once"
+        case .asking: "Asking GitHub…"
+        case .newest: "You have the newest version"
+        case .nothing: "No version has been released yet"
+        case .failed: "GitHub didn't answer. Try again later"
+        }
+    }
     static let updateTitle = "Update Snugbar"
     static let updateChoose = "Choose…"
     static let updateRowNote =

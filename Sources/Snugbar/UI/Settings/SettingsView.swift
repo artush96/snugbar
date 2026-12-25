@@ -7,6 +7,7 @@ struct SettingsView: View {
         let setSuspended: @MainActor (Bool) -> Void
         let setPadEnabled: @MainActor (Bool) -> Void
         let allowAccess: @MainActor () -> Void
+        let versions: NewVersions
     }
 
     let model: PadModel
@@ -67,7 +68,7 @@ struct SettingsView: View {
         case .rules: RulesPane(store: store, tools: tools)
         case .notch: NotchPane(store: store, tools: tools)
         case .dock: DockPane(store: store, tools: tools)
-        case .general: GeneralPane(store: store, allowAccess: actions.allowAccess)
+        case .general: GeneralPane(store: store, versions: actions.versions, allowAccess: actions.allowAccess)
         }
     }
 }

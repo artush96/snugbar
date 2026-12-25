@@ -3,7 +3,7 @@
 Turn your Mac's trackpad into a grid of buttons. Hold **Right ⌘**, touch a zone, lift your finger, and its action runs.
 Let go of the key and the trackpad is a trackpad again.
 
-![The pad on screen, with twelve zones and one highlighted](docs/images/pad.png)
+![The pad on screen, with twelve zones and one highlighted](.github/images/pad.png)
 
 ## What it does
 - **Buttons you choose:** open apps, files and websites, press keyboard shortcuts, control music, volume and
@@ -19,11 +19,11 @@ Let go of the key and the trackpad is a trackpad again.
 - **Your shape:** three grid sizes, and buttons up to four columns wide.
 - **Share layouts:** export them to a file, and see what a file does before you import it.
 - **Stays out of the way:** the pointer stays still while you choose, and normal shortcuts with the key still work.
-- **Private:** no account, no network access, no tracking. See [PRIVACY.md](PRIVACY.md).
+- **Private:** no account, no tracking. It uses the internet only to look for a new version, and only if you turn that on. See [PRIVACY.md](PRIVACY.md).
 
-![The control pad, with the volume slider in use](docs/images/control-pad.png)
+![The control pad, with the volume slider in use](.github/images/control-pad.png)
 
-![The layout editor](docs/images/layouts.png)
+![The layout editor](.github/images/layouts.png)
 
 ## Requirements
 - macOS 14 or later. It has been used on macOS 27.2.1 with Apple silicon; other versions and Intel are untested.

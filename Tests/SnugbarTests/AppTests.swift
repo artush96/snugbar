@@ -473,7 +473,9 @@ struct AppTests {
             let view = SettingsView(
                 model: model, history: history, tools: tools, place: SettingsPlace(pane),
                 actions: SettingsView.Actions(
-                    setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {}))
+                    setSuspended: { _ in }, setPadEnabled: { _ in }, allowAccess: {},
+                    versions: NewVersions(
+                        settings: store, defaults: temporaryDefaults(), current: "0.1.0", ask: { .nothing })))
             try save(
                 view.frame(width: Theme.Size.settingsWindow.width, height: 900),
                 to: folder.appending(path: "\(pane.rawValue)\(isDark ? "-dark" : "").png"), isDark: isDark)
