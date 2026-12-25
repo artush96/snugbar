@@ -172,6 +172,22 @@ extension Strings {
     static let findApp = "Find an app"
     static let uninstallerDrop = "You can also drop an app on this page."
     static let uninstallerDropHere = "You can also drop an app here."
+    static let appsInstalled = "Installed"
+    static let appsGone = "Deleted earlier"
+    static let findOrphans = "Files of apps deleted earlier"
+    static let findOrphansNote = "Looks once, when you open the list"
+    static let orphansNone = "Nothing found. No deleted app seems to have left files."
+    static let orphansLikely = "No longer on this Mac"
+    static let orphansMaybe = "Not sure"
+    static let orphansMaybeNote =
+        "The maker has another app here, or only shared files or a cache are left. Look closely before you choose."
+    static let orphansNote = "An app on a disk that isn't connected can appear here too."
+    static func filesOf(_ app: String) -> String { "Files of \(app)" }
+    static func places(_ places: [LibraryPlace]) -> String {
+        "In "
+            + places.map { ($0.folder as NSString).lastPathComponent }.formatted(
+                .list(type: .and).locale(Locale(identifier: "en")))
+    }
     static let lookAtFiles = "Look at files"
     static func lookAtFiles(of app: String) -> String { "Look at files of \(app)" }
     static func installedApps(_ count: Int) -> String { count == 1 ? "1 app" : "\(count) apps" }
@@ -186,6 +202,9 @@ extension Strings {
         "\(items(count)) may be left behind, \(bytes(size))."
     }
     static func removeAsk(_ app: String) -> String { "Move files of \(app) to the Trash?" }
+    static func removeOldNote(_ count: Int) -> String {
+        "\(items(count)). You can put everything back until you empty the Trash."
+    }
     static func removeNote(_ count: Int) -> String {
         "\(items(count)). The app quits first. You can put everything back until you empty the Trash."
     }

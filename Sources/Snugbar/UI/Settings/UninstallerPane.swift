@@ -25,6 +25,16 @@ struct UninstallerPane: View {
                 } else if tool.isWorking {
                     Section { ProgressView(Strings.looking).frame(maxWidth: .infinity) }
                 } else {
+                    Section {
+                        LabeledContent {
+                            Button(Strings.openWindow) {
+                                tool.list = .gone
+                                tools.openWindow?(.uninstaller)
+                            }
+                        } label: {
+                            SettingLabel(title: Strings.findOrphans, note: Strings.findOrphansNote)
+                        }
+                    }
                     appList(tool)
                     options
                 }

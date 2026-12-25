@@ -268,7 +268,7 @@ struct BackgroundWindow: View {
 
 /// The installed apps, or the files of the one that was chosen or deleted.
 struct UninstallerWindow: View {
-    let tool: Uninstaller
+    @Bindable var tool: Uninstaller
     @State private var search = ""
     @State private var isTarget = false
 
@@ -279,7 +279,16 @@ struct UninstallerWindow: View {
             } else if tool.isWorking {
                 ProgressView(Strings.looking).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                apps
+                VStack(alignment: .leading, spacing: Theme.Space.medium) {
+                    if let outcome = tool.outcome { OutcomeNotice(outcome: outcome) }
+                    Segments(
+                        title: Strings.uninstaller, values: Uninstaller.List.allCases, selection: $tool.list
+                    ) {
+                        Text($0 == .installed ? Strings.appsInstalled : Strings.appsGone)
+                    }
+                    if tool.list == .installed { apps } else { OrphanList(tool: tool) }
+                }
+                .padding([.horizontal, .bottom], Theme.Space.large)
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -303,7 +312,6 @@ struct UninstallerWindow: View {
         let query = search.trimmingCharacters(in: .whitespaces)
         let apps = query.isEmpty ? tool.apps : tool.apps.filter { $0.name.localizedStandardContains(query) }
         return VStack(alignment: .leading, spacing: Theme.Space.medium) {
-            if let outcome = tool.outcome { OutcomeNotice(outcome: outcome) }
             TextBox(title: Strings.findApp, prompt: Strings.findApp, text: $search)
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -333,6 +341,73 @@ struct UninstallerWindow: View {
                 .font(Theme.Typeface.note)
                 .foregroundStyle(Theme.Palette.onWindowMuted)
         }
-        .padding([.horizontal, .bottom], Theme.Space.large)
+    }
+}
+
+/// Deleted apps that left something.
+private struct OrphanList: View {
+    let tool: Uninstaller
+
+    var body: some View {
+        let all = tool.orphans ?? []
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            if tool.isLookingForOrphans, all.isEmpty {
+                ProgressView(Strings.looking).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if all.isEmpty {
+                Text(Strings.orphansNone)
+                    .foregroundStyle(Theme.Palette.onWindowMuted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        group(Strings.orphansLikely, nil, all.filter(\.orphan.isLikely))
+                        group(
+                            Strings.orphansMaybe, Strings.orphansMaybeNote, all.filter { !$0.orphan.isLikely }
+                        )
+                    }
+                }
+            }
+            Text(Strings.orphansNote).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+        }
+        .onAppear { tool.lookForOrphans() }
+    }
+
+    @ViewBuilder private func group(_ title: String, _ note: String?, _ apps: [OrphanApp]) -> some View {
+        if !apps.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Theme.Typeface.label).accessibilityAddTraits(.isHeader)
+                if let note {
+                    Text(note).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+                }
+            }
+            .padding(.horizontal, Theme.Space.medium)
+            .padding(.vertical, Theme.Space.small)
+            ForEach(apps) { row($0) }
+        }
+    }
+
+    private func row(_ app: OrphanApp) -> some View {
+        Button {
+            tool.open(app)
+        } label: {
+            HStack(spacing: Theme.Space.medium) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(app.name).font(Theme.Typeface.body)
+                    Text(app.id).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
+                Spacer(minLength: Theme.Space.small)
+                Image(systemName: "chevron.right").foregroundStyle(Theme.Palette.onWindowMuted)
+            }
+            .padding(.horizontal, Theme.Space.medium)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle(shape: RoundedRectangle(cornerRadius: Theme.Radius.control)))
+        .help(Strings.places(app.orphan.places))
+        .accessibilityLabel(Strings.lookAtFiles(of: app.name))
+        .accessibilityValue(Strings.places(app.orphan.places))
     }
 }

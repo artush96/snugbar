@@ -6,13 +6,18 @@ struct LeftoverView: View {
     let tool: Uninstaller
     @State private var isAsking = false
 
+    private func title(_ review: Uninstaller.Review) -> String {
+        if review.isOld { return Strings.filesOf(review.app.name) }
+        return review.isInstalled ? review.app.name : Strings.appWasRemoved(review.app.name)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             if let review = tool.review {
                 HStack(spacing: Theme.Space.medium) {
                     AppIcon(bundleID: review.app.bundleID, size: Theme.Size.hitTarget)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(review.isInstalled ? review.app.name : Strings.appWasRemoved(review.app.name))
+                        Text(title(review))
                             .font(Theme.Typeface.heading)
                         Text(Strings.chosenFiles(review.chosen.count, review.size))
                             .font(Theme.Typeface.row)
@@ -40,7 +45,8 @@ struct LeftoverView: View {
                     .foregroundStyle(Theme.Palette.onWindowMuted)
                 HStack(spacing: Theme.Space.small) {
                     FilledButton(
-                        title: review.isInstalled ? Strings.cancel : Strings.keepFiles, kind: .plain,
+                        title: review.isInstalled || review.isOld ? Strings.cancel : Strings.keepFiles,
+                        kind: .plain,
                         fillsWidth: true
                     ) {
                         tool.keepFiles()
@@ -48,7 +54,11 @@ struct LeftoverView: View {
                     .disabled(tool.isWorking)
                     FilledButton(title: Strings.moveToTrash, kind: .primary, fillsWidth: true) {
                         // For a deleted app this window is the question already.
-                        if review.isInstalled { isAsking = true } else { Task { await tool.removeChosen() } }
+                        if review.isInstalled || review.isOld {
+                            isAsking = true
+                        } else {
+                            Task { await tool.removeChosen() }
+                        }
                     }
                     .disabled(review.chosen.isEmpty || tool.isWorking)
                 }
@@ -59,7 +69,8 @@ struct LeftoverView: View {
             Button(Strings.moveToTrash) { Task { await tool.removeChosen() } }
             Button(Strings.cancel, role: .cancel) {}
         } message: {
-            Text(Strings.removeNote(tool.review?.chosen.count ?? 0))
+            let count = tool.review?.chosen.count ?? 0
+            Text(tool.review?.isOld == true ? Strings.removeOldNote(count) : Strings.removeNote(count))
         }
     }
 }

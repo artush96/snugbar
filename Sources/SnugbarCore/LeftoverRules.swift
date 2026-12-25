@@ -146,7 +146,7 @@ public enum LeftoverRules {
         "nightly", "browser", "standalone",
     ]
     /// So common that a folder with this name says nothing.
-    private static let plainWords: Set = [
+    static let plainWords: Set = [
         "app", "apps", "mac", "macos", "desktop", "data", "helper", "updater", "electron", "browser", "agent",
         "client",
         "server", "player", "editor", "launcher", "main", "free", "pro", "lite", "beta", "cache", "caches",
@@ -173,7 +173,7 @@ public enum LeftoverRules {
             return found(isShared ? .shared : .sure, .itsGroup)
         }
         let name = plainID(entry)
-        guard !name.hasPrefix("com.apple.") else { return nil }
+        guard !name.contains("com.apple.") else { return nil }
         if name == id { return found(id.contains(".") ? .sure : .probable, .itsID) }
         let owner = others.contains { other in
             ([other.bundleID] + other.parts).contains {
@@ -227,7 +227,7 @@ public enum LeftoverRules {
     }
 
     /// Whether a name begins with an ID and then goes on with something of its own.
-    private static func extends(_ name: String, _ id: String) -> Bool {
+    static func extends(_ name: String, _ id: String) -> Bool {
         guard name.hasPrefix(id), let next = name.dropFirst(id.count).first else { return false }
         return next == "." || next == "-" || next == "_" || next == " "
     }
@@ -258,7 +258,7 @@ public enum LeftoverRules {
     }
 
     /// "com.maker" of "com.maker.app". Nil when many makers share it.
-    private static func makerStart(_ id: String) -> String? {
+    static func makerStart(_ id: String) -> String? {
         guard let maker = maker(id), !hosts.contains(maker) else { return nil }
         return id.split(separator: ".").prefix(2).joined(separator: ".")
     }
@@ -269,18 +269,18 @@ public enum LeftoverRules {
     }
 
     /// Without the ending of the file, the maker's team and "group.".
-    static func plainID(_ entry: String) -> String {
+    public static func plainID(_ entry: String, keepsCase: Bool = false) -> String {
         var name = entry
         if let dot = name.firstIndex(of: "."), name.distance(from: name.startIndex, to: dot) == 10,
             name[..<dot].allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) })
         {
             name = String(name[name.index(after: dot)...])
         }
-        name = name.lowercased()
-        for ending in endings where name.hasSuffix(ending) {
+        if !keepsCase { name = name.lowercased() }
+        for ending in endings where name.lowercased().hasSuffix(ending) {
             name.removeLast(ending.count)
             break
         }
-        return name.hasPrefix("group.") ? String(name.dropFirst(6)) : name
+        return name.lowercased().hasPrefix("group.") ? String(name.dropFirst(6)) : name
     }
 }

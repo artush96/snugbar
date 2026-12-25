@@ -111,6 +111,43 @@ struct FiveToolRulesTests {
 
     // MARK: Uninstaller
 
+    @Test func appsDeletedLongAgoAreFound() {
+        let entries: [(place: LibraryPlace, name: String)] = [
+            (.containers, "net.maker.Hand-Mirror"), (.scripts, "net.maker.Hand-Mirror"),
+            // Only helpers are left of this one.
+            (.containers, "org.gone.drive.provider"), (.scripts, "org.gone.drive.actions"),
+            (.savedState, "com.old.app.savedState"), (.webStorage, "com.old.app.binarycookies"),
+            // Still here, or a part of something that is.
+            (.containers, "com.here.App.Widget"), (.containers, "com.HERE.app"), (.webKit, "com.label.agent"),
+            // The maker has another app here, or it was only a tool.
+            (.containers, "com.here.other"), (.webStorage, "com.tool.upload"),
+            (.webKit, "com.adobe.cc.Install"), (.scripts, "S8EX82NJP6.com.clean.Clean5"),
+            // Not apps.
+            (.scripts, "group.com.gone.shared"), (.scripts, "group.com.apple.mail"),
+            (.containers, "com.apple.Notes"),
+            (.scripts, "groups.com.apple.podcasts"), (.scripts, "243LU875E5.groups.com.apple.podcasts"),
+            (.webStorage, "org.sparkle-project.Downloader"),
+            (.webStorage, "aw-watcher"), (.webStorage, "node"), (.savedState, "a..b"),
+            (.containers, ".x.y.z"),
+            (.preferences, "com.only.preferences.plist"), (.receipts, "org.python.Python.plist"),
+        ]
+        let found = OrphanRules.find(
+            entries, installed: ["com.here.app", "com.label.agent", "com.adobe.Photoshop"])
+        #expect(
+            found.filter(\.isLikely).map(\.id) == ["com.old.app", "net.maker.Hand-Mirror", "org.gone.drive"])
+        #expect(
+            found.filter { !$0.isLikely }.map(\.id) == [
+                "com.adobe.cc", "com.clean.Clean5", "com.here.other", "com.tool.upload",
+            ])
+        #expect(found.first { $0.id == "org.gone.drive" }?.places == [.containers, .scripts])
+        #expect(OrphanRules.name(of: "net.maker.Hand-Mirror") == "Hand Mirror")
+        #expect(OrphanRules.name(of: "com.shazam.mac") == "Shazam")
+        #expect(OrphanRules.name(of: "com.parallels.desktop") == "Parallels desktop")
+        // A short start that an installed app has too isn't used as the ID.
+        let near = OrphanRules.find([(.containers, "io.net.ipn.old.share")], installed: ["io.net.ipn.new"])
+        #expect(near.map(\.id) == ["io.net.ipn.old.share"] && near[0].isLikely == false)
+    }
+
     @Test func partsAndOtherNamesAreFound() throws {
         let draw = AppIdentity(
             bundleID: "com.maker.app.draw", name: "Draw Pro", path: "/Applications/Draw Pro.app",

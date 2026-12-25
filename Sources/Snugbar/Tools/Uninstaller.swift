@@ -6,8 +6,12 @@ import SnugbarCore
 @MainActor
 @Observable
 final class Uninstaller: Tool {
+    enum List: CaseIterable { case installed, gone }
+
     struct Review: Equatable {
         let app: AppIdentity
+        /// Deleted long ago, and found by what it left.
+        var isOld: Bool { app.path.isEmpty }
         var files: [LeftoverFile]
         var chosen: Set<String>
         /// The app itself is among the files.
@@ -40,6 +44,7 @@ final class Uninstaller: Tool {
         var isTrash: @Sendable (String) -> Bool = Files.isInTrash
         var hasFullAccess: @Sendable () -> Bool = { Files.hasFullAccess }
         var isElsewhere: @MainActor (AppIdentity) -> Bool = Uninstaller.isElsewhere
+        var isKnown: @Sendable (String) -> Bool = OrphanFinder.isKnown
         var quit: @MainActor (String) async -> Bool = Uninstaller.quit
         var launchctl = Launchctl.live
         var trash: RemovedFiles.Trash = RemovedFiles.moveToTrash
@@ -51,6 +56,11 @@ final class Uninstaller: Tool {
 
     private(set) var apps: [AppIdentity] = []
     private(set) var review: Review?
+    /// Which list the window shows.
+    var list = List.installed
+    /// Nil until someone looked.
+    private(set) var orphans: [OrphanApp]?
+    private(set) var isLookingForOrphans = false
     private(set) var isWorking = false
     private(set) var outcome: Outcome?
     let removed: RemovedFiles
@@ -72,6 +82,9 @@ final class Uninstaller: Tool {
     @ObservationIgnored private var saved: [AppIdentity] = []
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var looking: Task<Void, Never>?
+    @ObservationIgnored private var orphanLook: Task<Void, Never>?
+    /// IDs that are in use, although no app in the list has them.
+    @ObservationIgnored private var inUse: Set<String> = []
     @ObservationIgnored private var isWatching = false
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored var isSuspended = false
@@ -128,6 +141,7 @@ final class Uninstaller: Tool {
         missing = [:]
         work?.cancel()
         looking?.cancel()
+        orphanLook?.cancel()
         panel.close()
         message.close()
     }
@@ -234,14 +248,49 @@ final class Uninstaller: Tool {
         openWindow()
     }
 
+    // MARK: Deleted long ago
+
+    /// Only when the user opens that list. Nothing is looked for in the background.
+    func lookForOrphans() {
+        orphanLook?.cancel()
+        isLookingForOrphans = true
+        let excluded = Set(options.excludedApps.map { $0.bundleID.lowercased() })
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        orphanLook = Task { [weak self, around] in
+            let result = await Task.detached(priority: .userInitiated) {
+                // Read again: an app that was installed a moment ago must not look gone.
+                let apps = LeftoverFinder.apps(in: around.folders)
+                return OrphanFinder.find(
+                    apps: apps, running: running, home: around.home, root: around.root,
+                    isKnown: around.isKnown)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            // The app in question may only be updating.
+            let waiting = Set(waiting.keys.map { $0.lowercased() })
+            inUse = result.installed
+            orphans = result.apps.filter {
+                let id = $0.id.lowercased()
+                return !excluded.contains(id) && !waiting.contains(id)
+            }
+            isLookingForOrphans = false
+        }
+    }
+
+    func open(_ orphan: OrphanApp) {
+        open(
+            AppIdentity(bundleID: orphan.id, name: orphan.name, path: ""),
+            choosesSure: orphan.orphan.isLikely,
+            others: inUse.map { AppIdentity(bundleID: $0, name: "", path: "") })
+    }
+
     private static func review(of app: AppIdentity, _ files: [LeftoverFile]) -> Review {
         Review(
             app: app, files: files,
             chosen: Set(files.filter { $0.certainty == .sure }.map(\.id)))
     }
 
-    private func find(_ app: AppIdentity) async -> [LeftoverFile] {
-        let others = apps.filter { $0.path != app.path }
+    private func find(_ app: AppIdentity, others more: [AppIdentity] = []) async -> [LeftoverFile] {
+        let others = apps.filter { $0.path != app.path } + more
         return await Task.detached(priority: .userInitiated) { [around] in
             LeftoverFinder.files(
                 of: app, others: others, home: around.home, root: around.root,
@@ -252,15 +301,19 @@ final class Uninstaller: Tool {
     // MARK: Review
 
     /// Shows what belongs to the app. Removes nothing.
-    func open(_ app: AppIdentity) {
+    /// - Parameter choosesSure: false leaves every choice to the user.
+    func open(_ app: AppIdentity, choosesSure: Bool = true, others: [AppIdentity] = []) {
         work?.cancel()
         outcome = nil
         review = nil
         isWorking = true
         work = Task { [weak self] in
-            guard let files = await self?.find(app), !Task.isCancelled, let self else { return }
+            guard let files = await self?.find(app, others: others), !Task.isCancelled, let self else {
+                return
+            }
             self.isWorking = false
             self.review = Self.review(of: app, files)
+            if !choosesSure { self.review?.chosen = [] }
         }
     }
 
@@ -330,6 +383,7 @@ final class Uninstaller: Tool {
                 .stayed(stayed)
             }
         self.review = nil
+        if review.isOld { lookForOrphans() }
         // The question is answered. A window that the user opened stays.
         if offered == review.app.bundleID, failures.isEmpty, let outcome {
             closeWindow()

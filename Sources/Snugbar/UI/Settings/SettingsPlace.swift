@@ -156,7 +156,8 @@ enum SettingsSearch {
             ]
         case .uninstaller:
             [
-                Strings.uninstallerUse, Strings.uninstallerNotice, Strings.uninstallerExcluded,
+                Strings.uninstallerUse, Strings.findOrphans, Strings.uninstallerNotice,
+                Strings.uninstallerExcluded,
                 Strings.findApp,
             ]
         case .cleaner:

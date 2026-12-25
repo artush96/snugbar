@@ -162,6 +162,51 @@ struct FiveToolTests {
         #expect(mac.exists(container + "/a") && mac.exists(daemon))
     }
 
+    @Test func filesOfAppsDeletedEarlierGoToTheTrash() async throws {
+        try mac.addApp("Write", "com.maker.write")
+        let library = mac.home + "/Library"
+        let old = [
+            "\(library)/Containers/net.gone.Hand-Mirror", "\(library)/Preferences/net.gone.Hand-Mirror.plist",
+            mac.root + "/private/var/db/receipts/net.gone.Hand-Mirror.bom",
+        ]
+        let kept = [
+            "\(library)/Containers/com.maker.write", "\(library)/Containers/com.maker.other",
+            "\(library)/Containers/com.known.app", "\(library)/Containers/com.agent.app",
+        ]
+        try mac.write(old[0] + "/a")
+        for path in old.dropFirst() { try mac.write(path) }
+        for path in kept { try mac.write(path + "/a") }
+        try mac.write(
+            "\(library)/LaunchAgents/com.agent.app.plist",
+            try PropertyListSerialization.data(
+                fromPropertyList: ["Label": "com.agent.app", "Program": "/bin/ls"], format: .xml, options: 0))
+        var around = mac.uninstaller()
+        around.isKnown = { $0 == "com.known.app" }
+        let tool = Uninstaller(settings: store, around: around)
+        // Nothing is looked for before the user opens the list.
+        tool.look()
+        await wait { tool.apps.count == 1 }
+        #expect(tool.orphans == nil)
+        tool.lookForOrphans()
+        await wait { tool.orphans != nil }
+        #expect(tool.orphans?.map(\.id) == ["com.maker.other", "net.gone.Hand-Mirror"])
+        // Not sure: nothing is chosen for the user.
+        tool.open(try #require(tool.orphans?.first))
+        await wait { tool.review != nil }
+        #expect(tool.review?.files.isEmpty == false && tool.review?.chosen.isEmpty == true)
+        tool.keepFiles()
+        tool.open(try #require(tool.orphans?.last))
+        await wait { tool.review != nil }
+        #expect(tool.review?.isOld == true && tool.review?.isInstalled == false)
+        #expect(tool.review?.chosen == Set(old))
+        await tool.removeChosen()
+        for path in old { #expect(!mac.exists(path)) }
+        for path in kept { #expect(mac.exists(path)) }
+        await wait { tool.orphans?.count == 1 }
+        #expect(tool.orphans?.map(\.id) == ["com.maker.other"])
+        tool.stop()
+    }
+
     @Test func theWindowOfTheUserStaysOpen() async throws {
         try mac.addApp("Draw", "com.maker.draw")
         try mac.addApp("Write", "com.maker.write")

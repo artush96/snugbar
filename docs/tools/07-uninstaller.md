@@ -74,7 +74,7 @@ update inside 60 s; link to a protected folder; file changed after the scan; und
 Built: steps 1 to 5. Files are only moved to the Trash, by `RemovedFiles`, which checks each one with `SafePaths` just before.
 Different from the plan: "Never touch" is a list of apps that aren't
 offered. Turning the tool off also deletes the undo list; the files stay in the Trash.
-Not built: orphans (step 6), size and last use in the list, plug-ins, package receipts, Homebrew's own leftovers.
+Not built: size and last use in the list, plug-ins, package receipts, Homebrew's own leftovers.
 Limit: an app outside of the two Applications folders isn't known, so a folder it shares can look unshared.
 Not tested by hand: everything in the list above. The tests use invented apps only.
 
@@ -102,3 +102,19 @@ macOS wants. For these folders Finder isn't asked.
 Not found: folders with an unrelated name, folders directly in the home folder (`~/.name`), files inside other apps' folders.
 Limit: a background program of the system that was removed runs until the next restart.
 Not tested by hand: the question of macOS about Finder, the password window, a real container.
+
+### Added 2026-12-25: files of apps deleted earlier (step 6)
+The window has a second list, "Deleted earlier". It is read only when the user opens it, never in the background.
+`OrphanRules` starts from folders that macOS makes for apps: Containers, Application Scripts, Saved Application State, WebKit and
+HTTPStorages. Preferences and receipts alone prove nothing, because command line tools have them too.
+Something counts as installed when it is in the Applications folders, inside such an app, known to macOS, running, a plug-in in Library, or a
+program that starts by itself and still exists. Helpers are shown as a part of their app.
+
+| Group | When | Chosen at first |
+|---|---|---|
+| No longer on this Mac | No app of this maker is installed, and a folder has the ID itself | Files with the ID |
+| Not sure | The maker has another app here, or only a cache or shared folder is left | Nothing |
+
+Tried on the owner's Mac without changing anything: 8 apps in the first group, all files right. That run also found three mistakes that
+the invented tests had missed (Adobe, a folder of Apple with a team code in front, bad names). They are now in the tests.
+Limit: an app on a disk that isn't connected looks deleted. The window says so.

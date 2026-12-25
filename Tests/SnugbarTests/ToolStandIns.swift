@@ -252,6 +252,7 @@ struct TemporaryMac: Sendable {
         around.patience = .milliseconds(150)
         around.hasFullAccess = { true }
         around.isElsewhere = { _ in false }
+        around.isKnown = { _ in false }
         around.quit = { _ in true }
         around.launchctl = Launchctl { _ in nil }
         around.trash = trash

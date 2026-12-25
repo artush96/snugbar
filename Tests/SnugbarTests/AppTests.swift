@@ -572,6 +572,21 @@ struct AppTests {
                     isDark: isDark)
             }
         }
+        for name in ["net.gone.Hand-Mirror", "com.shazam.mac.ShazamHelper", "com.maker.paint"] {
+            try mac.write("\(library)/Containers/\(name)/a")
+        }
+        uninstaller.list = .gone
+        uninstaller.lookForOrphans()
+        for _ in 0..<200 where uninstaller.isLookingForOrphans { try await Task.sleep(for: .milliseconds(5)) }
+        for isDark in [false, true] {
+            try save(
+                ToolFrame(
+                    id: .uninstaller, openSettings: {}, content: AnyView(UninstallerWindow(tool: uninstaller))
+                )
+                .frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
+                .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+                to: folder.appending(path: "orphans\(isDark ? "-dark" : "").png"), isDark: isDark)
+        }
         let picker = ToolPicker(store: store, tools: all)
         for look in ToolLook.allCases {
             picker.look = look
