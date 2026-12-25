@@ -751,6 +751,32 @@ struct DockTests {
         dock.stop()
     }
 
+    @Test func theRoomOfTheMacsDockIsUsedWhenItIsHidden() {
+        let frame = Self.screen.frame
+        func screen(x: CGFloat = 0, dock: CGFloat) -> DockScreen {
+            DockScreen(
+                id: 1, frame: frame,
+                free: CGRect(x: x, y: dock, width: frame.width - x, height: 1070 - dock))
+        }
+        // At the start the Mac's Dock is still there, below or at the left.
+        var now = screen(dock: 90)
+        store.edit { $0.settings.dock.hidesAppleDock = true }
+        let dock = make(screens: { [now] })
+        #expect(dock.first.geometry.area == CGRect(x: 0, y: 0, width: frame.width, height: 1070))
+        now = screen(x: 90, dock: 0)
+        dock.checkPlace()
+        #expect(dock.first.geometry.area == CGRect(x: 0, y: 0, width: frame.width, height: 1070))
+        // Not hidden: ours stays above it, and comes down by itself when it goes.
+        now = screen(dock: 90)
+        store.edit { $0.settings.dock.hidesAppleDock = false }
+        dock.settingsChanged()
+        #expect(dock.first.geometry.area.minY == 90)
+        now = screen(dock: 0)
+        dock.checkPlace()
+        #expect(dock.first.geometry.area.minY == 0)
+        dock.stop()
+    }
+
     @Test func turningTheDockKeepsWhatIsInIt() {
         let dock = make()
         let tiles = dock.tiles

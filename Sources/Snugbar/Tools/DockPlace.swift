@@ -9,6 +9,14 @@ struct DockScreen: Equatable {
     /// Without the menu bar and the Dock of the Mac.
     let free: CGRect
 
+    /// The room of the Mac's Dock belongs to us while it is hidden. macOS still counts it for a while, and may not tell
+    /// when it stops. The menu bar stays free.
+    var withoutMacDock: DockScreen {
+        DockScreen(
+            id: id, frame: frame,
+            free: CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: free.maxY - frame.minY))
+    }
+
     /// The one with the menu bar comes first.
     @MainActor static var all: [DockScreen] {
         NSScreen.screens.map { screen in

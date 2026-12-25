@@ -417,11 +417,20 @@ final class Dock: Tool {
 
     // MARK: Place
 
+    /// The screens that have a Dock, with the room it may use.
+    private var wantedScreens: [DockScreen] {
+        let all = screens()
+        let wanted = options.screens == .all ? all : Array(all.prefix(1))
+        return options.hidesAppleDock ? wanted.map(\.withoutMacDock) : wanted
+    }
+
+    /// macOS doesn't always tell when the room changes, for example when its own Dock goes.
+    func checkPlace() { if places.map(\.screen) != wantedScreens { place() } }
+
     /// Screens come and go. A Dock that stays keeps its state.
     private func place() {
         guard !isStopped else { return }
-        let all = screens()
-        let wanted = options.screens == .all ? all : Array(all.prefix(1))
+        let wanted = wantedScreens
         if places.map(\.screen.id) != wanted.map(\.id) {
             let old = places
             places = wanted.map { screen in
@@ -455,6 +464,7 @@ final class Dock: Tool {
     private func look() {
         guard !isStopped, !isBusy, showsWindow else { return }
         turns += 1
+        checkPlace()
         let isShown = places.contains(where: \.isShown)
         let counting = DockWidget.allCases.filter { $0.tool == .stats }
         glance(isShown && counting.contains(where: shows) || counting.contains(where: showsInMenuBar))
