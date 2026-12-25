@@ -27,8 +27,9 @@ final class ToolHost {
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let make: (@MainActor (ToolID, ConfigStore) -> any Tool)?
     @ObservationIgnored private var isRunning = false
-    /// Shows the page of a tool, when a message of it was clicked.
-    @ObservationIgnored var openPage: ((ToolID) -> Void)?
+    /// Shows the window of a tool.
+    @ObservationIgnored var openWindow: ((ToolID) -> Void)?
+    @ObservationIgnored var closeWindow: ((ToolID) -> Void)?
 
     @ObservationIgnored var isSuspended = false {
         didSet { for tool in tools.values { tool.isSuspended = isSuspended } }
@@ -51,11 +52,13 @@ final class ToolHost {
         case .mouse: Mouse(settings: settings)
         case .keys: ShowKeys(settings: settings)
         case .uninstaller:
-            Uninstaller(settings: settings, openPage: { [weak self] in self?.openPage?(.uninstaller) })
-        case .cleaner: Cleaner(settings: settings, openPage: { [weak self] in self?.openPage?(.cleaner) })
+            Uninstaller(
+                settings: settings, openWindow: { [weak self] in self?.openWindow?(.uninstaller) },
+                closeWindow: { [weak self] in self?.closeWindow?(.uninstaller) })
+        case .cleaner: Cleaner(settings: settings, openWindow: { [weak self] in self?.openWindow?(.cleaner) })
         case .stats: Stats(settings: settings)
         case .background:
-            BackgroundItems(settings: settings, openPage: { [weak self] in self?.openPage?(.background) })
+            BackgroundItems(settings: settings, openWindow: { [weak self] in self?.openWindow?(.background) })
         }
     }
 

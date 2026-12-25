@@ -113,6 +113,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             let flags = event.modifierFlags
             let isShift = flags.contains(.shift)
             if model.naming != nil { return handleNaming(event, model) }
+            if let picker = model.picker, picker.isShown { return handleTools(event, model, picker) }
             switch Int(event.keyCode) {
             case kVK_DownArrow where flags.contains(.option): model.movePin(by: 1)
             case kVK_UpArrow where flags.contains(.option): model.movePin(by: -1)
@@ -160,6 +161,27 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             return true
         }
 
+        private func handleTools(_ event: NSEvent, _ model: HistoryModel, _ picker: ToolPicker) -> Bool {
+            let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            let isGrid = picker.look == .apps
+            switch Int(event.keyCode) {
+            case kVK_DownArrow: picker.move(by: isGrid ? ToolPicker.columns : 1)
+            case kVK_UpArrow: picker.move(by: isGrid ? -ToolPicker.columns : -1)
+            case kVK_LeftArrow, kVK_RightArrow:
+                let isRight = Int(event.keyCode) == kVK_RightArrow
+                guard isGrid, flags.isEmpty, isAtEdge(isRight) else { return false }
+                picker.move(by: isRight ? 1 : -1)
+            case kVK_Tab: picker.look = isGrid ? .list : .apps
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if !event.isARepeat, let tool = picker.selected { model.onCommand?(.openTool(tool)) }
+            case kVK_Escape: model.cancel()
+            default:
+                guard flags == .command, KeyNames.name(of: event.keyCode) == "," else { return false }
+                model.openSettings()
+            }
+            return true
+        }
+
         private static let numbers = [
             kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
             kVK_ANSI_9,
@@ -185,7 +207,7 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
             case "Z":
                 guard model.canUndo else { return false }
                 model.undo()
-            case ",": model.onCommand?(.openSettings)
+            case ",": model.openSettings()
             default: return false
             }
             return true

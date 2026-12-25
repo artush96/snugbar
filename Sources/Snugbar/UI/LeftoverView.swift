@@ -1,10 +1,10 @@
 import SnugbarCore
 import SwiftUI
 
-/// What a deleted app left behind, right after it was deleted.
+/// The files of an app: one that was just deleted, or one that the user chose.
 struct LeftoverView: View {
     let tool: Uninstaller
-    let close: () -> Void
+    @State private var isAsking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
@@ -12,7 +12,8 @@ struct LeftoverView: View {
                 HStack(spacing: Theme.Space.medium) {
                     AppIcon(bundleID: review.app.bundleID, size: Theme.Size.hitTarget)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Strings.appWasRemoved(review.app.name)).font(Theme.Typeface.heading)
+                        Text(review.isInstalled ? review.app.name : Strings.appWasRemoved(review.app.name))
+                            .font(Theme.Typeface.heading)
                         Text(Strings.chosenFiles(review.chosen.count, review.size))
                             .font(Theme.Typeface.row)
                             .foregroundStyle(Theme.Palette.onWindowMuted)
@@ -38,20 +39,28 @@ struct LeftoverView: View {
                     .font(Theme.Typeface.note)
                     .foregroundStyle(Theme.Palette.onWindowMuted)
                 HStack(spacing: Theme.Space.small) {
-                    FilledButton(title: Strings.keepFiles, kind: .plain, fillsWidth: true, action: close)
+                    FilledButton(
+                        title: review.isInstalled ? Strings.cancel : Strings.keepFiles, kind: .plain,
+                        fillsWidth: true
+                    ) {
+                        tool.keepFiles()
+                    }
+                    .disabled(tool.isWorking)
                     FilledButton(title: Strings.moveToTrash, kind: .primary, fillsWidth: true) {
-                        Task { await tool.removeChosen() }
+                        // For a deleted app this window is the question already.
+                        if review.isInstalled { isAsking = true } else { Task { await tool.removeChosen() } }
                     }
                     .disabled(review.chosen.isEmpty || tool.isWorking)
                 }
-            } else if let outcome = tool.outcome {
-                OutcomeNotice(outcome: outcome)
-                Spacer()
-                FilledButton(title: Strings.close, kind: .plain, fillsWidth: true, action: close)
             }
         }
-        .padding(Theme.Space.large)
-        .padding(.top, Theme.Space.large)
+        .padding([.horizontal, .bottom], Theme.Space.large)
+        .alert(Strings.removeAsk(tool.review?.app.name ?? ""), isPresented: $isAsking) {
+            Button(Strings.moveToTrash) { Task { await tool.removeChosen() } }
+            Button(Strings.cancel, role: .cancel) {}
+        } message: {
+            Text(Strings.removeNote(tool.review?.chosen.count ?? 0))
+        }
     }
 }
 

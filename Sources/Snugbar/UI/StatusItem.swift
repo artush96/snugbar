@@ -9,7 +9,6 @@ final class StatusItem: NSObject {
         let allowAccess: () -> Void
         let retry: () -> Void
         let openSettings: () -> Void
-        var openPage: (ToolID) -> Void = { _ in }
     }
 
     private static let menuGap: CGFloat = 6
@@ -150,7 +149,7 @@ final class StatusItem: NSObject {
                 actions.setPadEnabled(!model.isEnabled)
             })
         for id in ToolID.allCases where !model.store.settings.ownIcons.contains(id) {
-            for item in ToolMenu.items(for: id, tools, openPage: actions.openPage) { menu.addItem(item) }
+            for item in ToolMenu.items(for: id, tools) { menu.addItem(item) }
         }
         menu.addItem(.separator())
         menu.addItem(ActionItem(Strings.settingsMenu, key: ",", actions.openSettings))

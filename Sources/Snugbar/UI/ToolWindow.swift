@@ -35,6 +35,9 @@ final class ToolWindow: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
+        for button in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setContentSize(size)

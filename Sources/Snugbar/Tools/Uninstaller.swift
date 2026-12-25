@@ -10,6 +10,8 @@ final class Uninstaller: Tool {
         let app: AppIdentity
         var files: [LeftoverFile]
         var chosen: Set<String>
+        /// The app itself is among the files.
+        var isInstalled: Bool { files.contains { $0.reason == nil } }
         /// Some of the chosen files are in a folder that macOS keeps closed.
         var needsFullAccess: Bool { files.contains { $0.size == nil && chosen.contains($0.id) } }
         var size: Int64 { files.filter { chosen.contains($0.id) }.reduce(0) { $0 + ($1.size ?? 0) } }
@@ -55,10 +57,10 @@ final class Uninstaller: Tool {
 
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let around: Surroundings
-    @ObservationIgnored private let openPage: () -> Void
+    @ObservationIgnored private let openWindow: () -> Void
+    @ObservationIgnored private let closeWindow: () -> Void
     @ObservationIgnored private let watcher = FolderWatcher()
     @ObservationIgnored private let panel = OfferPanel()
-    @ObservationIgnored private let window = ToolWindow()
     @ObservationIgnored private let message = MessagePanel()
     /// Finds the known apps again when they were moved, such as to the Trash.
     @ObservationIgnored private var places: [String: FilePlace] = [:]
@@ -77,11 +79,15 @@ final class Uninstaller: Tool {
     private static let latency = 0.3
     private var indexFile: URL { around.folder.appending(path: "apps.json") }
 
-    /// - Parameter openPage: shows this tool's page.
-    init(settings: ConfigStore, around: Surroundings = Surroundings(), openPage: @escaping () -> Void = {}) {
+    /// - Parameter openWindow: shows this tool's window.
+    init(
+        settings: ConfigStore, around: Surroundings = Surroundings(), openWindow: @escaping () -> Void = {},
+        closeWindow: @escaping () -> Void = {}
+    ) {
         self.settings = settings
         self.around = around
-        self.openPage = openPage
+        self.openWindow = openWindow
+        self.closeWindow = closeWindow
         removed = RemovedFiles(
             file: around.folder.appending(path: "removed.json"), home: around.home, root: around.root,
             trash: around.trash, finder: around.finder, hasFullAccess: around.hasFullAccess)
@@ -123,7 +129,6 @@ final class Uninstaller: Tool {
         work?.cancel()
         looking?.cancel()
         panel.close()
-        window.close()
         message.close()
     }
 
@@ -178,7 +183,7 @@ final class Uninstaller: Tool {
         // Put back from the Trash, so its files are needed again.
         if offered == id, !isWorking {
             panel.close()
-            window.close()
+            closeWindow()
             offered = nil
         }
     }
@@ -220,22 +225,13 @@ final class Uninstaller: Tool {
                 symbol: "shippingbox", button: Strings.look
             ) { [weak self] in
                 self?.open(app)
-                self?.openPage()
+                self?.openWindow()
             }
             return
         }
         outcome = nil
         self.review = review
-        window.show(
-            Strings.uninstaller, size: Theme.Size.toolWindow,
-            content: LeftoverView(tool: self, close: { [weak self] in self?.window.close() }),
-            onClose: { [weak self] in
-                guard let self, !isStopping else { return }
-                waiting[app.bundleID] = nil
-                saveIndex()
-                guard self.review?.app.bundleID == app.bundleID else { return }
-                closeReview()
-            })
+        openWindow()
     }
 
     private static func review(of app: AppIdentity, _ files: [LeftoverFile]) -> Review {
@@ -280,6 +276,22 @@ final class Uninstaller: Tool {
         if isChosen { review?.chosen.insert(id) } else { review?.chosen.remove(id) }
     }
 
+    /// Goes back to the list of apps, or closes the window when it was only a question.
+    func keepFiles() {
+        if offered != nil, offered == review?.app.bundleID { closeWindow() } else { closeReview() }
+    }
+
+    func windowClosed() {
+        guard !isStopping else { return }
+        if let offered { waiting[offered] = nil }
+        offered = nil
+        saveIndex()
+        // What is being moved now goes on.
+        guard review == nil || !isWorking else { return }
+        outcome = nil
+        closeReview()
+    }
+
     func closeReview() {
         work?.cancel()
         isWorking = false
@@ -318,8 +330,9 @@ final class Uninstaller: Tool {
                 .stayed(stayed)
             }
         self.review = nil
-        if window.isOpen, failures.isEmpty, let outcome {
-            window.close()
+        // The question is answered. A window that the user opened stays.
+        if offered == review.app.bundleID, failures.isEmpty, let outcome {
+            closeWindow()
             message.show(Strings.text(of: outcome), symbol: "trash", seconds: 3)
         }
         look()

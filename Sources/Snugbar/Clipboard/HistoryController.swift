@@ -18,6 +18,8 @@ final class HistoryController {
     let model: HistoryModel
     var openSettings: (() -> Void)?
     var allowAccess: (() -> Void)?
+    var openTool: ((ToolID) -> Void)?
+    var openAllTools: (() -> Void)?
     var skipsNext: Bool {
         get { watcher.skipsNext }
         set { watcher.skipsNext = newValue }
@@ -292,6 +294,12 @@ final class HistoryController {
         case .openSettings:
             panel.close()
             openSettings?()
+        case .openTool(let id):
+            panel.close()
+            openTool?(id)
+        case .openAllTools:
+            panel.close()
+            openAllTools?()
         case .allowAccess:
             panel.close()
             allowAccess?()

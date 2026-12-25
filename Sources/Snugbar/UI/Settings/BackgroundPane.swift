@@ -4,7 +4,6 @@ import SwiftUI
 struct BackgroundPane: View {
     let store: ConfigStore
     let tools: ToolHost
-    @State private var removing: BackgroundItem?
 
     private var settings: BackgroundSettings { store.settings.background }
 
@@ -16,19 +15,7 @@ struct BackgroundPane: View {
                     isOn: store.binding(\.background.isOn))
             }
             if settings.isOn, let tool = tools.background {
-                Section {
-                    if let problem = tool.problem { Notice(text: Strings.text(of: problem)) }
-                    if tool.isLoading {
-                        ProgressView(Strings.looking).frame(maxWidth: .infinity)
-                    } else if tool.shown.isEmpty {
-                        Text(Strings.backgroundNone)
-                    }
-                    ForEach(tool.shown) { row($0, tool) }
-                } header: {
-                    Text(Strings.backgroundList(tool.shown.count))
-                } footer: {
-                    FormNote(Strings.backgroundListNote)
-                }
+                BackgroundList(tool: tool, showsTechnicalNames: settings.showsTechnicalNames)
                 Section {
                     SettingSwitch(
                         title: Strings.backgroundTell, note: Strings.backgroundTellNote,
@@ -50,19 +37,42 @@ struct BackgroundPane: View {
         // Also when the switch goes on while this page is open.
         .task(id: tools.background == nil) { await tools.background?.refresh() }
         .onDisappear { tools.background?.leavePage() }
+    }
+}
+
+/// The programs that start by themselves. On the settings page and in the window of the tool.
+struct BackgroundList: View {
+    let tool: BackgroundItems
+    let showsTechnicalNames: Bool
+    @State private var removing: BackgroundItem?
+
+    var body: some View {
+        Section {
+            if let problem = tool.problem { Notice(text: Strings.text(of: problem)) }
+            if tool.isLoading {
+                ProgressView(Strings.looking).frame(maxWidth: .infinity)
+            } else if tool.shown.isEmpty {
+                Text(Strings.backgroundNone)
+            }
+            ForEach(tool.shown) { row($0) }
+        } header: {
+            Text(Strings.backgroundList(tool.shown.count))
+        } footer: {
+            FormNote(Strings.backgroundListNote)
+        }
         .alert(
             Strings.backgroundRemoveAsk(removing?.name ?? ""),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing
         ) { item in
-            Button(Strings.moveToTrash) { Task { await tools.background?.remove(item) } }
+            Button(Strings.moveToTrash) { Task { await tool.remove(item) } }
             Button(Strings.cancel, role: .cancel) {}
         } message: { _ in
             Text(Strings.backgroundRemoveNote)
         }
     }
 
-    private func row(_ item: BackgroundItem, _ tool: BackgroundItems) -> some View {
+    private func row(_ item: BackgroundItem) -> some View {
         HStack(spacing: Theme.Space.medium) {
             if let bundleID = item.bundleID {
                 AppIcon(bundleID: bundleID, size: Theme.Size.rowIcon)
@@ -82,7 +92,7 @@ struct BackgroundPane: View {
                 Text(Strings.text(of: item.status) + " · " + Strings.when(item))
                     .font(.subheadline)
                     .foregroundStyle(Theme.Palette.onWindowMuted)
-                if settings.showsTechnicalNames {
+                if showsTechnicalNames {
                     Text(item.job?.label ?? item.path)
                         .font(.subheadline.monospaced())
                         .foregroundStyle(Theme.Palette.onWindowMuted)

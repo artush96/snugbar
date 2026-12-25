@@ -8,6 +8,8 @@ import SnugbarCore
 final class HistoryModel {
     enum Command: Equatable {
         case close, openSettings, turnOn, resume, allowAccess
+        case openTool(ToolID)
+        case openAllTools
         case use([Clip], pastes: Bool, plain: Bool)
         /// Opens a link, a picture or files in their own app.
         case open(Clip)
@@ -35,6 +37,10 @@ final class HistoryModel {
     private(set) var hasLoaded = false
     /// Changes each time the window opens, to put the cursor back in the search field.
     private(set) var openCount = 0
+
+    /// The tools, which can take the place of the list.
+    @ObservationIgnored var picker: ToolPicker?
+    var showsTools: Bool { picker?.isShown == true }
 
     var isOn = false
     var isPaused = false
@@ -76,6 +82,7 @@ final class HistoryModel {
     }
 
     func reset() {
+        picker?.isShown = false
         naming = nil
         query = ""
         filter = .all
@@ -270,9 +277,21 @@ final class HistoryModel {
         await changing?.value
     }
 
+    func toggleTools() {
+        guard let picker else { return }
+        naming = nil
+        onChange?()
+        picker.isShown.toggle()
+    }
+
+    /// What the settings button means here.
+    func openSettings() { onCommand?(showsTools ? .openAllTools : .openSettings) }
+
     /// The first Escape stops naming, the next ones let go of chosen rows, clear the search and close.
     func cancel() {
-        if naming != nil {
+        if let picker, picker.isShown {
+            if picker.query.isEmpty { picker.isShown = false } else { picker.query = "" }
+        } else if naming != nil {
             naming = nil
         } else if !marked.isEmpty {
             marked = []

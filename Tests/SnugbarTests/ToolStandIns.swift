@@ -285,3 +285,19 @@ enum CountingTurn {
 
     static func give() { isTaken = false }
 }
+
+/// A tool that does nothing.
+@MainActor
+final class FakeTool: Tool {
+    var isSuspended = false
+    func settingsChanged() {}
+    func stop() {}
+    func run(_ action: ToolAction) throws(ActionFailure) {}
+}
+
+/// Holds nothing, so the Mac sleeps as usual during the tests.
+@MainActor
+final class FakeSleep: SleepBlocking {
+    func hold(keepsScreenOn: Bool, until end: Date?) -> Bool { true }
+    func release() {}
+}

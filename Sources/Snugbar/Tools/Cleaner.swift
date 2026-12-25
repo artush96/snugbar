@@ -31,7 +31,7 @@ final class Cleaner: Tool {
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let home: String
     @ObservationIgnored private let readsFree: @Sendable () -> Int64?
-    @ObservationIgnored private let openPage: () -> Void
+    @ObservationIgnored private let openWindow: () -> Void
     @ObservationIgnored private let remind: ((Int64) -> Void)?
     @ObservationIgnored private let panel = OfferPanel()
     @ObservationIgnored private var timer: Timer?
@@ -41,14 +41,14 @@ final class Cleaner: Tool {
     @ObservationIgnored var isSuspended = false
 
     /// - Parameters:
-    ///   - openPage: shows this tool's page.
+    ///   - openWindow: shows this tool's window.
     ///   - remind: takes the reminder. Tests use it.
     init(
         settings: ConfigStore, scanner: any CleanScanning = ScanProcess(),
         folder: URL = ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Cleaner"),
         home: String = Files.home, trash: @escaping RemovedFiles.Trash = RemovedFiles.moveToTrash,
         readsFree: @escaping @Sendable () -> Int64? = { Files.freeSpace }, remind: ((Int64) -> Void)? = nil,
-        openPage: @escaping () -> Void = {}
+        openWindow: @escaping () -> Void = {}
     ) {
         self.settings = settings
         self.scanner = scanner
@@ -56,7 +56,7 @@ final class Cleaner: Tool {
         self.home = home
         self.readsFree = readsFree
         self.remind = remind
-        self.openPage = openPage
+        self.openWindow = openWindow
         removed = RemovedFiles(file: folder.appending(path: "removed.json"), home: home, trash: trash)
     }
 
@@ -112,7 +112,7 @@ final class Cleaner: Tool {
         if let remind { return remind(free) }
         panel.show(
             Strings.diskLow, note: Strings.onlyFree(free), symbol: "internaldrive", button: Strings.look,
-            openPage)
+            openWindow)
     }
 
     // MARK: Looking

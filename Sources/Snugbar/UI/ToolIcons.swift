@@ -63,16 +63,16 @@ final class ToolIcons {
         case .micMute: tools.micMute?.toggle()
         case .mirror: tools.mirror?.toggle()
         case .keys: tools.keys?.toggle()
-        case .watch: tools.watch?.openHistory()
         case .keepAwake: icon.open(menu(for: id))
-        case .uninstaller, .cleaner, .background, .mouse, .stats: openPage(id)
+        case .watch, .uninstaller, .cleaner, .background: tools.openWindow?(id)
+        case .mouse, .stats: openPage(id)
         }
     }
 
     private func menu(for id: ToolID) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for item in ToolMenu.items(for: id, tools, openPage: openPage) { menu.addItem(item) }
+        for item in ToolMenu.items(for: id, tools) { menu.addItem(item) }
         if id == .keepAwake, let list = menu.items.first?.submenu {
             // Without a step in between: the icon already says which tool this is.
             menu.removeAllItems()
@@ -137,8 +137,7 @@ final class ToolIcon: NSObject {
 /// The lines of each tool, for the menu of Snugbar or of the tool's own icon.
 @MainActor
 enum ToolMenu {
-    static func items(for id: ToolID, _ tools: ToolHost, openPage: @escaping (ToolID) -> Void) -> [NSMenuItem]
-    {
+    static func items(for id: ToolID, _ tools: ToolHost) -> [NSMenuItem] {
         guard tools.tools[id] != nil else { return [] }
         switch id {
         case .keepAwake: return tools.awake.map { [awake($0)] } ?? []
@@ -162,9 +161,9 @@ enum ToolMenu {
                 line.isEnabled = false
                 return line
             }
-            return lines + [ActionItem(Strings.watchHistory + "…") { watch.openHistory() }]
+            return lines + [ActionItem(Strings.watchHistory + "…") { tools.openWindow?(id) }]
         case .uninstaller, .cleaner, .background:
-            return [ActionItem(SettingsPane(id).title + "…") { openPage(id) }]
+            return [ActionItem(SettingsPane(id).title + "…") { tools.openWindow?(id) }]
         case .mouse, .stats: return []
         }
     }

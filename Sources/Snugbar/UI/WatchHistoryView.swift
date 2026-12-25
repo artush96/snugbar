@@ -31,7 +31,6 @@ struct WatchHistoryView: View {
     var body: some View {
         let days = Self.days(watch.log.uses, of: device)
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
-            Text(Strings.watchHistory).font(Theme.Typeface.heading).accessibilityAddTraits(.isHeader)
             Segments(title: Strings.watchHistory, values: [nil, .mic, .camera], selection: $device) {
                 device in
                 Text(device.map(Strings.title) ?? Strings.all)
@@ -66,8 +65,7 @@ struct WatchHistoryView: View {
             }
         }
         .font(Theme.Typeface.row)
-        .padding(Theme.Space.large)
-        .padding(.top, Theme.Space.large)
+        .padding([.horizontal, .bottom], Theme.Space.large)
         .alert(Strings.watchClearAsk, isPresented: $isClearing) {
             Button(Strings.delete, role: .destructive) { watch.clear() }
             Button(Strings.cancel, role: .cancel) {}

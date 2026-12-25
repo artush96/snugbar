@@ -11,6 +11,25 @@ extension Strings {
 
     static let stop = "Stop"
     static let all = "All"
+
+    // MARK: The list of tools
+
+    static let tools = "Tools"
+    static let backToHistory = "Back to clipboard history"
+    static let watchShort = "Mic and camera"
+    static let asApps = "Apps"
+    static let asList = "List"
+    static let toolsOnOff = "Turn tools on or off"
+    static let noTools = "No tool is on yet. Turn on the ones you want to use."
+    static let muted = "Muted"
+    static let recordingKeys = "Recording"
+    static func until(_ end: Date) -> String { "Until \(end.formatted(date: .omitted, time: .shortened))" }
+    static func inUse(by user: DeviceUser) -> String { "\(title(of: user.device)): \(name(of: user))" }
+    static func timeLeft(from now: Date, to end: Date) -> String {
+        let minutes = max(Int((end.timeIntervalSince(now) / 60).rounded(.up)), 1)
+        let hours = minutes >= 60 ? "\(minutes / 60) h " : ""
+        return minutes % 60 == 0 ? "\(hours)left" : "\(hours)\(minutes % 60) min left"
+    }
     static let openWindow = "Open window"
     static let keepFiles = "Keep files"
     static let leftoverNote = "Chosen files go to the Trash, so you can put them back."
@@ -152,6 +171,7 @@ extension Strings {
         "Turning it off deletes its list of apps and the ways to put files back"
     static let findApp = "Find an app"
     static let uninstallerDrop = "You can also drop an app on this page."
+    static let uninstallerDropHere = "You can also drop an app here."
     static let lookAtFiles = "Look at files"
     static func lookAtFiles(of app: String) -> String { "Look at files of \(app)" }
     static func installedApps(_ count: Int) -> String { count == 1 ? "1 app" : "\(count) apps" }

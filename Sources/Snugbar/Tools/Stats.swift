@@ -18,7 +18,9 @@ final class Stats: Tool {
     private(set) var battery: Battery?
     private(set) var busiest: [BusyApp] = []
     /// While the cards are on the screen.
-    private(set) var isOpen = false
+    var isOpen: Bool { viewers > 0 }
+    /// Below the menu bar and in the window.
+    private var viewers = 0
 
     @ObservationIgnored let settings: ConfigStore
     @ObservationIgnored private let reader: any StatsReading
@@ -96,7 +98,9 @@ final class Stats: Tool {
     }
 
     func setOpen(_ isOpen: Bool) {
-        self.isOpen = isOpen
+        let wasOpen = self.isOpen
+        viewers = max(viewers + (isOpen ? 1 : -1), 0)
+        guard self.isOpen != wasOpen else { return }
         busiest = []
         follow()
         if isOpen { look() }

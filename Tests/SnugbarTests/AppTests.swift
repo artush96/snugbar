@@ -480,7 +480,7 @@ struct AppTests {
         try page(CleanerPane(store: store, tools: tools), "cleaner")
         for isDark in [false, true] {
             try save(
-                LeftoverView(tool: uninstaller, close: {})
+                LeftoverView(tool: uninstaller)
                     .frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
                     .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
                 to: folder.appending(path: "leftover\(isDark ? "-dark" : "").png"), isDark: isDark)
@@ -531,7 +531,56 @@ struct AppTests {
                 Image(nsImage: StatPart.image(parts, look: look)).padding(4),
                 to: folder.appending(path: "stats-bar-\(look.rawValue).png"))
         }
-        stats.stop()
+        let awake = KeepAwake(settings: store, sleep: FakeSleep(), power: FakePower())
+        let mic = MicMute(
+            settings: store, microphones: FakeMicrophones(), defaults: temporaryDefaults(), say: { _ in })
+        let all = ToolHost(
+            settings: store,
+            make: { id, _ in
+                switch id {
+                case .keepAwake: awake
+                case .micMute: mic
+                case .stats: stats
+                case .cleaner: cleaner
+                case .uninstaller: uninstaller
+                case .background: items
+                case .keys: keys
+                default: FakeTool()
+                }
+            })
+        store.edit {
+            $0.settings.awake.isOn = true
+            $0.settings.mic.isOn = true
+            $0.settings.stats.isOn = true
+            $0.settings.mirror.isOn = true
+            $0.settings.watch.isOn = true
+        }
+        all.start()
+        awake.turnOn(until: .now.addingTimeInterval(84 * 60 - 5))
+        uninstaller.closeReview()
+        cleaner.checkSpace()
+        try await Task.sleep(for: .milliseconds(300))
+        let windows = ToolWindows(store: store, tools: all, openPage: { _ in }, allowAccess: {})
+        for id in ToolID.allCases {
+            guard let size = ToolWindows.size(of: id), let content = windows.content(of: id) else { continue }
+            for isDark in [false, true] {
+                try save(
+                    ToolFrame(id: id, openSettings: {}, content: content)
+                        .frame(width: size.width, height: size.height)
+                        .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+                    to: folder.appending(path: "window-\(id.rawValue)\(isDark ? "-dark" : "").png"),
+                    isDark: isDark)
+            }
+        }
+        let picker = ToolPicker(store: store, tools: all)
+        for look in ToolLook.allCases {
+            picker.look = look
+            try save(
+                ToolPickerView(picker: picker, open: { _ in }, openAll: {})
+                    .frame(width: 680).background(Theme.Palette.window),
+                to: folder.appending(path: "picker-\(look.rawValue).png"), isDark: true)
+        }
+        all.stop()
         tools.stop()
     }
 

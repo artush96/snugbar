@@ -55,7 +55,7 @@ final class BackgroundItems: Tool {
 
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let around: Surroundings
-    @ObservationIgnored private let openPage: () -> Void
+    @ObservationIgnored private let openWindow: () -> Void
     @ObservationIgnored private let watcher = FolderWatcher()
     @ObservationIgnored private let panel = OfferPanel()
     @ObservationIgnored private var isWatching = false
@@ -67,11 +67,12 @@ final class BackgroundItems: Tool {
 
     private var knownFile: URL { around.folder.appending(path: "known.json") }
 
-    /// - Parameter openPage: shows this tool's page.
-    init(settings: ConfigStore, around: Surroundings = Surroundings(), openPage: @escaping () -> Void = {}) {
+    /// - Parameter openWindow: shows this tool's window.
+    init(settings: ConfigStore, around: Surroundings = Surroundings(), openWindow: @escaping () -> Void = {})
+    {
         self.settings = settings
         self.around = around
-        self.openPage = openPage
+        self.openWindow = openWindow
         removed = RemovedFiles(
             file: around.folder.appending(path: "removed.json"), home: around.home, trash: around.trash)
         if let data = try? Data(contentsOf: knownFile) {
@@ -140,7 +141,7 @@ final class BackgroundItems: Tool {
             if let tell = around.tell { return tell(names) }
             self.panel.show(
                 Strings.newBackground(names), note: Strings.newBackgroundNote, symbol: "bolt.badge.clock",
-                button: Strings.look, self.openPage)
+                button: Strings.look, self.openWindow)
         }
     }
 

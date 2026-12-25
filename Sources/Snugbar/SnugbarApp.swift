@@ -42,13 +42,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlay: OverlayPanel?
     private var statusItem: StatusItem?
     private var toolIcons: ToolIcons?
+    private var toolWindows: ToolWindows?
     private var hasReplied = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
         overlay = OverlayPanel(model: model)
         history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
-        tools.openPage = { [weak self] in self?.settingsWindow.show(SettingsPane($0)) }
+        toolWindows = ToolWindows(
+            store: model.store, tools: tools,
+            openPage: { [weak self] in self?.settingsWindow.show(SettingsPane($0)) },
+            allowAccess: { [weak self] in self?.permissionWindow.show() })
+        tools.openWindow = { [weak self] in self?.toolWindows?.open($0) }
+        tools.closeWindow = { [weak self] in self?.toolWindows?.close($0) }
+        history.model.picker = ToolPicker(store: model.store, tools: tools)
+        history.openTool = { [weak self] in self?.toolWindows?.open($0) }
+        history.openAllTools = { [weak self] in self?.settingsWindow.show(.tools) }
         controller.onUse = { [weak self] in self?.tools.keys?.zoneUsed($0) }
         history.allowAccess = { [weak self] in self?.permissionWindow.show() }
         statusItem = StatusItem(
@@ -57,8 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
                 allowAccess: { [weak self] in self?.permissionWindow.show() },
                 retry: { [weak self] in self?.start() },
-                openSettings: { [weak self] in self?.settingsWindow.show() },
-                openPage: { [weak self] in self?.settingsWindow.show(SettingsPane($0)) }))
+                openSettings: { [weak self] in self?.settingsWindow.show() }))
         toolIcons = ToolIcons(store: model.store, tools: tools) { [weak self] in
             self?.settingsWindow.show(SettingsPane($0))
         }

@@ -42,6 +42,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
 - Load private frameworks with `dlopen` and handle missing symbols. Never link them.
+- Windows of tools come from `ToolWindows`, one per tool, and close with their tool.
 - A tool exists only while its switch is on (`ToolHost`). Its `stop` gives back everything; test 100 times on and off.
 - `NowPlaying` reads times only, never titles or which app plays.
 - Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.

@@ -18,7 +18,7 @@ struct WatchPane: View {
             if store.settings.watch.isOn, let watch = tools.watch {
                 Section {
                     LabeledContent(Strings.watchHistory) {
-                        Button(Strings.openWindow) { watch.openHistory() }
+                        Button(Strings.openWindow) { tools.openWindow?(.watch) }
                     }
                 }
                 Section(Strings.watchList) { list(watch) }

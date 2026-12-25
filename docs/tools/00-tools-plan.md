@@ -166,3 +166,11 @@ The page shows no memory number per tool, because macOS counts memory only for t
 - Mic and camera watch has a window with the whole history by day.
 - Windows come up with `bringUp`: the plain `activate()` is refused to an app without a Dock icon, and the window stayed below.
 - Waiting for approval: tools in the place of the clipboard history, as apps or as a list, and one window for each tool.
+
+## The list of tools and their windows
+Built on 2026-12-25 from the approved mockup. The history window has a button left of the settings button. It puts the tools that are on in
+the place of the clipboard list, as apps or as a list (`toolLook`, remembered). Arrows, Return, Tab (apps or list) and Escape (back) work.
+Opening the history always starts with the clipboard. A tool opens in a window of its own (`ToolWindows`), with a button to its settings.
+Mirror opens the mirror itself, and Mouse has only settings. "Turn tools on or off" opens the page with all switches. While the tools are
+shown, the settings button does the same. Settings pages and windows share their lists (`CleanerResults`, `BackgroundList`).
+Recording keys still starts only on its settings page.

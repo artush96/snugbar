@@ -18,7 +18,6 @@ final class DeviceWatch: Tool {
     @ObservationIgnored private let isAway: () -> Bool
     @ObservationIgnored private let say: ((String) -> Void)?
     @ObservationIgnored private let message = MessagePanel()
-    @ObservationIgnored private let window = ToolWindow()
     @ObservationIgnored var isSuspended = false
 
     nonisolated static var defaultFile: URL {
@@ -55,15 +54,8 @@ final class DeviceWatch: Tool {
 
     func settingsChanged() { look() }
 
-    func openHistory() {
-        guard !window.isOpen else { return window.bringUp() }
-        window.show(
-            Strings.watchHistory, size: Theme.Size.toolWindow, content: WatchHistoryView(watch: self))
-    }
-
     func stop() {
         finder.stop()
-        window.close()
         message.close()
         update([])
     }

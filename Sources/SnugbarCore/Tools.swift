@@ -12,6 +12,11 @@ extension ToolID {
     ]
 }
 
+/// How the tools are shown in the history window.
+public enum ToolLook: String, Codable, CaseIterable, Sendable {
+    case apps, list
+}
+
 /// What a trackpad button can ask of a tool.
 public enum ToolAction: String, Codable, CaseIterable, Sendable {
     case toggleAwake, toggleMic, toggleMirror, toggleKeys

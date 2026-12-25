@@ -372,7 +372,7 @@ struct MoreToolTests {
         tools.start()
         func titles() -> [String] {
             ToolID.allCases.filter { !store.settings.ownIcons.contains($0) }
-                .flatMap { ToolMenu.items(for: $0, tools, openPage: { _ in }) }.map(\.title)
+                .flatMap { ToolMenu.items(for: $0, tools) }.map(\.title)
         }
         #expect(titles().contains(Strings.mirror) && titles().contains(Strings.watchHistory + "…"))
         #expect(ToolIcons.shown(store.settings, tools).isEmpty)
@@ -407,6 +407,77 @@ struct MoreToolTests {
         #expect(all.map(\.id) == all.map(\.id).sorted(by: >))
         #expect(WatchHistoryView.days(log.uses, of: .camera, calendar: calendar).map(\.uses.count) == [1, 1])
         #expect(WatchHistoryView.days([], of: nil).isEmpty)
+    }
+
+    // MARK: The tools in the history window
+
+    @Test func theToolsTakeThePlaceOfTheList() async throws {
+        let tools = ToolHost(settings: store)
+        let picker = ToolPicker(store: store, tools: tools)
+        let model = HistoryModel(
+            store: ClipStore(
+                file: FileManager.default.temporaryDirectory.appending(path: "snugbar-none-\(UUID()).sqlite"))
+        )
+        var commands: [HistoryModel.Command] = []
+        model.onCommand = { commands.append($0) }
+        // Without the tools there is nothing to switch to.
+        model.toggleTools()
+        #expect(!model.showsTools)
+        model.picker = picker
+        model.toggleTools()
+        #expect(model.showsTools && picker.found.isEmpty && picker.selected == nil)
+        model.openSettings()
+        // Escape first clears the words, then goes back to the list, and only then closes the window.
+        picker.query = "a"
+        model.cancel()
+        #expect(picker.query.isEmpty && model.showsTools)
+        model.cancel()
+        #expect(!model.showsTools)
+        model.openSettings()
+        model.cancel()
+        #expect(commands == [.openAllTools, .openSettings, .close])
+        model.toggleTools()
+        model.reset()
+        #expect(!model.showsTools)
+    }
+
+    @Test func theArrowsMoveThroughTheTools() {
+        store.edit { configuration in
+            configuration.settings.awake.isOn = true
+            configuration.settings.keys.isOn = true
+            configuration.settings.uninstaller.isOn = true
+            configuration.settings.cleaner.isOn = true
+            configuration.settings.background.isOn = true
+            configuration.settings.mirror.isOn = true
+        }
+        let tools = ToolHost(settings: store, make: { _, _ in FakeTool() })
+        tools.start()
+        defer { tools.stop() }
+        let picker = ToolPicker(store: store, tools: tools)
+        let all: [ToolID] = [.keepAwake, .mirror, .keys, .uninstaller, .cleaner, .background]
+        #expect(picker.found == all)
+        #expect(picker.selected == .keepAwake)
+        picker.move(by: -1)
+        #expect(picker.selected == .keepAwake)
+        picker.move(by: 1)
+        picker.move(by: ToolPicker.columns)
+        #expect(picker.selected == .background)
+        // There is no row below the last one.
+        picker.move(by: ToolPicker.columns)
+        picker.move(by: -ToolPicker.columns)
+        #expect(picker.selected == .keepAwake)
+        picker.query = "unin"
+        #expect(picker.found == [.uninstaller] && picker.selected == .uninstaller)
+        picker.look = .list
+        #expect(store.settings.toolLook == .list)
+    }
+
+    @Test func timeLeftIsRoundedUp() {
+        let now = Date(timeIntervalSince1970: 0)
+        #expect(Strings.timeLeft(from: now, to: now.addingTimeInterval(84 * 60)) == "1 h 24 min left")
+        #expect(Strings.timeLeft(from: now, to: now.addingTimeInterval(120 * 60)) == "2 h left")
+        #expect(Strings.timeLeft(from: now, to: now.addingTimeInterval(61)) == "2 min left")
+        #expect(Strings.timeLeft(from: now, to: now) == "1 min left")
     }
 
     @Test func theMenuOfTheAppHasTheUsualShortcuts() {

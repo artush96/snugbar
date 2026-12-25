@@ -53,6 +53,22 @@ enum Theme {
         static let glassHover = Color.primary.opacity(0.07)
         static let glassMuted = Color.primary.opacity(0.8)
 
+        /// Behind the white picture of a tool.
+        static func badge(of tool: ToolID) -> Color {
+            switch tool {
+            case .keepAwake: Color(red: 0.541, green: 0.353, blue: 0.169)
+            case .micMute: Color(red: 0.659, green: 0.227, blue: 0.227)
+            case .watch: Color(red: 0.184, green: 0.435, blue: 0.659)
+            case .mirror: Color(red: 0.357, green: 0.310, blue: 0.639)
+            case .mouse: Color(red: 0.357, green: 0.373, blue: 0.408)
+            case .keys: Color(red: 0.290, green: 0.333, blue: 0.376)
+            case .uninstaller: Color(red: 0.541, green: 0.416, blue: 0.122)
+            case .cleaner: Color(red: 0.173, green: 0.478, blue: 0.353)
+            case .stats: Color(red: 0.310, green: 0.478, blue: 0.071)
+            case .background: Color(red: 0.659, green: 0.329, blue: 0.122)
+            }
+        }
+
         private static func adaptive(_ light: Int, dark: Int) -> Color {
             Color(
                 nsColor: NSColor(name: nil) { appearance in
@@ -138,6 +154,14 @@ enum Theme {
 
         /// For using one tool.
         static let toolWindow = CGSize(width: 480, height: 560)
+        static let smallToolWindow = CGSize(width: 380, height: 300)
+        static let statsWindow = CGSize(width: 380, height: 520)
+        static let toolHeader: CGFloat = 52
+        /// Room for the window's close button.
+        static let closeButton: CGFloat = 40
+        static let pill: CGFloat = 32
+        static let toolTile: CGFloat = 122
+        static let toolBadge: CGFloat = 58
         static let appChip: CGFloat = 170
         /// A small window with a question or the stats.
         static let offer: CGFloat = 320

@@ -50,7 +50,8 @@ final class StatsItem: NSObject, NSPopoverDelegate {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: StatsCards(stats: stats))
+        popover.contentViewController = NSHostingController(
+            rootView: StatsCards(stats: stats).frame(width: Theme.Size.offer))
         self.popover = popover
         stats.setOpen(true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -288,7 +289,6 @@ struct StatsCards: View {
             .frame(height: Theme.Size.statsList, alignment: .top)
         }
         .padding(Theme.Space.large)
-        .frame(width: Theme.Size.offer)
     }
 
     private func card(_ kind: StatKind, _ value: String, @ViewBuilder graph: () -> some View) -> some View {

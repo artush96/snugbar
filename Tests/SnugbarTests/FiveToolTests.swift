@@ -162,6 +162,36 @@ struct FiveToolTests {
         #expect(mac.exists(container + "/a") && mac.exists(daemon))
     }
 
+    @Test func theWindowOfTheUserStaysOpen() async throws {
+        try mac.addApp("Draw", "com.maker.draw")
+        try mac.addApp("Write", "com.maker.write")
+        for name in ["draw", "write"] { try mac.write(mac.home + "/Library/Caches/com.maker.\(name)/a") }
+        var (opened, closed) = (0, 0)
+        var around = mac.uninstaller()
+        around.offer = nil
+        let tool = Uninstaller(
+            settings: store, around: around, openWindow: { opened += 1 }, closeWindow: { closed += 1 })
+        tool.settingsChanged()
+        await wait { tool.apps.count == 2 }
+        // Chosen by the user: Cancel and removing go back to the list of apps.
+        tool.open(tool.apps[0])
+        await wait { tool.review != nil }
+        #expect(tool.review?.isInstalled == true)
+        tool.keepFiles()
+        #expect(tool.review == nil && closed == 0)
+        // Deleted in Finder: the window is only a question.
+        try files.removeItem(atPath: mac.apps + "/Write.app")
+        tool.look()
+        await wait { opened == 1 }
+        #expect(tool.review?.isInstalled == false)
+        tool.keepFiles()
+        #expect(closed == 1)
+        tool.windowClosed()
+        #expect(tool.review == nil)
+        #expect(mac.exists(mac.home + "/Library/Caches/com.maker.write/a"))
+        tool.stop()
+    }
+
     @Test func closedFoldersAreOfferedAgainAfterARestart() async throws {
         try mac.addApp("Draw", "com.maker.draw")
         try mac.write(mac.home + "/Library/Containers/com.maker.draw/a")

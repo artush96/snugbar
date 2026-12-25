@@ -92,6 +92,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var menuIcon = MenuIcon.grid
     /// Tools with an icon of their own in the menu bar. The others are in the menu of Snugbar.
     public var ownIcons: Set<ToolID> = []
+    public var toolLook = ToolLook.apps
     public var clipboard = ClipboardSettings()
     public var awake = AwakeSettings()
     public var mic = MicSettings()
@@ -121,6 +122,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
         let icons = (try? values.decode([String].self, forKey: .ownIcons)) ?? []
         ownIcons = Set(icons.compactMap(ToolID.init)).intersection(ToolID.withOwnIcon)
+        toolLook = (try? values.decode(ToolLook.self, forKey: .toolLook)) ?? toolLook
         clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
         awake = (try? values.decode(AwakeSettings.self, forKey: .awake)) ?? awake
         mic = (try? values.decode(MicSettings.self, forKey: .mic)) ?? mic

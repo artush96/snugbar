@@ -1,7 +1,7 @@
 import SnugbarCore
 import SwiftUI
 
-/// The search field with the settings button, and the list below them.
+/// The search field with the buttons for tools and settings, and the list below them.
 struct HistoryView: View {
     @Bindable var model: HistoryModel
     @FocusState private var isSearching: Bool
@@ -12,9 +12,21 @@ struct HistoryView: View {
             VStack(spacing: Theme.Space.medium) {
                 HStack(spacing: Theme.Space.medium) {
                     searchField
-                    settingsButton
+                    if model.picker != nil {
+                        roundButton(
+                            model.showsTools ? "list.clipboard" : "square.grid.2x2",
+                            model.showsTools ? Strings.backToHistory : Strings.tools
+                        ) {
+                            model.toggleTools()
+                        }
+                    }
+                    roundButton(
+                        "slider.horizontal.3", model.showsTools ? Strings.toolsOnOff : Strings.settings
+                    ) {
+                        model.openSettings()
+                    }
                 }
-                results
+                content
                     .frame(maxWidth: .infinity)
                     .modifier(Glass(shape: RoundedRectangle(cornerRadius: Theme.Radius.history)))
             }
@@ -24,20 +36,37 @@ struct HistoryView: View {
             width: Theme.Size.historyWindow.width, height: Theme.Size.historyWindow.height, alignment: .top
         )
         .onChange(of: model.openCount, initial: true) { isSearching = true }
+        .onChange(of: model.showsTools) { isSearching = true }
         .onChange(of: model.naming) { isSearching = true }
         .onChange(of: model.selection) { announce() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let picker = model.picker, picker.isShown {
+            ToolPickerView(
+                picker: picker, open: { model.onCommand?(.openTool($0)) },
+                openAll: { model.onCommand?(.openAllTools) })
+        } else {
+            results
+        }
+    }
+
+    /// Of the clips, the tools or the name that is being typed.
+    private var text: Binding<String> {
+        if let picker = model.picker, picker.isShown { return Bindable(picker).query }
+        return model.naming == nil ? $model.query : $model.name
     }
 
     private var searchField: some View {
         HStack(spacing: Theme.Space.medium) {
             Image(systemName: model.naming == nil ? "magnifyingglass" : "pencil").accessibilityHidden(true)
-            TextField("", text: model.naming == nil ? $model.query : $model.name)
+            TextField("", text: text)
                 .textFieldStyle(.plain)
                 .focused($isSearching)
                 .accessibilityLabel(prompt)
                 // macOS draws its own hint too low in a field this large, and cuts off its lower edge.
                 .background(alignment: .leading) {
-                    if (model.naming == nil ? model.query : model.name).isEmpty {
+                    if text.wrappedValue.isEmpty {
                         Text(prompt)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -54,14 +83,13 @@ struct HistoryView: View {
     }
 
     private var prompt: String {
-        model.naming == nil ? Strings.historyTitle : Strings.historyNamePrompt
+        if model.showsTools { return Strings.tools }
+        return model.naming == nil ? Strings.historyTitle : Strings.historyNamePrompt
     }
 
-    private var settingsButton: some View {
-        Button {
-            model.onCommand?(.openSettings)
-        } label: {
-            Image(systemName: "slider.horizontal.3")
+    private func roundButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(Theme.Typeface.zoneIcon)
                 .imageScale(.small)
                 .frame(width: Theme.Size.historyBar, height: Theme.Size.historyBar)
@@ -69,8 +97,8 @@ struct HistoryView: View {
         }
         .buttonStyle(.plain)
         .modifier(Glass(shape: Circle(), isInteractive: true))
-        .accessibilityLabel(Strings.settings)
-        .help(Strings.settings)
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     @ViewBuilder private var results: some View {
