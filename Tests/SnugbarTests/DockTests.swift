@@ -113,6 +113,12 @@ struct DockTests {
         #expect(values.all.isEmpty)
     }
 
+    @Test func theDockCanComeInFullScreen() {
+        let panel = DockPanel()
+        #expect(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary]))
+        #expect(!panel.collectionBehavior.contains(.fullScreenNone))
+    }
+
     @Test func fullScreenIsReadPerScreen() {
         func space(_ id: String, _ type: Int) -> [String: Any] {
             ["Display Identifier": id, "Current Space": ["type": type]]

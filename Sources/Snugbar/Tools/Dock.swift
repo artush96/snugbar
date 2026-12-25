@@ -521,7 +521,9 @@ final class Dock: Tool {
         Task { [weak self, apple] in
             let covered = await Task.detached(priority: .utility) {
                 switch hiding {
-                case .smart: Self.areCovered(areas.map(\.rect), screenTop: top)
+                case .smart:
+                    zip(Self.areCovered(areas.map(\.rect), screenTop: top), FullScreen.isOn(areas.map(\.id)))
+                        .map { $0 || $1 }
                 case .fullScreen: FullScreen.isOn(areas.map(\.id))
                 case .never, .always: areas.map { _ in false }
                 }

@@ -646,8 +646,8 @@ final class DockPanel: NSPanel {
         // Between windows and menus, like the Dock of the Mac.
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)))
         animationBehavior = .none
-        // Not over apps in full screen.
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        // Also in full screen, where the pointer at the edge has to find it.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
     }
 
     override var canBecomeKey: Bool { takesKeys }
