@@ -16,6 +16,11 @@ struct WatchPane: View {
                     title: Strings.watchUse, note: Strings.watchUseNote, isOn: store.binding(\.watch.isOn))
             }
             if store.settings.watch.isOn, let watch = tools.watch {
+                Section {
+                    LabeledContent(Strings.watchHistory) {
+                        Button(Strings.openWindow) { watch.openHistory() }
+                    }
+                }
                 Section(Strings.watchList) { list(watch) }
                 Section {
                     SettingSwitch(title: Strings.watchMic, isOn: store.binding(\.watch.watchesMic))

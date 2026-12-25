@@ -9,6 +9,7 @@ final class StatusItem: NSObject {
         let allowAccess: () -> Void
         let retry: () -> Void
         let openSettings: () -> Void
+        var openPage: (ToolID) -> Void = { _ in }
     }
 
     private static let menuGap: CGFloat = 6
@@ -36,10 +37,9 @@ final class StatusItem: NSObject {
 
     private func follow() {
         withObservationTracking {
+            let settings = model.store.settings
             let isMuted = tools.micMute?.isMuted == true
-            let symbol = Self.symbol(
-                for: model, isPaused: history.model.isPaused,
-                isMuted: isMuted && model.store.settings.mic.showsSign)
+            let symbol = Self.symbol(for: model, isPaused: history.model.isPaused)
             let paused = history.model.isPaused ? Strings.historyPaused : nil
             let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake(until: $0.end) : nil }
             let keys = tools.keys.flatMap { keys in
@@ -48,7 +48,10 @@ final class StatusItem: NSObject {
             item.button?.image =
                 keys != nil
                 ? Self.redImage
-                : Self.image(symbol, hasSign: awake != nil && model.store.settings.awake.showsSign)
+                : Self.image(
+                    symbol,
+                    hasSign: awake != nil && settings.awake.showsSign
+                        && !settings.ownIcons.contains(.keepAwake))
             let muted = isMuted ? Strings.micMuted : nil
             let facts = [keys, muted, awake].compactMap(\.self)
             item.button?.toolTip = facts.isEmpty ? Strings.appName : facts.joined(separator: ", ")
@@ -86,9 +89,8 @@ final class StatusItem: NSObject {
         return image
     }
 
-    static func symbol(for model: PadModel, isPaused: Bool, isMuted: Bool = false) -> String {
+    static func symbol(for model: PadModel, isPaused: Bool) -> String {
         if model.isEnabled, model.problem?.stopsThePad == true { return "exclamationmark.triangle" }
-        if isMuted { return "mic.slash.fill" }
         if isPaused { return "pause.rectangle" }
         let symbol = model.store.settings.menuIcon.symbol
         return model.isPadVisible ? symbol + ".fill" : symbol
@@ -102,7 +104,7 @@ final class StatusItem: NSObject {
             let frame = item.button.flatMap { button in
                 button.window?.convertToScreen(button.convert(button.bounds, to: nil))
             }
-            history.toggle(below: frame)
+            history.toggle(from: frame)
         }
     }
 
@@ -147,50 +149,13 @@ final class StatusItem: NSObject {
             ActionItem(Strings.trackpadPad, isOn: model.isEnabled) { [model, actions] in
                 actions.setPadEnabled(!model.isEnabled)
             })
-        if let awake = tools.awake { menu.addItem(awakeItem(awake)) }
-        if let mic = tools.micMute {
-            menu.addItem(ActionItem(Strings.micMute, isOn: mic.isMuted) { mic.toggle() })
-        }
-        if let mirror = tools.mirror {
-            menu.addItem(ActionItem(Strings.mirror, isOn: mirror.isOpen) { mirror.toggle() })
-        }
-        if let keys = tools.keys {
-            menu.addItem(ActionItem(Strings.showKeys, isOn: keys.isShowing) { keys.toggle() })
-            if keys.isRecording {
-                menu.addItem(ActionItem(Strings.keysStopRecording) { keys.stopRecording() })
-            }
-        }
-        for use in tools.watch?.current ?? [] {
-            let line = NSMenuItem(title: Strings.uses(use.user), action: nil, keyEquivalent: "")
-            line.isEnabled = false
-            menu.addItem(line)
+        for id in ToolID.allCases where !model.store.settings.ownIcons.contains(id) {
+            for item in ToolMenu.items(for: id, tools, openPage: actions.openPage) { menu.addItem(item) }
         }
         menu.addItem(.separator())
         menu.addItem(ActionItem(Strings.settingsMenu, key: ",", actions.openSettings))
         menu.addItem(ActionItem(Strings.quit, key: "q") { NSApplication.shared.terminate(nil) })
         return menu
-    }
-
-    private func awakeItem(_ awake: KeepAwake) -> NSMenuItem {
-        let item = NSMenuItem(
-            title: awake.isAwake ? Strings.awake(until: awake.end) : Strings.keepAwake, action: nil,
-            keyEquivalent: "")
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        if awake.isAwake {
-            menu.addItem(ActionItem(Strings.awakeTurnOff) { awake.turnOff() })
-            menu.addItem(.separator())
-        } else if let stopped = awake.stopped, stopped != .time {
-            let reason = NSMenuItem(title: Strings.awakeStopped(stopped), action: nil, keyEquivalent: "")
-            reason.isEnabled = false
-            menu.addItem(reason)
-            menu.addItem(.separator())
-        }
-        for length in AwakeLength.allCases {
-            menu.addItem(ActionItem(length.title) { awake.turnOn(for: length) })
-        }
-        item.submenu = menu
-        return item
     }
 
     private var statusText: String {

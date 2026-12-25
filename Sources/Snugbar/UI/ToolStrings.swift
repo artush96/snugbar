@@ -10,6 +10,25 @@ extension Strings {
     static let toolBackgroundNote = "What starts by itself, from whom, and how to stop it"
 
     static let stop = "Stop"
+    static let all = "All"
+    static let openWindow = "Open window"
+    static let keepFiles = "Keep files"
+    static let leftoverNote = "Chosen files go to the Trash, so you can put them back."
+    static let ownIcons = "Icons of their own in the menu bar"
+    static let ownIconsNote =
+        "A tool with its own icon is no longer in the menu of the Snugbar icon. Stats always has its own."
+    static let watchHistory = "Mic and camera history"
+    static func times(of use: DeviceUse, isRunning: Bool) -> String {
+        let start = use.start.formatted(date: .omitted, time: .shortened)
+        let end = isRunning ? "now" : use.end?.formatted(date: .omitted, time: .shortened)
+        let times = end.map { "\(start) to \($0)" } ?? start
+        return use.wasAway ? "\(times), while you were away" : times
+    }
+    static func quitProgram(_ name: String) -> String { "Quit \(name)" }
+    static func quitAsk(_ name: String) -> String { "Do you want to quit \(name)?" }
+    static let quitNote = "Force quit ends it at once. Work that isn't saved is lost."
+    static let forceQuit = "Force quit"
+    static func quitFailed(_ name: String) -> String { "macOS didn't let Snugbar quit \(name)" }
     static let look = "Have a look"
     static let looking = "Looking…"
     static let new = "New"
@@ -138,7 +157,7 @@ extension Strings {
     static func installedApps(_ count: Int) -> String { count == 1 ? "1 app" : "\(count) apps" }
     static let uninstallerNotice = "Notice apps deleted in another way"
     static let uninstallerNoticeNote =
-        "In Finder, Terminal or by their own uninstaller. It asks after a minute"
+        "In Finder, Terminal or by their own uninstaller. It asks right away"
     static let uninstallerExcluded = "Don't ask about these apps"
     static let uninstallerFooter =
         "Nothing is removed before you choose it, and files go to the Trash. Apps of macOS aren't listed. The list of apps stays on this Mac."

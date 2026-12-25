@@ -563,8 +563,8 @@ enum Strings {
     static let micHoldNote = "While muted, hold it to talk. While not muted, hold it to cough."
     static let micMessage = "Message on the screen"
     static let micMessageNote = "For a moment, each time it changes"
-    static let micSign = "Muted sign in the menu bar"
-    static let micSignNote = "The Snugbar icon becomes a crossed out microphone"
+    static let micSign = "Icon in the menu bar while muted"
+    static let micSignNote = "A crossed out microphone beside the Snugbar icon. Click it to unmute"
     static let micFooter =
         "This mutes the microphone in macOS, so your call app may still show you as unmuted. Quitting Snugbar unmutes what it muted."
 

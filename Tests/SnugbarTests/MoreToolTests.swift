@@ -361,6 +361,54 @@ struct MoreToolTests {
         return Int(nameCount)
     }
 
+    @Test func aToolIsInTheMenuOrHasItsOwnIcon() async {
+        store.edit {
+            $0.settings.mirror.isOn = true
+            $0.settings.mic.isOn = true
+            $0.settings.cleaner.isOn = true
+            $0.settings.watch.isOn = true
+        }
+        let tools = ToolHost.standIns(settings: store)
+        tools.start()
+        func titles() -> [String] {
+            ToolID.allCases.filter { !store.settings.ownIcons.contains($0) }
+                .flatMap { ToolMenu.items(for: $0, tools, openPage: { _ in }) }.map(\.title)
+        }
+        #expect(titles().contains(Strings.mirror) && titles().contains(Strings.watchHistory + "…"))
+        #expect(ToolIcons.shown(store.settings, tools).isEmpty)
+        store.edit { $0.settings.ownIcons = [.mirror, .cleaner, .keys] }
+        #expect(!titles().contains(Strings.mirror) && !titles().contains(Strings.cleaner + "…"))
+        // Show keys is off, so it has no icon.
+        #expect(Set(ToolIcons.shown(store.settings, tools).keys) == [.mirror, .cleaner])
+        // Mic mute has one only while muted.
+        tools.micMute?.toggle()
+        #expect(ToolIcons.shown(store.settings, tools)[.micMute] != nil)
+        store.edit { $0.settings.mic.showsSign = false }
+        #expect(ToolIcons.shown(store.settings, tools)[.micMute] == nil)
+        tools.micMute?.toggle()
+        tools.stop()
+    }
+
+    @Test func theHistoryIsSortedByDay() throws {
+        let zone = try #require(TimeZone(identifier: "UTC"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let mic = DeviceUser(device: .mic, app: "a", name: "A", isCertain: true)
+        let camera = DeviceUser(device: .camera, app: "b", name: "B", isCertain: false)
+        var log = UseLog()
+        let noon = Date(timeIntervalSince1970: 43_200)
+        for (user, hours) in [(mic, 0.0), (camera, 1), (mic, 24), (camera, 48)] {
+            let time = noon.addingTimeInterval(hours * 3600)
+            _ = log.update([user], at: time, isAway: false)
+            _ = log.update([], at: time.addingTimeInterval(60), isAway: false)
+        }
+        let all = WatchHistoryView.days(log.uses, of: nil, calendar: calendar)
+        #expect(all.map(\.uses.count) == [1, 1, 2])
+        #expect(all.map(\.id) == all.map(\.id).sorted(by: >))
+        #expect(WatchHistoryView.days(log.uses, of: .camera, calendar: calendar).map(\.uses.count) == [1, 1])
+        #expect(WatchHistoryView.days([], of: nil).isEmpty)
+    }
+
     @Test func theMenuOfTheAppHasTheUsualShortcuts() {
         var isShown = false
         let menu = MainMenu.make { isShown = true }

@@ -158,3 +158,11 @@ The page shows no memory number per tool, because macOS counts memory only for t
 5. The new name is Snugbar. The app is renamed before the first release.
 6. The clipboard audit came first. The first release waits: the owner chose to build the tools before it.
 7. GitHub only, open source, no App Store.
+
+## Menu bar and windows, 2026-12-25
+- The Snugbar icon no longer changes when the microphone is muted. Mic mute has its own icon, only while muted.
+- Each tool is in the menu of Snugbar, or has an icon of its own (`AppSettings.ownIcons`, `ToolIcons`). The user chooses on the page All tools.
+- The clipboard history opens at the same place from the icon and from the keyboard.
+- Mic and camera watch has a window with the whole history by day.
+- Windows come up with `bringUp`: the plain `activate()` is refused to an app without a Dock icon, and the window stayed below.
+- Waiting for approval: tools in the place of the clipboard history, as apps or as a list, and one window for each tool.

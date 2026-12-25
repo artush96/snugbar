@@ -77,3 +77,9 @@ offered. Turning the tool off also deletes the undo list; the files stay in the 
 Not built: orphans (step 6), size and last use in the list, plug-ins, package receipts, Homebrew's own leftovers.
 Limit: an app outside of the two Applications folders isn't known, so a folder it shares can look unshared.
 Not tested by hand: everything in the list above. The tests use invented apps only.
+
+### Changed 2026-12-25: asks at once
+AppCleaner listens to the Trash and reacts at once. Snugbar now does the same in its own way: when a known app disappears, macOS is
+asked where that file is now (`FilePlace`, by its number, without a permission). In the Trash means the user deleted it, so a window with the
+files opens after about a second. An app that is gone without the Trash still waits 20 seconds, because updates look like that.
+Putting the app back closes the window.

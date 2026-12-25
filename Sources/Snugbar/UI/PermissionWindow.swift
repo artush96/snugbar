@@ -15,8 +15,7 @@ final class PermissionWindow: NSObject, NSWindowDelegate {
     func show() {
         let window = window ?? makeWindow()
         self.window = window
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.bringUp()
         guard poll == nil else { return }
         poll = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {

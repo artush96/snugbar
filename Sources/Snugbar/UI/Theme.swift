@@ -136,6 +136,8 @@ enum Theme {
             return CGSize(width: shape == .circle ? height : height * 4 / 3, height: height)
         }
 
+        /// For using one tool.
+        static let toolWindow = CGSize(width: 480, height: 560)
         static let appChip: CGFloat = 170
         /// A small window with a question or the stats.
         static let offer: CGFloat = 320

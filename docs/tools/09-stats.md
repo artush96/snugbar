@@ -53,3 +53,7 @@ picture. So every 5 seconds costs about 0.45 %, inside the budget, and is the de
 (calculated, not measured). Memory about 21 MB for the whole app.
 Not tested by hand: agreement with Activity Monitor.
 Found on the way: the battery reader, shared with Keep awake, left one system port behind each time it was ended. Fixed, with a test.
+
+### Changed 2026-12-25: quit a program
+Each busy program has a button to quit it, after a question. Force quit is a separate choice. Programs of other users, `loginwindow` and
+Snugbar itself can't be ended. The start time is compared first, because macOS gives numbers of ended programs to new ones.

@@ -368,6 +368,68 @@ struct FiveToolTests {
         #expect(!files.fileExists(atPath: mac.data.path(percentEncoded: false)))
     }
 
+    /// As in AppCleaner: the question comes at once, not after the wait that is meant for updates.
+    @Test func anAppInTheTrashIsOfferedAtOnce() async throws {
+        for name in ["Draw", "Write", "Clean"] {
+            try mac.addApp(name, "com.maker.\(name.lowercased())")
+            try mac.write("\(mac.home)/Library/Caches/com.maker.\(name.lowercased())/a")
+        }
+        let bin = mac.root + "/.Trash"
+        try files.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        var offered: [String] = []
+        var around = mac.uninstaller()
+        around.patience = .seconds(600)
+        around.trashPatience = .milliseconds(300)
+        around.offer = { app, _, _ in offered.append(app.name) }
+        let tool = Uninstaller(settings: store, around: around)
+        tool.settingsChanged()
+        await wait { tool.apps.count == 3 }
+        try files.moveItem(atPath: mac.apps + "/Draw.app", toPath: bin + "/Draw.app")
+        // An update puts the old version in the Trash and the new one in its place.
+        try files.moveItem(atPath: mac.apps + "/Write.app", toPath: bin + "/Write.app")
+        try mac.addApp("Write", "com.maker.write")
+        // Deleted for good, as an updater does: this one waits.
+        try files.removeItem(atPath: mac.apps + "/Clean.app")
+        // Nobody calls `look` here: the folder has to wake the tool.
+        await wait { !offered.isEmpty }
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(offered == ["Draw"])
+        tool.stop()
+    }
+
+    @Test func aFileIsFoundAgainAfterItMoved() throws {
+        try mac.write(mac.home + "/a")
+        let place = try #require(FilePlace(mac.home + "/a"))
+        try files.moveItem(atPath: mac.home + "/a", toPath: mac.home + "/b")
+        #expect(place.path?.hasSuffix("/b") == true)
+        try files.removeItem(atPath: mac.home + "/b")
+        #expect(place.path == nil)
+        #expect(FilePlace(mac.home + "/a") == nil)
+        #expect(Files.isInTrash("/Users/x/.Trash/A.app") && Files.isInTrash("/Volumes/D/.Trashes/501/A.app"))
+        #expect(!Files.isInTrash("/Applications/Trash.app"))
+    }
+
+    /// Only with a program that this test started.
+    @Test func onlyTheChosenProgramEnds() async throws {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sleep")
+        process.arguments = ["30"]
+        let end = ProcessEnd(of: process)
+        try process.run()
+        let id = process.processIdentifier
+        let start = try #require(ProgramEnd.startOf(id))
+        // The number belongs to another program by now.
+        #expect(ProgramEnd.end(id, started: start + 1, byForce: true))
+        #expect(process.isRunning)
+        #expect(ProgramEnd.end(id, started: start, byForce: false))
+        await end.wait()
+        #expect(process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGTERM)
+        #expect(ProgramEnd.startOf(1) == nil)
+        #expect(!ProgramEnd.isAllowed(BusyApp(id: getpid(), name: "Snugbar", load: 1)))
+        #expect(!ProgramEnd.isAllowed(BusyApp(id: 400, name: "loginwindow", load: 1)))
+        #expect(ProgramEnd.isAllowed(BusyApp(id: 400, name: "Xcode", load: 1)))
+    }
+
     @Test func theFolderWatcherWakesUp() async throws {
         let watcher = FolderWatcher()
         let flag = Flag()

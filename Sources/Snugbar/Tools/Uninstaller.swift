@@ -27,7 +27,10 @@ final class Uninstaller: Tool {
         var home = Files.home
         var root = ""
         /// Updates delete an app and add the new one within seconds.
-        var patience = Duration.seconds(60)
+        var patience = Duration.seconds(20)
+        /// In the Trash it was the user, unless the new version of an update follows at once.
+        var trashPatience = Duration.seconds(1)
+        var isTrash: @Sendable (String) -> Bool = Files.isInTrash
         var hasFullAccess: @Sendable () -> Bool = { Files.hasFullAccess }
         var isElsewhere: @MainActor (AppIdentity) -> Bool = Uninstaller.isElsewhere
         var quit: @MainActor (String) async -> Bool = Uninstaller.quit
@@ -49,6 +52,12 @@ final class Uninstaller: Tool {
     @ObservationIgnored private let openPage: () -> Void
     @ObservationIgnored private let watcher = FolderWatcher()
     @ObservationIgnored private let panel = OfferPanel()
+    @ObservationIgnored private let window = ToolWindow()
+    @ObservationIgnored private let message = MessagePanel()
+    /// Finds the known apps again when they were moved, such as to the Trash.
+    @ObservationIgnored private var places: [String: FilePlace] = [:]
+    /// The app whose files the window or the question is about.
+    @ObservationIgnored private var offered: String?
     /// Apps that disappeared a moment ago, until it is clear whether they come back.
     @ObservationIgnored private var missing: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var waiting: [String: AppIdentity] = [:]
@@ -58,6 +67,7 @@ final class Uninstaller: Tool {
     @ObservationIgnored private var isWatching = false
     @ObservationIgnored var isSuspended = false
 
+    private static let latency = 0.3
     private var indexFile: URL { around.folder.appending(path: "apps.json") }
 
     /// - Parameter openPage: shows this tool's page.
@@ -83,7 +93,10 @@ final class Uninstaller: Tool {
         guard options.notices != isWatching else { return }
         isWatching = options.notices
         if isWatching {
-            watcher.start(around.folders.map { URL(filePath: $0) }) { [weak self] in self?.look() }
+            watcher.start(around.folders.map { URL(filePath: $0) }, latency: Self.latency) { [weak self] in
+                self?.noticeMissing()
+                self?.look()
+            }
             // Also finds what was deleted while Snugbar was not running.
             look()
         } else {
@@ -101,6 +114,8 @@ final class Uninstaller: Tool {
         work?.cancel()
         looking?.cancel()
         panel.close()
+        window.close()
+        message.close()
     }
 
     func forget() {
@@ -125,21 +140,38 @@ final class Uninstaller: Tool {
     private func compare(with found: [AppIdentity]) {
         let present = Set(found.map(\.bundleID))
         for id in present { settle(id) }
-        for app in apps where !present.contains(app.bundleID) && missing[app.bundleID] == nil && isWatching {
-            waiting[app.bundleID] = app
-            missing[app.bundleID] = Task { [weak self, around] in
-                try? await Task.sleep(for: around.patience)
-                guard !Task.isCancelled else { return }
-                await self?.offer(app)
-            }
-        }
+        for app in apps where !present.contains(app.bundleID) { wait(for: app) }
         if found != apps { apps = found }
+        for app in found { places[app.path] = FilePlace(app.path) }
         saveIndex()
+    }
+
+    /// Reading every app takes a second. This is only a look at whether the known ones are still there.
+    private func noticeMissing() {
+        for app in apps where !FileManager.default.fileExists(atPath: app.path) { wait(for: app) }
+    }
+
+    /// Soon asks about the files of an app that disappeared, unless it comes back.
+    private func wait(for app: AppIdentity) {
+        guard isWatching, missing[app.bundleID] == nil else { return }
+        let isTrashed = places[app.path]?.path.map(around.isTrash) == true
+        waiting[app.bundleID] = app
+        missing[app.bundleID] = Task { [weak self, around] in
+            try? await Task.sleep(for: isTrashed ? around.trashPatience : around.patience)
+            guard !Task.isCancelled else { return }
+            await self?.offer(app)
+        }
     }
 
     private func settle(_ id: String) {
         waiting[id] = nil
         missing.removeValue(forKey: id)?.cancel()
+        // Put back from the Trash, so its files are needed again.
+        if offered == id, !isWorking {
+            panel.close()
+            window.close()
+            offered = nil
+        }
     }
 
     /// Apps still in question stay in the file, so a restart doesn't lose them.
@@ -167,13 +199,33 @@ final class Uninstaller: Tool {
         guard !Task.isCancelled, !files.isEmpty else { return }
         let size = files.reduce(0) { $0 + ($1.size ?? 0) }
         if let offer = around.offer { return offer(app, files.count, size) }
-        panel.show(
-            Strings.appWasRemoved(app.name), note: Strings.filesStayed(files.count, size),
-            symbol: "shippingbox", button: Strings.look
-        ) { [weak self] in
-            self?.open(app)
-            self?.openPage()
+        offered = app.bundleID
+        // Not over something the user is choosing right now.
+        guard review == nil, !isWorking else {
+            panel.show(
+                Strings.appWasRemoved(app.name), note: Strings.filesStayed(files.count, size),
+                symbol: "shippingbox", button: Strings.look
+            ) { [weak self] in
+                self?.open(app)
+                self?.openPage()
+            }
+            return
         }
+        outcome = nil
+        review = Self.review(of: app, files)
+        window.show(
+            Strings.uninstaller, size: Theme.Size.toolWindow,
+            content: LeftoverView(tool: self, close: { [weak self] in self?.window.close() }),
+            onClose: { [weak self] in
+                guard let self, review?.app.bundleID == app.bundleID else { return }
+                closeReview()
+            })
+    }
+
+    private static func review(of app: AppIdentity, _ files: [LeftoverFile]) -> Review {
+        Review(
+            app: app, files: files,
+            chosen: Set(files.filter { $0.certainty == .sure && !$0.isSystem }.map(\.id)))
     }
 
     private func find(_ app: AppIdentity) async -> [LeftoverFile] {
@@ -196,9 +248,7 @@ final class Uninstaller: Tool {
         work = Task { [weak self] in
             guard let files = await self?.find(app), !Task.isCancelled, let self else { return }
             self.isWorking = false
-            self.review = Review(
-                app: app, files: files,
-                chosen: Set(files.filter { $0.certainty == .sure && !$0.isSystem }.map(\.id)))
+            self.review = Self.review(of: app, files)
         }
     }
 
@@ -243,6 +293,10 @@ final class Uninstaller: Tool {
         outcome =
             failures.isEmpty ? .removed(files.count, review.size) : .stayed(failures.map(\.mark.path))
         self.review = nil
+        if window.isOpen, failures.isEmpty, let outcome {
+            window.close()
+            message.show(Strings.text(of: outcome), symbol: "trash", seconds: 3)
+        }
         look()
     }
 

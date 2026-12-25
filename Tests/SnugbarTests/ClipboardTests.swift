@@ -702,19 +702,6 @@ struct HistoryTests {
         }
     }
 
-    @Test func theWindowOpensUnderTheIcon() {
-        let area = CGRect(x: 0, y: 0, width: 1440, height: 875)
-        let size = Theme.Size.historyWindow
-        let room = Theme.Size.shadowRoom
-        let middle = HistoryPanel.origin(
-            for: size, area: area, icon: CGRect(x: 700, y: 875, width: 24, height: 25))
-        #expect(middle.x == 712 - size.width / 2)
-        #expect(middle.y + size.height - room == 875 - Theme.Space.small)
-        let corner = HistoryPanel.origin(
-            for: size, area: area, icon: CGRect(x: 1410, y: 875, width: 24, height: 25))
-        #expect(corner.x + size.width - room == 1440 - Theme.Space.small)
-    }
-
     @Test func theWindowStaysOnTheScreen() {
         let area = CGRect(x: 100, y: 50, width: 1440, height: 850)
         let origin = HistoryPanel.origin(for: Theme.Size.historyWindow, area: area)

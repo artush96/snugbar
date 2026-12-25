@@ -27,8 +27,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if let pane { place.pane = pane }
         let window = window ?? makeWindow()
         self.window = window
-        NSApplication.shared.activate()
-        window.makeKeyAndOrderFront(nil)
+        window.bringUp()
         // Otherwise macOS marks the first button it finds, as if the user had chosen it.
         window.makeFirstResponder(nil)
     }

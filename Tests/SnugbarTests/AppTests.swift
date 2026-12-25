@@ -472,6 +472,29 @@ struct AppTests {
             }
         }
         try page(CleanerPane(store: store, tools: tools), "cleaner")
+        for isDark in [false, true] {
+            try save(
+                LeftoverView(tool: uninstaller, close: {})
+                    .frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
+                    .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+                to: folder.appending(path: "leftover\(isDark ? "-dark" : "").png"), isDark: isDark)
+            let users = [
+                DeviceUser(device: .mic, app: "zoom", name: "Zoom", isCertain: true),
+                DeviceUser(device: .camera, app: "zoom", name: "Zoom", isCertain: false),
+            ]
+            let finder = FakeUsers()
+            let watch = DeviceWatch(
+                settings: store, finder: finder, file: mac.data.appending(path: "uses.json"),
+                isAway: { false }, say: { _ in })
+            finder.users = Set(users)
+            finder.onChange?()
+            try save(
+                WatchHistoryView(watch: watch)
+                    .frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
+                    .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+                to: folder.appending(path: "watch-window\(isDark ? "-dark" : "").png"), isDark: isDark)
+            watch.stop()
+        }
         try page(UninstallerPane(store: store, tools: tools), "uninstaller")
         try page(BackgroundPane(store: store, tools: tools), "background")
         keys.toggle()

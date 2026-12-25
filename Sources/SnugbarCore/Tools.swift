@@ -5,6 +5,13 @@ public enum ToolID: String, Codable, CaseIterable, Sendable {
     case keepAwake, micMute, watch, mirror, mouse, keys, uninstaller, cleaner, stats, background
 }
 
+extension ToolID {
+    /// Those that can have an icon of their own in the menu bar. Stats always has one, and that of Mic mute comes and goes.
+    public static let withOwnIcon: [ToolID] = [
+        .keepAwake, .mirror, .watch, .keys, .uninstaller, .cleaner, .background,
+    ]
+}
+
 /// What a trackpad button can ask of a tool.
 public enum ToolAction: String, Codable, CaseIterable, Sendable {
     case toggleAwake, toggleMic, toggleMirror, toggleKeys

@@ -24,7 +24,37 @@ struct FileMark: Codable, Equatable, Sendable {
     }
 }
 
+@_silgen_name("fsgetpath")
+private func pathOfFile(
+    _ buffer: UnsafeMutablePointer<CChar>, _ size: Int, _ volume: UnsafeMutablePointer<fsid_t>,
+    _ number: UInt64
+) -> Int
+
+/// A file by its number, which stays the same when it is moved on its disk.
+struct FilePlace: Sendable {
+    private let volume: fsid_t
+    private let number: UInt64
+
+    init?(_ path: String) {
+        var info = stat()
+        var disk = statfs()
+        guard lstat(path, &info) == 0, statfs(path, &disk) == 0 else { return nil }
+        volume = disk.f_fsid
+        number = info.st_ino
+    }
+
+    /// Where it is now, or nil when it is gone. Needs no permission, also not for the Trash.
+    var path: String? {
+        var volume = volume
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        guard pathOfFile(&buffer, buffer.count, &volume, number) > 0 else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}
+
 enum Files {
+    static func isInTrash(_ path: String) -> Bool { path.contains("/.Trash/") || path.contains("/.Trashes/") }
+
     /// Without links, as macOS spells it.
     static func realPath(_ path: String) -> String? {
         guard let real = realpath(path, nil) else { return nil }

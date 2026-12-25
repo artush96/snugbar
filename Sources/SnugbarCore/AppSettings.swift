@@ -90,6 +90,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var leftEdge = EdgeSlider.off
     public var rightEdge = EdgeSlider.off
     public var menuIcon = MenuIcon.grid
+    /// Tools with an icon of their own in the menu bar. The others are in the menu of Snugbar.
+    public var ownIcons: Set<ToolID> = []
     public var clipboard = ClipboardSettings()
     public var awake = AwakeSettings()
     public var mic = MicSettings()
@@ -117,6 +119,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         leftEdge = (try? values.decode(EdgeSlider.self, forKey: .leftEdge)) ?? leftEdge
         rightEdge = (try? values.decode(EdgeSlider.self, forKey: .rightEdge)) ?? rightEdge
         menuIcon = (try? values.decode(MenuIcon.self, forKey: .menuIcon)) ?? menuIcon
+        let icons = (try? values.decode([String].self, forKey: .ownIcons)) ?? []
+        ownIcons = Set(icons.compactMap(ToolID.init)).intersection(ToolID.withOwnIcon)
         clipboard = (try? values.decode(ClipboardSettings.self, forKey: .clipboard)) ?? clipboard
         awake = (try? values.decode(AwakeSettings.self, forKey: .awake)) ?? awake
         mic = (try? values.decode(MicSettings.self, forKey: .mic)) ?? mic

@@ -218,7 +218,7 @@ struct PageHeader: View {
 }
 
 /// The desktop, softly blurred behind the whole window. macOS makes it solid when the user prefers that.
-private struct WindowBlur: NSViewRepresentable {
+struct WindowBlur: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = .underWindowBackground

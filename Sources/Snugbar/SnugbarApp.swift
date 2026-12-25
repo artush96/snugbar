@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             allowAccess: { [weak self] in self?.permissionWindow.show() }))
     private var overlay: OverlayPanel?
     private var statusItem: StatusItem?
+    private var toolIcons: ToolIcons?
     private var hasReplied = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -56,7 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 setPadEnabled: { [weak self] in self?.controller.setEnabled($0) },
                 allowAccess: { [weak self] in self?.permissionWindow.show() },
                 retry: { [weak self] in self?.start() },
-                openSettings: { [weak self] in self?.settingsWindow.show() }))
+                openSettings: { [weak self] in self?.settingsWindow.show() },
+                openPage: { [weak self] in self?.settingsWindow.show(SettingsPane($0)) }))
+        toolIcons = ToolIcons(store: model.store, tools: tools) { [weak self] in
+            self?.settingsWindow.show(SettingsPane($0))
+        }
         start()
         if model.problem == .needsPermission { permissionWindow.show() }
     }
@@ -70,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opening Snugbar again while it runs.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { settingsWindow.show() }
+        settingsWindow.show()
         return false
     }
 
@@ -98,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         controller.stop()
         history.stop()
+        toolIcons?.stop()
         tools.stop()
         model.store.flush()
     }

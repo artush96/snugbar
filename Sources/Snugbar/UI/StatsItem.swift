@@ -272,6 +272,14 @@ struct StatsCards: View {
                         Text(app.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(Strings.share(app.load)).monospacedDigit()
+                        Button(Strings.quitProgram(app.name), systemImage: "xmark.circle.fill") {
+                            ProgramEnd.ask(app)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help(Strings.quitProgram(app.name))
+                        .opacity(ProgramEnd.isAllowed(app) ? 1 : 0)
+                        .disabled(!ProgramEnd.isAllowed(app))
                     }
                 }
             }

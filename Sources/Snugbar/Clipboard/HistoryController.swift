@@ -108,22 +108,22 @@ final class HistoryController {
     func retryScreenshots() { screenshots.retry() }
 
     /// - Parameter icon: the menu bar icon, when that was clicked.
-    func toggle(below icon: CGRect? = nil) {
+    func toggle(from icon: CGRect? = nil) {
         // Clicking the icon may already have closed the window.
-        panel.isVisible || panel.hasJustClosed && icon != nil ? panel.close() : show(below: icon)
+        panel.isVisible || panel.hasJustClosed && icon != nil ? panel.close() : show(from: icon)
     }
 
     func close() { panel.close() }
 
     func setPaused(_ isPaused: Bool) { settings.edit { $0.settings.clipboard.isPaused = isPaused } }
 
-    func show(below icon: CGRect? = nil) {
+    func show(from icon: CGRect? = nil) {
         // Something copied less than a moment ago belongs in the list too.
         if settings.settings.clipboard.savesCopies { watcher.notice() }
         model.canPaste = Permission.isGranted
         if settings.settings.clipboard.maxAge != ClipboardSettings.unlimited { trim() }
         model.reset()
-        panel.show(below: icon)
+        panel.show(from: icon)
         Task {
             await model.load()
             guard let saving else { return }

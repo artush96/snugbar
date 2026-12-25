@@ -31,15 +31,16 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
     /// True within one click after the window closed.
     var hasJustClosed: Bool { ProcessInfo.processInfo.systemUptime - closedAt < 0.2 }
 
-    /// - Parameter icon: opens under the menu bar icon. Nil opens in the middle of the screen in use.
-    func show(below icon: CGRect? = nil) {
+    /// - Parameter icon: the menu bar icon that was clicked. It only says which screen is meant: the window always opens at
+    ///   the same place.
+    func show(from icon: CGRect? = nil) {
         let pointer = icon.map { CGPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? .main else {
             return
         }
         // The window may open under a resting pointer, which isn't a wish to read that row.
         preview.close()
-        window.setFrameOrigin(Self.origin(for: window.frame.size, area: screen.visibleFrame, icon: icon))
+        window.setFrameOrigin(Self.origin(for: window.frame.size, area: screen.visibleFrame))
         let isAnimated = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         window.alphaValue = isAnimated ? 0 : 1
         window.makeKeyAndOrderFront(nil)
@@ -60,16 +61,8 @@ final class HistoryPanel: NSObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) { close() }
 
-    /// Under the icon, or centred with the search field in the upper part of the screen.
-    static func origin(for size: CGSize, area: CGRect, icon: CGRect? = nil) -> CGPoint {
-        let room = Theme.Size.shadowRoom
-        if let icon {
-            let right = area.maxX - Theme.Space.small - size.width + room
-            let left = area.minX + Theme.Space.small - room
-            return CGPoint(
-                x: max(min(icon.midX - size.width / 2, right), left),
-                y: min(icon.minY, area.maxY) - Theme.Space.small + room - size.height)
-        }
+    /// Centred, with the search field in the upper part of the screen.
+    static func origin(for size: CGSize, area: CGRect) -> CGPoint {
         let top = area.maxY - area.height * Theme.Size.historyTop + Theme.Size.shadowRoom
         return CGPoint(
             x: area.midX - size.width / 2, y: max(top - size.height, area.minY - Theme.Size.shadowRoom))

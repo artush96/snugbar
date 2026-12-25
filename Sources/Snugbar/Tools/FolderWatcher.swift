@@ -4,13 +4,11 @@ import Foundation
 /// Says that something changed directly or deeper in some folders. macOS wakes us, nothing is polled.
 @MainActor
 final class FolderWatcher {
-    /// Changes in quick succession arrive as one, in seconds.
-    private static let latency = 2.0
-
     private var stream: FSEventStreamRef?
     private var onChange: (() -> Void)?
 
-    func start(_ folders: [URL], onChange: @escaping () -> Void) {
+    /// - Parameter latency: changes in quick succession arrive as one, in seconds.
+    func start(_ folders: [URL], latency: Double = 2, onChange: @escaping () -> Void) {
         stop()
         self.onChange = onChange
         var context = FSEventStreamContext()
@@ -24,7 +22,7 @@ final class FolderWatcher {
                 MainActor.assumeIsolated {
                     Unmanaged<FolderWatcher>.fromOpaque(info).takeUnretainedValue().onChange?()
                 }
-            }, &context, paths, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), Self.latency, 0)
+            }, &context, paths, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, 0)
         guard let created else { return }
         FSEventStreamSetDispatchQueue(created, .main)
         FSEventStreamStart(created)

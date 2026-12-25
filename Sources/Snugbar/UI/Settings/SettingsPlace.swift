@@ -128,7 +128,7 @@ enum SettingsSearch {
                 Strings.historyLimit, Strings.historyAge, Strings.historySpace, Strings.historyExcluded,
                 Strings.historyClearsOnQuit, Strings.historyClear,
             ]
-        case .tools: [Strings.toolsSearch]
+        case .tools: [Strings.toolsSearch, Strings.ownIcons]
         case .keepAwake:
             [
                 Strings.awakeUse, Strings.awakeLength, Strings.awakeScreen, Strings.awakeBattery,

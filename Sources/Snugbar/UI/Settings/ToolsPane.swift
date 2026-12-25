@@ -25,6 +25,35 @@ struct ToolsPane: View {
             } footer: {
                 FormNote(Strings.toolsFooter)
             }
+            let withIcon = ToolID.withOwnIcon.filter(store.settings.isOn)
+            if !withIcon.isEmpty || store.settings.mic.isOn {
+                Section {
+                    ForEach(withIcon, id: \.self) { tool in
+                        SettingSwitch(
+                            title: SettingsPane(tool).title,
+                            isOn: Binding {
+                                store.settings.ownIcons.contains(tool)
+                            } set: { isOn in
+                                store.edit {
+                                    if isOn {
+                                        $0.settings.ownIcons.insert(tool)
+                                    } else {
+                                        $0.settings.ownIcons.remove(tool)
+                                    }
+                                }
+                            })
+                    }
+                    if store.settings.mic.isOn {
+                        SettingSwitch(
+                            title: Strings.micMutePane, note: Strings.micSign,
+                            isOn: store.binding(\.mic.showsSign))
+                    }
+                } header: {
+                    Text(Strings.ownIcons)
+                } footer: {
+                    FormNote(Strings.ownIconsNote)
+                }
+            }
         }
     }
 

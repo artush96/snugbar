@@ -36,6 +36,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - The Mouse tool has its own event tap, only while a mouse is connected. It never touches trackpad or synthetic events, and
   sits after the pad's tap.
 - The microphone is never recorded, only muted. The camera runs only while the mirror is open.
+- Show windows with `bringUp`, never with `activate()` alone: that leaves them below the app in front.
 - No SwiftUI `App` or scene: macOS can open an empty window for it. Windows are made in AppKit.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.
