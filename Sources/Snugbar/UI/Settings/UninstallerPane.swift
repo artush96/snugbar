@@ -19,7 +19,7 @@ struct UninstallerPane: View {
                     isOn: store.binding(\.uninstaller.isOn))
             }
             if settings.isOn, let tool = tools.uninstaller {
-                if let outcome = tool.outcome { Section { Notice(text: Strings.text(of: outcome)) } }
+                if let outcome = tool.outcome { Section { OutcomeNotice(outcome: outcome) } }
                 if let review = tool.review {
                     self.review(review, tool)
                 } else if tool.isWorking {
@@ -156,7 +156,7 @@ struct UninstallerPane: View {
     private func row(_ file: LeftoverFile, _ review: Uninstaller.Review, _ tool: Uninstaller) -> some View {
         FileRow(
             title: (file.id as NSString).lastPathComponent, note: Strings.why(file), path: file.id,
-            size: file.size, isEnabled: !file.isSystem && !tool.isWorking,
+            size: file.size, isEnabled: !tool.isWorking,
             isChosen: Binding(
                 get: { review.chosen.contains(file.id) }, set: { tool.choose(file.id, $0) }))
     }

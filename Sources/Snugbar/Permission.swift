@@ -24,6 +24,12 @@ enum Permission {
         if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
     }
 
+    /// Shows which apps may use Finder.
+    static func openAutomation() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+        if let url = URL(string: pane) { NSWorkspace.shared.open(url) }
+    }
+
     static func openLoginItems() {
         let pane = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
         if let url = URL(string: pane) { NSWorkspace.shared.open(url) }

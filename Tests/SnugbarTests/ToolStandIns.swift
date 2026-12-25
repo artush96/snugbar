@@ -231,6 +231,19 @@ struct TemporaryMac: Sendable {
 
     func exists(_ path: String) -> Bool { FileMark(path) != nil }
 
+    /// Stands in for Finder: moves what it gets to the Trash of this folder.
+    var finder: RemovedFiles.Finder {
+        { [root] paths in
+            let bin = root + "/.Trash/" + UUID().uuidString
+            try? FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+            for path in paths {
+                try? FileManager.default.moveItem(
+                    atPath: path, toPath: bin + "/" + (path as NSString).lastPathComponent)
+            }
+            return .asked
+        }
+    }
+
     func uninstaller() -> Uninstaller.Surroundings {
         var around = Uninstaller.Surroundings()
         around.folders = [apps]
@@ -242,6 +255,7 @@ struct TemporaryMac: Sendable {
         around.quit = { _ in true }
         around.launchctl = Launchctl { _ in nil }
         around.trash = trash
+        around.finder = finder
         around.folder = data
         around.offer = { _, _, _ in }
         return around

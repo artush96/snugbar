@@ -42,7 +42,42 @@ enum LeftoverFinder {
         guard let app = InstalledApp(url: URL(filePath: path)), !app.bundleID.hasPrefix("com.apple."),
             app.bundleID != Bundle.main.bundleIdentifier
         else { return nil }
-        return AppIdentity(bundleID: app.bundleID, name: app.name, path: path, groups: groups(of: path))
+        return AppIdentity(
+            bundleID: app.bundleID, name: app.name, path: path, groups: groups(of: path),
+            parts: parts(of: path, app.bundleID), otherNames: otherNames(of: path, app.name))
+    }
+
+    /// The IDs of the helpers inside: their files stay behind too.
+    private static func parts(of path: String, _ bundleID: String) -> [String] {
+        let maker = bundleID.lowercased().split(separator: ".").prefix(2).joined(separator: ".") + "."
+        var found: Set<String> = []
+        for folder in [
+            "PlugIns", "Extensions", "Library/LoginItems", "Library/QuickLook", "Library/SystemExtensions",
+            "XPCServices",
+            "Helpers", "Frameworks", "MacOS",
+        ] {
+            let folder = path + "/Contents/" + folder
+            for name in Files.names(in: folder) {
+                guard ["appex", "app", "xpc", "systemextension"].contains((name as NSString).pathExtension),
+                    let id = Bundle(path: folder + "/" + name)?.bundleIdentifier
+                else { continue }
+                // Others come from ready-made parts, which many apps contain.
+                if id.lowercased().hasPrefix(maker), id != bundleID { found.insert(id) }
+            }
+        }
+        // Helpers with the rights of the system are plain programs named by their ID.
+        for name in Files.names(in: path + "/Contents/Library/LaunchServices")
+        where name.lowercased().hasPrefix(maker) { found.insert(name) }
+        return found.sorted()
+    }
+
+    private static func otherNames(of path: String, _ name: String) -> [String] {
+        let info = Bundle(path: path)?.infoDictionary ?? [:]
+        let file = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        let all = ["CFBundleName", "CFBundleDisplayName", "CFBundleExecutable"].compactMap {
+            info[$0] as? String
+        }
+        return Set(all + [file]).subtracting([name, ""]).sorted()
     }
 
     /// The folders that an app shares with others of its maker, as written in its signature.
@@ -82,6 +117,8 @@ enum LeftoverFinder {
                     mark: mark, certainty: .sure, reason: nil, size: Files.size(app.path), isSystem: false,
                     isAgent: false))
         }
+        let places = Set(
+            LibraryPlace.allCases.map { $0.isSystem ? root + $0.folder : home + "/" + $0.folder })
         for place in LibraryPlace.allCases {
             let folder = place.isSystem ? root + place.folder : home + "/" + place.folder
             for name in Files.names(in: folder) {
@@ -89,6 +126,8 @@ enum LeftoverFinder {
                     continue
                 }
                 let path = folder + "/" + name
+                // A folder with places of its own, such as the one for crash reports.
+                guard !places.contains(path) else { continue }
                 add(path, leftover, place)
                 guard leftover.reason == .maker else { continue }
                 // Such as "Google/Chrome" for the app "Google Chrome".

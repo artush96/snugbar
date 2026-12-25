@@ -170,7 +170,8 @@ extension Strings {
         "\(items(count)). The app quits first. You can put everything back until you empty the Trash."
     }
     static let systemFiles = "Needs your password"
-    static let systemFilesNote = "Snugbar doesn't change these. Show them in Finder and delete them there."
+    static let systemFilesNote =
+        "Finder moves these to the Trash, and macOS asks for your password. Snugbar never sees it."
 
     static func title(of certainty: Leftover.Certainty) -> String {
         switch certainty {
@@ -209,12 +210,14 @@ extension Strings {
         case .stayed(let paths):
             "\(items(paths.count)) couldn't be moved: "
                 + paths.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
-                + ". macOS protects them. Delete them in Finder"
+                + ". Try again and allow it when macOS asks"
+        case .needsFinder(let paths):
+            "\(items(paths.count)) stayed, because macOS protects them. Let Snugbar use Finder to move them: in System Settings, open Automation and turn on Finder under Snugbar. Then try again"
         case .notAllBack: notAllBack
         }
     }
     static let notAllBack =
-        "Not everything could be put back. The Trash was emptied, or a new file is in its place"
+        "Not everything could be put back. The Trash was emptied, a new file is in its place, or macOS protects the folder. In the Trash, right-click the file and choose Put Back"
 
     // MARK: Cleaner
 

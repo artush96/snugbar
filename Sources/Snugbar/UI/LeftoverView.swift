@@ -18,13 +18,13 @@ struct LeftoverView: View {
                             .foregroundStyle(Theme.Palette.onWindowMuted)
                     }
                 }
-                if let outcome = tool.outcome { Notice(text: Strings.text(of: outcome)) }
+                if let outcome = tool.outcome { OutcomeNotice(outcome: outcome) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.medium) {
                         ForEach(review.files) { file in
                             FileRow(
                                 title: (file.id as NSString).lastPathComponent, note: Strings.why(file),
-                                path: file.id, size: file.size, isEnabled: !file.isSystem && !tool.isWorking,
+                                path: file.id, size: file.size, isEnabled: !tool.isWorking,
                                 isChosen: Binding(
                                     get: { review.chosen.contains(file.id) },
                                     set: { tool.choose(file.id, $0) }))
@@ -44,12 +44,26 @@ struct LeftoverView: View {
                     .disabled(review.chosen.isEmpty || tool.isWorking)
                 }
             } else if let outcome = tool.outcome {
-                Notice(text: Strings.text(of: outcome))
+                OutcomeNotice(outcome: outcome)
                 Spacer()
                 FilledButton(title: Strings.close, kind: .plain, fillsWidth: true, action: close)
             }
         }
         .padding(Theme.Space.large)
         .padding(.top, Theme.Space.large)
+    }
+}
+
+/// What happened, with the way to the switch when a permission is missing.
+struct OutcomeNotice: View {
+    let outcome: Uninstaller.Outcome
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            Notice(text: Strings.text(of: outcome))
+            if case .needsFinder = outcome {
+                Button(Strings.openSettings) { Permission.openAutomation() }
+            }
+        }
     }
 }

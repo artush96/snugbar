@@ -9,6 +9,8 @@ enum RemoveFailure: Error, Equatable, Sendable {
     case changed
     /// macOS wants more rights than Snugbar has.
     case refused
+    /// Finder could move it, but the user doesn't let Snugbar use Finder.
+    case finderNotAllowed
     case other
 }
 
@@ -31,6 +33,7 @@ struct RemovedGroup: Codable, Equatable, Identifiable, Sendable {
 @Observable
 final class RemovedFiles {
     typealias Trash = @Sendable (URL) throws -> URL
+    typealias Finder = @Sendable ([String]) async -> FinderTrash.Answer
 
     private static let most = 20
 
@@ -38,13 +41,24 @@ final class RemovedFiles {
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let home: String
+    @ObservationIgnored private let root: String
     @ObservationIgnored private let trash: Trash
+    @ObservationIgnored private let finder: Finder?
 
-    /// - Parameter trash: moves one file to the Trash and says where it went. Tests replace it.
-    init(file: URL, home: String = Files.home, trash: @escaping Trash = RemovedFiles.moveToTrash) {
+    /// - Parameters:
+    ///   - root: stands before the folders of the system. Tests use one of their own.
+    ///   - trash: moves one file to the Trash and says where it went. Tests replace it.
+    ///   - finder: tries again what macOS refused. Nil when that should stay where it is.
+    init(
+        file: URL, home: String = Files.home, root: String = "",
+        trash: @escaping Trash = RemovedFiles.moveToTrash,
+        finder: Finder? = nil
+    ) {
         self.file = file
         self.home = home
+        self.root = root
         self.trash = trash
+        self.finder = finder
         if let data = try? Data(contentsOf: file),
             let saved = try? JSONDecoder().decode([RemovedGroup].self, from: data)
         {
@@ -58,36 +72,79 @@ final class RemovedFiles {
     ) async -> [(mark: FileMark, failure: RemoveFailure)] {
         var group = RemovedGroup(id: UUID(), date: .now, title: title, size: 0, files: [])
         var failures: [(mark: FileMark, failure: RemoveFailure)] = []
+        func keep(_ file: RemovedFile, _ size: Int64) {
+            group.files.append(file)
+            group.size += size
+            // After each one, so nothing is forgotten if Snugbar is stopped in between.
+            groups.removeAll { $0.id == group.id }
+            groups.insert(group, at: 0)
+            groups = Array(groups.prefix(Self.most))
+            save()
+        }
         for (mark, size) in items {
             let result = await Task.detached { [home, trash] in
                 Self.remove(mark, home: home, except: except, trash: trash)
             }.value
             switch result {
-            case .success(let removed):
-                group.files.append(removed)
-                group.size += size
-                // After each one, so nothing is forgotten if Snugbar is stopped in between.
-                groups.removeAll { $0.id == group.id }
-                groups.insert(group, at: 0)
-                groups = Array(groups.prefix(Self.most))
-                save()
+            case .success(let removed): keep(removed, size)
             case .failure(let failure): failures.append((mark, failure))
+            }
+        }
+        guard let finder else { return failures }
+        // All in one go, so macOS asks for the password only once.
+        var tries: [(mark: FileMark, real: String, place: FilePlace)] = []
+        for (mark, failure) in failures where failure != .changed {
+            if case .success(let real) = Self.check(
+                mark, home: home, root: root, except: except, withPassword: true),
+                let place = FilePlace(real)
+            {
+                tries.append((mark, real, place))
+            }
+        }
+        guard !tries.isEmpty else { return failures }
+        let answer = await finder(tries.map(\.real))
+        for (mark, real, place) in tries {
+            guard let index = failures.firstIndex(where: { $0.mark == mark }) else { continue }
+            if FileMark(real) != mark {
+                failures.remove(at: index)
+                // Its number tells where Finder put it.
+                keep(
+                    RemovedFile(original: real, trashed: place.path ?? ""),
+                    items.first { $0.mark == mark }?.size ?? 0)
+            } else {
+                failures[index].failure = answer == .notAllowed ? .finderNotAllowed : .refused
             }
         }
         return failures
     }
 
-    private nonisolated static func remove(
-        _ mark: FileMark, home: String, except: [String], trash: Trash
-    ) -> Result<RemovedFile, RemoveFailure> {
+    /// - Returns: the way to the file without links, when it may go.
+    private nonisolated static func check(
+        _ mark: FileMark, home: String, root: String = "", except: [String], withPassword: Bool = false
+    ) -> Result<String, RemoveFailure> {
         let path = mark.path as NSString
         // Checked now and not when the list was made: the way there may lead somewhere else by now.
         guard let folder = Files.realPath(path.deletingLastPathComponent) else { return .failure(.changed) }
         let real = (folder as NSString).appendingPathComponent(path.lastPathComponent)
-        guard SafePaths(home: home).allows(real),
+        let safe = SafePaths(home: home)
+        let isAllowed =
+            safe.allows(real)
+            || withPassword && real.hasPrefix(root)
+                && safe.allowsWithPassword(String(real.dropFirst(root.count)))
+        guard isAllowed,
             !except.contains(where: { SafePaths.isInside(real, $0) || SafePaths.isInside($0, real) })
         else { return .failure(.notAllowed) }
-        guard FileMark(mark.path) == mark else { return .failure(.changed) }
+        return FileMark(mark.path) == mark ? .success(real) : .failure(.changed)
+    }
+
+    private nonisolated static func remove(
+        _ mark: FileMark, home: String, except: [String], trash: Trash
+    ) -> Result<RemovedFile, RemoveFailure> {
+        let real: String
+        switch check(mark, home: home, except: except) {
+        case .success(let path): real = path
+        case .failure(let failure): return .failure(failure)
+        }
         do {
             let trashed = try trash(URL(filePath: real))
             return .success(RemovedFile(original: real, trashed: trashed.path(percentEncoded: false)))

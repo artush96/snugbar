@@ -122,6 +122,35 @@ struct FiveToolTests {
         #expect(mac.exists(path))
     }
 
+    @Test func finderMovesWhatMacOSRefuses() async throws {
+        let container = mac.home + "/Library/Containers/com.maker.app"
+        let daemon = mac.root + "/Library/LaunchDaemons/com.maker.app.plist"
+        let secret = mac.home + "/Library/Keychains/login"
+        let ofMacOS = mac.root + "/Library/LaunchDaemons/com.apple.app.plist"
+        for path in [container + "/a", daemon, secret, ofMacOS] { try mac.write(path) }
+        let items = try [container, daemon, secret, ofMacOS].map { (try #require(FileMark($0)), Int64(1)) }
+        func make(_ finder: @escaping RemovedFiles.Finder) -> RemovedFiles {
+            RemovedFiles(
+                file: mac.data.appending(path: "removed.json"), home: mac.home, root: mac.root,
+                trash: { _ in throw CocoaError(.fileWriteNoPermission) }, finder: finder)
+        }
+        // Without the permission everything stays, and it says why.
+        let denied = await make { _ in .notAllowed }.remove(items, title: "App")
+        #expect(denied.map(\.failure) == [.finderNotAllowed, .finderNotAllowed, .notAllowed, .notAllowed])
+        // Asked, but the user closed the password window.
+        let closed = await make { _ in .asked }.remove(items, title: "App")
+        #expect(closed.map(\.failure) == [.refused, .refused, .notAllowed, .notAllowed])
+        #expect(mac.exists(container) && mac.exists(daemon))
+
+        let removed = make(mac.finder)
+        #expect(await removed.remove(items, title: "App").map(\.failure) == [.notAllowed, .notAllowed])
+        #expect(!mac.exists(container) && !mac.exists(daemon))
+        #expect(mac.exists(secret) && mac.exists(ofMacOS))
+        // Its new place is known, so it can go back.
+        #expect(await removed.putBack(try #require(removed.groups.first?.id)))
+        #expect(mac.exists(container + "/a") && mac.exists(daemon))
+    }
+
     // MARK: Show keys
 
     private func makeKeys(
@@ -302,14 +331,11 @@ struct FiveToolTests {
         #expect(
             review.files.filter { $0.certainty == .probable }.map(\.id)
                 == ["\(library)/Application Support/Draw"])
-        #expect(review.chosen.count == 4)
-        #expect(!review.chosen.contains { $0.contains("LaunchDaemons") || $0.contains("write") })
-        // What needs the password can't be chosen.
-        let system = try #require(review.files.first { $0.isSystem })
-        tool.choose(system.id, true)
-        #expect(tool.review?.chosen.count == 4)
+        #expect(review.chosen.count == 5)
+        #expect(!review.chosen.contains { $0.contains("write") })
         await tool.removeChosen()
-        #expect(tool.outcome == .removed(4, review.size))
+        #expect(tool.outcome == .removed(5, review.size))
+        #expect(!mac.exists(mac.root + "/Library/LaunchDaemons/com.maker.draw.plist"))
         for path in own { #expect(!mac.exists(path)) }
         for path in foreign { #expect(mac.exists(path)) }
         #expect(await calls.all == [["bootout", "\(Launchctl.userDomain)/com.maker.draw.helper"]])

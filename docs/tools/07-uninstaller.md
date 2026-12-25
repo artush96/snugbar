@@ -72,7 +72,7 @@ update inside 60 s; link to a protected folder; file changed after the scan; und
 
 ## State, 2026-12-25
 Built: steps 1 to 5. Files are only moved to the Trash, by `RemovedFiles`, which checks each one with `SafePaths` just before.
-Different from the plan: files that need the password are shown but never changed. "Never touch" is a list of apps that aren't
+Different from the plan: "Never touch" is a list of apps that aren't
 offered. Turning the tool off also deletes the undo list; the files stay in the Trash.
 Not built: orphans (step 6), size and last use in the list, plug-ins, package receipts, Homebrew's own leftovers.
 Limit: an app outside of the two Applications folders isn't known, so a folder it shares can look unshared.
@@ -83,3 +83,18 @@ AppCleaner listens to the Trash and reacts at once. Snugbar now does the same in
 asked where that file is now (`FilePlace`, by its number, without a permission). In the Trash means the user deleted it, so a window with the
 files opens after about a second. An app that is gone without the Trash still waits 20 seconds, because updates look like that.
 Putting the app back closes the window.
+
+### Changed 2026-12-25: finds more, and Finder moves what macOS refuses
+**Why files stayed:** macOS keeps `Containers` and files of the system from other apps. Snugbar only said so. Now it tries by itself first, and
+hands everything refused to Finder in one request (`FinderTrash`). The first time, macOS asks whether Snugbar may use Finder; for files
+of the system it asks for the password. If the user said no, a button opens the right page of System Settings.
+Files of the system must pass `SafePaths.allowsWithPassword`: only directly in a known folder, never of macOS.
+
+**What is found:** measured with the public removal lists of Homebrew, 3,942 apps with 20,883 paths. Found before: 69 %, now 83 %.
+"Surely": 55 %, now 61 %. In a sample of 50 apps, no file of another app was in "surely".
+New: IDs of helpers and extensions inside the app, its other names, 26 more places (recent documents, crash reports, receipts,
+`.config`, `/Users/Shared`, ...), and spellings such as "Threat Dragon" and "threat-dragon". Matches by name are never chosen.
+
+Not found: folders with an unrelated name, folders directly in the home folder (`~/.name`), files inside other apps' folders.
+Limit: a background program of the system that was removed runs until the next restart.
+Not tested by hand: the question of macOS about Finder, the password window, a real container.

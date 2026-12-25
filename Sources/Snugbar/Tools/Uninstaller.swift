@@ -18,6 +18,8 @@ final class Uninstaller: Tool {
         case stillRunning(String)
         /// Some stayed. The paths of those that macOS or our rules protect.
         case stayed([String])
+        /// These need Finder, and the user doesn't let Snugbar use it.
+        case needsFinder([String])
         case notAllBack
     }
 
@@ -36,6 +38,7 @@ final class Uninstaller: Tool {
         var quit: @MainActor (String) async -> Bool = Uninstaller.quit
         var launchctl = Launchctl.live
         var trash: RemovedFiles.Trash = RemovedFiles.moveToTrash
+        var finder: RemovedFiles.Finder = FinderTrash.move
         var folder = ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Uninstaller")
         /// Tests take the offer here.
         var offer: (@MainActor (AppIdentity, Int, Int64) -> Void)?
@@ -76,7 +79,8 @@ final class Uninstaller: Tool {
         self.around = around
         self.openPage = openPage
         removed = RemovedFiles(
-            file: around.folder.appending(path: "removed.json"), home: around.home, trash: around.trash)
+            file: around.folder.appending(path: "removed.json"), home: around.home, root: around.root,
+            trash: around.trash, finder: around.finder)
         if let data = try? Data(contentsOf: indexFile),
             let known = try? JSONDecoder().decode([AppIdentity].self, from: data)
         {
@@ -195,7 +199,7 @@ final class Uninstaller: Tool {
         }
         guard !around.isElsewhere(app), !options.excludedApps.contains(where: { $0.bundleID == app.bundleID })
         else { return }
-        let files = await find(app).filter { $0.certainty != .shared && !$0.isSystem }
+        let files = await find(app).filter { $0.certainty != .shared }
         guard !Task.isCancelled, !files.isEmpty else { return }
         let size = files.reduce(0) { $0 + ($1.size ?? 0) }
         if let offer = around.offer { return offer(app, files.count, size) }
@@ -225,7 +229,7 @@ final class Uninstaller: Tool {
     private static func review(of app: AppIdentity, _ files: [LeftoverFile]) -> Review {
         Review(
             app: app, files: files,
-            chosen: Set(files.filter { $0.certainty == .sure && !$0.isSystem }.map(\.id)))
+            chosen: Set(files.filter { $0.certainty == .sure }.map(\.id)))
     }
 
     private func find(_ app: AppIdentity) async -> [LeftoverFile] {
@@ -260,7 +264,7 @@ final class Uninstaller: Tool {
     }
 
     func choose(_ id: String, _ isChosen: Bool) {
-        guard review?.files.first(where: { $0.id == id })?.isSystem == false else { return }
+        guard review?.files.contains(where: { $0.id == id }) == true else { return }
         if isChosen { review?.chosen.insert(id) } else { review?.chosen.remove(id) }
     }
 
@@ -290,8 +294,15 @@ final class Uninstaller: Tool {
         apps.removeAll { $0.path == review.app.path && review.chosen.contains($0.path) }
         let failures = await removed.remove(
             files.map { ($0.mark, $0.size ?? 0) }, title: review.app.name)
+        let stayed = failures.map(\.mark.path)
         outcome =
-            failures.isEmpty ? .removed(files.count, review.size) : .stayed(failures.map(\.mark.path))
+            if failures.isEmpty {
+                .removed(files.count, review.size)
+            } else if failures.contains(where: { $0.failure == .finderNotAllowed }) {
+                .needsFinder(stayed)
+            } else {
+                .stayed(stayed)
+            }
         self.review = nil
         if window.isOpen, failures.isEmpty, let outcome {
             window.close()

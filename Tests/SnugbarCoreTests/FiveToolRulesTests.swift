@@ -92,7 +92,52 @@ struct FiveToolRulesTests {
         #expect(SafePaths(home: "/Users/me").allows(path))
     }
 
+    @Test func onlyFilesOfAppsMayGoWithThePassword() {
+        let paths = SafePaths(home: "/Users/me")
+        for path in [
+            "/Library/LaunchDaemons/com.maker.app.plist", "/Library/PrivilegedHelperTools/com.maker.app",
+            "/Library/Application Support/Maker", "/private/var/db/receipts/com.maker.app.bom",
+            "/Users/Shared/Maker",
+        ] { #expect(paths.allowsWithPassword(path), "\(path)") }
+        for path in [
+            "/Library/LaunchDaemons", "/Library/LaunchDaemons/com.apple.a.plist",
+            "/Library/LaunchDaemons/a/b",
+            "/Library/LaunchDaemons/..", "/Library/Application Support/Apple",
+            "/Library/Logs/DiagnosticReports",
+            "/Library/Caches/", "/Library/Keychains/a", "/System/Library/LaunchDaemons/a.plist", "/etc/hosts",
+            "/usr/local/bin/a", "/Users/other", "/Users/me/.ssh/id", "/Users/me/Library/Keychains/a", "/",
+        ] { #expect(!paths.allowsWithPassword(path), "\(path)") }
+    }
+
     // MARK: Uninstaller
+
+    @Test func partsAndOtherNamesAreFound() throws {
+        let draw = AppIdentity(
+            bundleID: "com.maker.app.draw", name: "Draw Pro", path: "/Applications/Draw Pro.app",
+            parts: ["com.maker.helper"], otherNames: ["draw-pro"])
+        func certainty(_ entry: String, _ place: LibraryPlace, _ others: [AppIdentity] = []) -> Leftover
+            .Certainty?
+        {
+            LeftoverRules.match(entry, in: place, of: draw, others: others)?.certainty
+        }
+        #expect(certainty("com.maker.helper", .containers) == .sure)
+        #expect(certainty("com.maker.app.draw.sfl3", .recents) == .sure)
+        #expect(certainty("com.maker.app.draw-LoginHelper", .containers) == .sure)
+        #expect(certainty("com.maker.app.draw.bom", .receipts) == .sure)
+        #expect(certainty("Draw Pro-2026-12-25-101010.ips", .crashReports) == .sure)
+        #expect(certainty("Drawing-2026-12-25-101010.ips", .crashReports) == nil)
+        #expect(certainty("draw-pro-updater", .caches) == .probable)
+        #expect(certainty("com.maker.DrawUpdater", .caches) == .probable)
+        #expect(certainty("com.maker.write", .caches) == nil)
+        #expect(certainty("com.apple.draw", .caches) == nil)
+        let other = AppIdentity(
+            bundleID: "com.maker.write", name: "Write", path: "/Applications/Write.app",
+            parts: ["com.maker.helper"])
+        #expect(certainty("com.maker.helper", .containers, [other]) != .sure)
+        // A list saved by an older version.
+        let old = Data(#"{"bundleID":"a.b.c","name":"C","path":"/C.app","groups":[]}"#.utf8)
+        #expect(try JSONDecoder().decode(AppIdentity.self, from: old).parts.isEmpty)
+    }
 
     private func app(_ id: String, _ name: String, _ groups: [String] = []) -> AppIdentity {
         AppIdentity(bundleID: id, name: name, path: "/Applications/\(name).app", groups: groups)
@@ -109,7 +154,7 @@ struct FiveToolRulesTests {
             #expect(
                 LeftoverRules.match(entry, in: place, of: zoom, others: [])?.certainty == .sure, "\(entry)")
         }
-        for entry in ["us.zoom.xosx", "us.zoom", "com.other", "xos", ".us.zoom.xos", "zoom", ""] {
+        for entry in ["us.zoom.xosx", "us.zoom", "com.other", "xos", ".us.zoom.xos", ""] {
             #expect(LeftoverRules.match(entry, in: .preferences, of: zoom, others: []) == nil, "\(entry)")
         }
     }
@@ -142,7 +187,8 @@ struct FiveToolRulesTests {
         #expect(
             LeftoverRules.match("Draw", in: .support, of: draw, others: [])
                 == Leftover(certainty: .probable, reason: .itsName))
-        #expect(LeftoverRules.match("Draw", in: .preferences, of: draw, others: []) == nil)
+        #expect(LeftoverRules.match("Draw", in: .preferences, of: draw, others: [])?.certainty == .probable)
+        #expect(LeftoverRules.match("Draw", in: .containers, of: draw, others: []) == nil)
         #expect(LeftoverRules.match("Drawing", in: .support, of: draw, others: []) == nil)
         #expect(
             LeftoverRules.match("Maker", in: .support, of: draw, others: [write])

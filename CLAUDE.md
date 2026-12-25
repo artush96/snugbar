@@ -26,6 +26,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - Only `RemovedFiles` removes files of the user: to the Trash, after `SafePaths` agreed, and only what the user chose. Never make
   `SafePaths` wider without a test. Tests use `TemporaryMac`, never the user's folders or Trash. The two exceptions are our
   own data, and the key recording, which the user deletes for good.
+  What macOS refuses, `RemovedFiles` may hand to Finder (`FinderTrash`), after `SafePaths.allowsWithPassword`. We never handle the password.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
 - Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides

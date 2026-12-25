@@ -41,6 +41,20 @@ public struct SafePaths: Sendable {
         return !Self.kept.contains(inHome)
     }
 
+    /// Files outside of the home folder that Finder may move after the user gave the password: only what lies directly in
+    /// one of the folders where apps leave files, and nothing of macOS.
+    public func allowsWithPassword(_ path: String) -> Bool {
+        if allows(path) { return true }
+        let path = path.lowercased()
+        let name = (path as NSString).lastPathComponent
+        guard !name.isEmpty, name != ".", name != "..", !name.hasPrefix("com.apple."), !name.hasPrefix("."),
+            !["apple", "byhost", "crashreporter", "diagnosticreports"].contains(name)
+        else { return false }
+        return LibraryPlace.allCases.contains {
+            $0.isSystem && path == $0.folder.lowercased() + "/" + name
+        }
+    }
+
     public static func isInside(_ path: String, _ folder: String) -> Bool {
         let path = path.lowercased()
         let folder = folder.lowercased()
