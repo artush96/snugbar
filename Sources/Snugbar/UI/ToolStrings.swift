@@ -181,6 +181,32 @@ extension Strings {
     static let orphansMaybe = "Not sure"
     static let orphansMaybeNote =
         "The maker has another app here, or only shared files or a cache are left. Look closely before you choose."
+    static func deletedApps(_ count: Int) -> String { count == 1 ? "1 deleted app" : "\(count) deleted apps" }
+    static func appsChosen(_ count: Int) -> String { count == 1 ? "1 app chosen" : "\(count) apps chosen" }
+    static let chooseAllApps = "Choose all"
+    static let chooseNoApps = "Choose none"
+    static func chooseAll(_ group: String) -> String { "Choose all: \(group)" }
+    static func batchAsk(_ batch: Uninstaller.Batch) -> String {
+        batch.files.isEmpty
+            ? "No file carries the ID of these apps"
+            : "Move files of \(deletedApps(batch.apps.count)) to the Trash?"
+    }
+    static func batchNote(_ batch: Uninstaller.Batch) -> String {
+        guard !batch.files.isEmpty else { return "Open the apps one by one to see what may belong to them." }
+        var parts = [
+            "\(items(batch.files.count)), \(bytes(batch.size)). Only files with the ID of an app are taken."
+        ]
+        if batch.hasUnsure {
+            parts.append(
+                "Some of these apps are in the group Not sure. Apps you still use may need their files.")
+        }
+        if batch.files.contains(where: \.isSystem) { parts.append("macOS asks for your password.") }
+        if batch.needsFullAccess {
+            parts.append("Folders in Containers stay until Snugbar has Full Disk Access.")
+        }
+        parts.append("You can put everything back until you empty the Trash.")
+        return parts.joined(separator: " ")
+    }
     static let orphansNote = "An app on a disk that isn't connected can appear here too."
     static func filesOf(_ app: String) -> String { "Files of \(app)" }
     static func places(_ places: [LibraryPlace]) -> String {

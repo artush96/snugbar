@@ -578,6 +578,7 @@ struct AppTests {
         uninstaller.list = .gone
         uninstaller.lookForOrphans()
         for _ in 0..<200 where uninstaller.isLookingForOrphans { try await Task.sleep(for: .milliseconds(5)) }
+        uninstaller.choose(orphans: ["com.shazam.mac", "net.gone.Hand-Mirror"], true)
         for isDark in [false, true] {
             try save(
                 ToolFrame(

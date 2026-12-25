@@ -306,6 +306,19 @@ struct UninstallerWindow: View {
             }
         }
         .onAppear { tool.look() }
+        // Here and not in the list, which makes room for the progress while files are looked for.
+        .alert(
+            tool.batch.map(Strings.batchAsk) ?? "",
+            isPresented: Binding(get: { tool.batch != nil }, set: { if !$0 { tool.cancelBatch() } }),
+            presenting: tool.batch
+        ) { batch in
+            if !batch.files.isEmpty {
+                Button(Strings.moveToTrash) { Task { await tool.remove(batch) } }
+            }
+            Button(Strings.cancel, role: .cancel) {}
+        } message: {
+            Text(Strings.batchNote($0))
+        }
     }
 
     private var apps: some View {
@@ -369,22 +382,57 @@ private struct OrphanList: View {
                 }
             }
             Text(Strings.orphansNote).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+            if !all.isEmpty {
+                HStack {
+                    Text(Strings.appsChosen(tool.chosenOrphans.count))
+                        .font(Theme.Typeface.row)
+                        .foregroundStyle(Theme.Palette.onWindowMuted)
+                    Spacer()
+                    let hasAll = all.allSatisfy { tool.chosenOrphans.contains($0.id) }
+                    FilledButton(title: hasAll ? Strings.chooseNoApps : Strings.chooseAllApps, kind: .plain) {
+                        tool.choose(orphans: all.map(\.id), !hasAll)
+                    }
+                    FilledButton(title: Strings.moveToTrash + "…", kind: .primary) {
+                        Task { await tool.prepareBatch() }
+                    }
+                    .disabled(tool.chosenOrphans.isEmpty)
+                    .opacity(tool.chosenOrphans.isEmpty ? 0.5 : 1)
+                }
+            }
         }
         .onAppear { tool.lookForOrphans() }
     }
 
     @ViewBuilder private func group(_ title: String, _ note: String?, _ apps: [OrphanApp]) -> some View {
         if !apps.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Theme.Typeface.label).accessibilityAddTraits(.isHeader)
-                if let note {
-                    Text(note).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.medium) {
+                box(Strings.chooseAll(title), apps.map(\.id))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Theme.Typeface.label).accessibilityAddTraits(.isHeader)
+                    if let note {
+                        Text(note).font(Theme.Typeface.note).foregroundStyle(Theme.Palette.onWindowMuted)
+                    }
                 }
             }
             .padding(.horizontal, Theme.Space.medium)
             .padding(.vertical, Theme.Space.small)
-            ForEach(apps) { row($0) }
+            ForEach(apps) { app in
+                HStack(spacing: 0) {
+                    box(app.name, [app.id]).padding(.leading, Theme.Space.medium)
+                    row(app)
+                }
+            }
         }
+    }
+
+    private func box(_ title: String, _ ids: [String]) -> some View {
+        Toggle(
+            title,
+            isOn: Binding(
+                get: { ids.allSatisfy(tool.chosenOrphans.contains) }, set: { tool.choose(orphans: ids, $0) })
+        )
+        .toggleStyle(.checkbox)
+        .labelsHidden()
     }
 
     private func row(_ app: OrphanApp) -> some View {

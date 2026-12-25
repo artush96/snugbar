@@ -8,6 +8,16 @@ import SnugbarCore
 final class Uninstaller: Tool {
     enum List: CaseIterable { case installed, gone }
 
+    /// The files of several deleted apps.
+    struct Batch: Equatable {
+        let apps: [OrphanApp]
+        /// Only those with the ID of one of the apps. Matches by name need a look at the single app.
+        let files: [LeftoverFile]
+        var size: Int64 { files.reduce(0) { $0 + ($1.size ?? 0) } }
+        var hasUnsure: Bool { apps.contains { !$0.orphan.isLikely } }
+        var needsFullAccess: Bool { files.contains { $0.size == nil } }
+    }
+
     struct Review: Equatable {
         let app: AppIdentity
         /// Deleted long ago, and found by what it left.
@@ -61,6 +71,10 @@ final class Uninstaller: Tool {
     /// Nil until someone looked.
     private(set) var orphans: [OrphanApp]?
     private(set) var isLookingForOrphans = false
+    /// IDs of the deleted apps whose files should go together.
+    private(set) var chosenOrphans: Set<String> = []
+    /// What would go. The window asks as long as this is here.
+    private(set) var batch: Batch?
     private(set) var isWorking = false
     private(set) var outcome: Outcome?
     let removed: RemovedFiles
@@ -272,15 +286,61 @@ final class Uninstaller: Tool {
                 let id = $0.id.lowercased()
                 return !excluded.contains(id) && !waiting.contains(id)
             }
+            chosenOrphans.formIntersection(orphans?.map(\.id) ?? [])
             isLookingForOrphans = false
         }
     }
 
+    func choose(orphans ids: [String], _ isChosen: Bool) {
+        if isChosen { chosenOrphans.formUnion(ids) } else { chosenOrphans.subtract(ids) }
+    }
+
+    /// Finds the files of the chosen apps and lets the window ask. Removes nothing.
+    func prepareBatch() async {
+        let chosen = (orphans ?? []).filter { chosenOrphans.contains($0.id) }
+        guard !chosen.isEmpty, !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        outcome = nil
+        var files: [LeftoverFile] = []
+        for app in chosen {
+            for file in await find(app.identity, others: identitiesInUse)
+            where file.certainty == .sure && !files.contains(where: { $0.id == file.id }) {
+                files.append(file)
+            }
+        }
+        // The window may be closed by now, and then nobody is there to answer.
+        guard !isStopping, chosenOrphans == Set(chosen.map(\.id)) else { return }
+        batch = Batch(apps: chosen, files: files)
+    }
+
+    func cancelBatch() { batch = nil }
+
+    /// Call only from a button that says what will happen.
+    func remove(_ batch: Batch) async {
+        self.batch = nil
+        guard !isWorking, !batch.files.isEmpty else { return }
+        isWorking = true
+        defer { isWorking = false }
+        for app in batch.apps {
+            guard await around.quit(app.id) else {
+                outcome = .stillRunning(app.name)
+                return
+            }
+        }
+        outcome = await move(
+            batch.files,
+            title: batch.apps.count == 1 ? batch.apps[0].name : Strings.deletedApps(batch.apps.count))
+        chosenOrphans = []
+        lookForOrphans()
+    }
+
+    private var identitiesInUse: [AppIdentity] {
+        inUse.map { AppIdentity(bundleID: $0, name: "", path: "") }
+    }
+
     func open(_ orphan: OrphanApp) {
-        open(
-            AppIdentity(bundleID: orphan.id, name: orphan.name, path: ""),
-            choosesSure: orphan.orphan.isLikely,
-            others: inUse.map { AppIdentity(bundleID: $0, name: "", path: "") })
+        open(orphan.identity, choosesSure: orphan.orphan.isLikely, others: identitiesInUse)
     }
 
     private static func review(of app: AppIdentity, _ files: [LeftoverFile]) -> Review {
@@ -342,6 +402,8 @@ final class Uninstaller: Tool {
         // What is being moved now goes on.
         guard review == nil || !isWorking else { return }
         outcome = nil
+        batch = nil
+        chosenOrphans = []
         closeReview()
     }
 
@@ -362,34 +424,34 @@ final class Uninstaller: Tool {
             return
         }
         let files = review.files.filter { review.chosen.contains($0.id) }
+        // It is gone because of us, so it needs no offer.
+        apps.removeAll { $0.path == review.app.path && review.chosen.contains($0.path) }
+        let result = await move(files, title: review.app.name)
+        outcome = result
+        let isDone = if case .removed = result { true } else { false }
+        self.review = nil
+        if review.isOld { lookForOrphans() }
+        // The question is answered. A window that the user opened stays.
+        if offered == review.app.bundleID, isDone {
+            closeWindow()
+            message.show(Strings.text(of: result), symbol: "trash", seconds: 3)
+        }
+        look()
+    }
+
+    /// In one go, so macOS asks for the password only once.
+    private func move(_ files: [LeftoverFile], title: String) async -> Outcome {
         for agent in files where agent.isAgent {
             guard let data = FileManager.default.contents(atPath: agent.mark.path), let job = LaunchJob(data)
             else { continue }
             _ = await around.launchctl.run(["bootout", "\(Launchctl.userDomain)/\(job.label)"])
         }
-        // It is gone because of us, so it needs no offer.
-        apps.removeAll { $0.path == review.app.path && review.chosen.contains($0.path) }
-        let failures = await removed.remove(
-            files.map { ($0.mark, $0.size ?? 0) }, title: review.app.name)
+        let failures = await removed.remove(files.map { ($0.mark, $0.size ?? 0) }, title: title)
         let stayed = failures.map(\.mark.path)
-        outcome =
-            if failures.isEmpty {
-                .removed(files.count, review.size)
-            } else if failures.contains(where: { $0.failure == .needsFullAccess }) {
-                .needsFullAccess(stayed)
-            } else if failures.contains(where: { $0.failure == .finderNotAllowed }) {
-                .needsFinder(stayed)
-            } else {
-                .stayed(stayed)
-            }
-        self.review = nil
-        if review.isOld { lookForOrphans() }
-        // The question is answered. A window that the user opened stays.
-        if offered == review.app.bundleID, failures.isEmpty, let outcome {
-            closeWindow()
-            message.show(Strings.text(of: outcome), symbol: "trash", seconds: 3)
-        }
-        look()
+        if failures.isEmpty { return .removed(files.count, files.reduce(0) { $0 + ($1.size ?? 0) }) }
+        if failures.contains(where: { $0.failure == .needsFullAccess }) { return .needsFullAccess(stayed) }
+        if failures.contains(where: { $0.failure == .finderNotAllowed }) { return .needsFinder(stayed) }
+        return .stayed(stayed)
     }
 
     func putBack(_ id: UUID) async {

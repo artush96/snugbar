@@ -207,6 +207,57 @@ struct FiveToolTests {
         tool.stop()
     }
 
+    @Test func severalDeletedAppsGoTogether() async throws {
+        try mac.addApp("Write", "com.maker.write")
+        let library = mac.home + "/Library"
+        let receipt = mac.root + "/private/var/db/receipts/net.one.First.bom"
+        for path in [
+            "Containers/net.one.First", "Containers/org.two.Second", "Containers/com.maker.other",
+            "Application Support/First", "Containers/com.maker.write",
+        ] { try mac.write("\(library)/\(path)/a") }
+        try mac.write(receipt)
+        var around = mac.uninstaller()
+        let asked = Calls()
+        around.finder = { [finder = mac.finder] paths in
+            _ = await asked.answer(paths)
+            return await finder(paths)
+        }
+        let tool = Uninstaller(settings: store, around: around)
+        tool.lookForOrphans()
+        await wait { tool.orphans != nil }
+        #expect(tool.orphans?.count == 3)
+        // Nothing is chosen at first, and then there is nothing to ask.
+        #expect(tool.chosenOrphans.isEmpty)
+        await tool.prepareBatch()
+        #expect(tool.batch == nil)
+        tool.choose(orphans: ["net.one.First", "org.two.Second", "com.maker.other"], true)
+        tool.choose(orphans: ["com.maker.other"], false)
+        await tool.prepareBatch()
+        let batch = try #require(tool.batch)
+        // The folder that only has the name isn't taken.
+        #expect(batch.files.count == 3 && batch.apps.count == 2 && !batch.hasUnsure)
+        #expect(mac.exists(receipt))
+        tool.cancelBatch()
+        #expect(tool.batch == nil && mac.exists("\(library)/Containers/net.one.First"))
+        await tool.remove(batch)
+        #expect(tool.outcome == .removed(3, batch.size))
+        #expect(await asked.all == [[receipt]])
+        for path in ["Containers/net.one.First", "Containers/org.two.Second"] {
+            #expect(!mac.exists("\(library)/\(path)"))
+        }
+        for path in ["Containers/com.maker.other", "Application Support/First", "Containers/com.maker.write"]
+        {
+            #expect(mac.exists("\(library)/\(path)"))
+        }
+        #expect(tool.chosenOrphans.isEmpty)
+        // One line to put all of it back.
+        #expect(tool.removed.groups.map(\.title) == [Strings.deletedApps(2)])
+        await wait { tool.orphans?.count == 1 }
+        await tool.putBack(try #require(tool.removed.groups.first?.id))
+        #expect(mac.exists("\(library)/Containers/org.two.Second/a") && mac.exists(receipt))
+        tool.stop()
+    }
+
     @Test func theWindowOfTheUserStaysOpen() async throws {
         try mac.addApp("Draw", "com.maker.draw")
         try mac.addApp("Write", "com.maker.write")

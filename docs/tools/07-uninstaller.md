@@ -115,6 +115,9 @@ program that starts by itself and still exists. Helpers are shown as a part of t
 | No longer on this Mac | No app of this maker is installed, and a folder has the ID itself | Files with the ID |
 | Not sure | The maker has another app here, or only a cache or shared folder is left | Nothing |
 
+Each app and each group has a box. The button below finds the files of all chosen apps, says how many and how large, and moves them after one
+question. It takes only files with the ID; matches by name need a look at the single app. All of it is one entry in the list to put back.
+
 Tried on the owner's Mac without changing anything: 8 apps in the first group, all files right. That run also found three mistakes that
 the invented tests had missed (Adobe, a folder of Apple with a team code in front, bad names). They are now in the tests.
 Limit: an app on a disk that isn't connected looks deleted. The window says so.

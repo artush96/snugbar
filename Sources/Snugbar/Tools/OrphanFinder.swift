@@ -6,6 +6,7 @@ struct OrphanApp: Identifiable, Equatable, Sendable {
     let orphan: Orphan
     let name: String
     var id: String { orphan.id }
+    var identity: AppIdentity { AppIdentity(bundleID: id, name: name, path: "") }
 }
 
 /// Only reads names of files, and the IDs of what is installed.
