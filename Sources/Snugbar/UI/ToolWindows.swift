@@ -66,7 +66,7 @@ final class ToolWindows {
         case .keepAwake, .micMute, .keys: Theme.Size.smallToolWindow
         case .stats: Theme.Size.statsWindow
         case .watch, .uninstaller, .cleaner, .background, .archives, .rules: Theme.Size.toolWindow
-        case .mirror, .mouse, .notch: nil
+        case .mirror, .mouse, .notch, .dock: nil
         }
     }
 
@@ -83,7 +83,7 @@ final class ToolWindows {
         case .background: tools.background.map { AnyView(BackgroundWindow(store: store, tool: $0)) }
         case .archives: tools.archives.map { AnyView(ArchiveView(tool: $0)) }
         case .rules: tools.rules.map { AnyView(RulesWindow(store: store, tool: $0)) }
-        case .mirror, .mouse, .notch: nil
+        case .mirror, .mouse, .notch, .dock: nil
         }
     }
 }

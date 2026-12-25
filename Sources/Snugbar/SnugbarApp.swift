@@ -15,6 +15,10 @@ enum SnugbarApp {
         if arguments.count > 2, arguments[1] == ArchiveProgram.argument {
             exit(ArchiveProgram.runAsProcess(Array(arguments[2...])))
         }
+        if arguments.count == 3, arguments[1] == AppleDockSwitch.argument {
+            AppleDockSwitch(file: URL(filePath: arguments[2])).guardParent()
+            exit(0)
+        }
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = MainMenu.make { delegate.settingsWindow.show() }
@@ -62,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tools.openWindow = { [weak self] in self?.toolWindows?.open($0) }
         tools.closeWindow = { [weak self] in self?.toolWindows?.close($0) }
         tools.copies = history
+        tools.openPage = { [weak self] in self?.settingsWindow.show(SettingsPane($0)) }
         history.model.picker = ToolPicker(store: model.store, tools: tools)
         history.openTool = { [weak self] in self?.toolWindows?.open($0) }
         history.openAllTools = { [weak self] in self?.settingsWindow.show(.tools) }
@@ -79,6 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         start()
         hasStarted = true
+        // Left hidden, for example by a power cut, and the Dock isn't used any more.
+        if !model.store.settings.dock.isOn { AppleDockSwitch.usual.giveBack() }
         openFiles([])
         if model.problem == .needsPermission { permissionWindow.show() }
     }

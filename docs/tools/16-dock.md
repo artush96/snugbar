@@ -8,6 +8,27 @@
 | uBar | Taskbar, previews, several screens | $39, macOS 26 or later |
 | DockDoor | Adds previews to Apple's Dock, GPL-3.0 | Needs Screen Recording |
 
+## State, 2026-12-25
+The owner chose the full replacement (stage C). A first version is built. Files: `DockRules` in the core (tiles, layout, order), `AppleDock` (the only
+part that changes Apple's Dock, and its guard), `Dock` (the tool), `DockView`, `DockWindow`, `DockPane`.
+
+Built: apps and folders taken over from Apple's Dock, running apps with a dot, badges, reordering, taking out, dropping files, spaces, a menu per icon,
+the newest files of a folder, the Trash (opens only), rise or grow under the pointer, three ways to hide, seven widgets.
+
+How Apple's Dock is hidden:
+- A switch of its own, off at first. Until then our Dock lies above Apple's.
+- `autohide` and a very long `autohide-delay`, then Apple's Dock is started again. The values from before are saved first. Without that file
+  nothing is hidden.
+- A guard process gives them back when Snugbar ends in any other way than by quitting. Quitting and turning off do it at once.
+- After a power cut they come back when Snugbar starts and the switch is off. ⌥⌘D always brings Apple's Dock back.
+
+Measured with its real windows on 27.3.1: 0.08 % processor while visible, without the processor widget. It hides behind a window and comes back.
+
+**Not tried yet:** hiding the real Dock of the Mac, badges while it is hidden, Stage Manager, full screen, a second screen.
+
+Open: the Trash takes no files and doesn't show that it is full; minimised windows show only through their app; left and right side; every screen;
+several Docks; cards for widgets; window previews; more widgets.
+
 ## Why it comes last
 Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this
 Mac) and draw their own. If ours stops, the user can't reach their apps. Badges, bouncing, minimised windows, Stacks, drag and
@@ -56,5 +77,5 @@ Dock at all three sides, hidden, resized; screens added and removed; full screen
 - [ ] Works with a hidden Dock
 - [ ] After Force Quit everything is as before
 
-## Decision
-Stage A only, A and B, or straight to a full replacement?
+## Decision, 2026-12-25
+Straight to the full replacement, like ZincWolf Dock.

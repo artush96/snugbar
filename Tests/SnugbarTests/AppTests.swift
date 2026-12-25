@@ -372,6 +372,7 @@ struct AppTests {
             $0.settings.background.isOn = true
             $0.settings.archives.isOn = true
             $0.settings.notch.isOn = true
+            $0.settings.dock.isOn = true
             $0.settings.rules.isOn = true
             $0.settings.rules.isPaused = true
             var rules = Strings.readyMade

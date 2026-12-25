@@ -107,6 +107,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var archives = ArchiveSettings()
     public var rules = RulesSettings()
     public var notch = NotchSettings()
+    public var dock = DockSettings()
 
     public init() {}
 
@@ -140,6 +141,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         archives = (try? values.decode(ArchiveSettings.self, forKey: .archives)) ?? archives
         rules = (try? values.decode(RulesSettings.self, forKey: .rules)) ?? rules
         notch = (try? values.decode(NotchSettings.self, forKey: .notch)) ?? notch
+        dock = (try? values.decode(DockSettings.self, forKey: .dock)) ?? dock
     }
 
     /// The sliders of a grid. A control pad brings its own.

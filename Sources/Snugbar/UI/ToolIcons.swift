@@ -65,7 +65,7 @@ final class ToolIcons {
         case .keys: tools.keys?.toggle()
         case .keepAwake: icon.open(menu(for: id))
         case .watch, .uninstaller, .cleaner, .background, .archives, .rules: tools.openWindow?(id)
-        case .mouse, .stats, .notch: openPage(id)
+        case .mouse, .stats, .notch, .dock: openPage(id)
         }
     }
 
@@ -164,7 +164,7 @@ enum ToolMenu {
             return lines + [ActionItem(Strings.watchHistory + "…") { tools.openWindow?(id) }]
         case .uninstaller, .cleaner, .background, .archives, .rules:
             return [ActionItem(SettingsPane(id).title + "…") { tools.openWindow?(id) }]
-        case .mouse, .stats, .notch: return []
+        case .mouse, .stats, .notch, .dock: return []
         }
     }
 

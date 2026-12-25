@@ -5,7 +5,7 @@ import SnugbarCore
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
     case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, micMute, watch, mirror, mouse,
-        keys, uninstaller, cleaner, stats, background, archives, rules, notch, general
+        keys, uninstaller, cleaner, stats, background, archives, rules, notch, dock, general
 
     enum Group: CaseIterable {
         case trackpad, clipboard, tools, app
@@ -44,6 +44,7 @@ enum SettingsPane: String, CaseIterable {
             case .archives: .archives
             case .rules: .rules
             case .notch: .notch
+            case .dock: .dock
             }
     }
 }
@@ -188,6 +189,12 @@ enum SettingsSearch {
                 Strings.rulesUse, Strings.rulesPause, Strings.rulesWait, Strings.rulesAsk,
                 Strings.rulesDiaryAge,
             ]
+        case .dock:
+            [
+                Strings.dockUse, Strings.dockHideApple, Strings.dockHiding, Strings.dockSize,
+                Strings.dockHover,
+                Strings.dockBadges, Strings.dockWidgets, Strings.dockAddSpace, Strings.dockReadAgain,
+            ]
         case .notch:
             [
                 Strings.notchUse, Strings.notchResting, Strings.notchCards, Strings.notchSigns,
@@ -222,6 +229,7 @@ extension SettingsPane {
         case .archives: Strings.archives
         case .rules: Strings.rules
         case .notch: Strings.notch
+        case .dock: Strings.dock
         case .general: Strings.generalPane
         }
     }
@@ -248,6 +256,7 @@ extension SettingsPane {
         case .archives: Strings.archivesPaneNote
         case .rules: Strings.rulesPaneNote
         case .notch: Strings.notchPaneNote
+        case .dock: Strings.dockPaneNote
         case .general: Strings.generalPaneNote
         }
     }
@@ -274,6 +283,7 @@ extension SettingsPane {
         case .archives: "doc.zipper"
         case .rules: "folder.badge.gearshape"
         case .notch: "rectangle.topthird.inset.filled"
+        case .dock: "dock.rectangle"
         case .general: "gearshape"
         }
     }

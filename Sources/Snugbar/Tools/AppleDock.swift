@@ -1,0 +1,172 @@
+import AppKit
+import SnugbarCore
+
+/// The Dock of macOS, as Snugbar's Dock needs it. Tests replace it.
+@MainActor
+protocol AppleDocking: AnyObject {
+    func items() -> [DockItem]
+    /// The number or word on an app, by the path of the app.
+    func badges() async -> [String: String]
+    /// - Returns: false when nothing was changed.
+    func hide() -> Bool
+    func giveBack()
+}
+
+/// The only place that changes Apple's Dock. The settings from before are saved first, and a process of its own gives them
+/// back when Snugbar ends without doing so.
+struct AppleDockSwitch: Sendable {
+    static let argument = "--dock-guard"
+    private static let domain = "com.apple.dock"
+    private static let hides = "autohide"
+    private static let delay = "autohide-delay"
+
+    /// Exists only while Apple's Dock is hidden by us.
+    let file: URL
+    var read: @Sendable (String) -> Any? = {
+        CFPreferencesAppSynchronize(domain as CFString)
+        return CFPreferencesCopyAppValue($0 as CFString, domain as CFString)
+    }
+    var write: @Sendable (String, Any?) -> Void = {
+        CFPreferencesSetAppValue($0 as CFString, $1 as CFPropertyList?, domain as CFString)
+        CFPreferencesAppSynchronize(domain as CFString)
+    }
+    /// macOS starts it again at once.
+    var restart: @Sendable () -> Void = {
+        for dock in NSRunningApplication.runningApplications(withBundleIdentifier: domain) {
+            kill(dock.processIdentifier, SIGTERM)
+        }
+    }
+
+    static var usual: AppleDockSwitch {
+        AppleDockSwitch(
+            file: ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Dock/before.json"))
+    }
+
+    var isHidden: Bool { FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) }
+
+    private var now: AppleDockBefore {
+        AppleDockBefore(hides: read(Self.hides) as? Bool, delay: read(Self.delay) as? Double)
+    }
+
+    func hide() -> Bool {
+        let now = now
+        if !isHidden {
+            let before = now.isOurs ? AppleDockBefore(hides: nil, delay: nil) : now
+            // Without the way back it isn't hidden at all.
+            guard let data = try? JSONEncoder().encode(before),
+                (try? Files.writePrivately(data, to: file)) != nil
+            else { return false }
+        }
+        guard !now.isOurs else { return true }
+        write(Self.delay, AppleDockBefore.hiddenDelay)
+        write(Self.hides, true)
+        restart()
+        return true
+    }
+
+    /// Safe to call at any time, also twice.
+    func giveBack() {
+        guard isHidden else { return }
+        let before = (try? Data(contentsOf: file))
+            .flatMap { try? JSONDecoder().decode(AppleDockBefore.self, from: $0) }
+        write(Self.delay, before?.delay)
+        write(Self.hides, before?.hides)
+        restart()
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    // MARK: The guard
+
+    func startGuard() -> Bool {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = [Self.argument, file.path(percentEncoded: false)]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return (try? process.run()) != nil
+    }
+
+    /// Ends when Snugbar ended, or when there is nothing left to give back.
+    func guardParent() {
+        setsid()
+        // At logout macOS asks every program to end. The settings come first.
+        signal(SIGTERM, SIG_IGN)
+        signal(SIGHUP, SIG_IGN)
+        // Whoever loses its parent gets number 1. So a number that macOS uses again can't fool us.
+        wait(every: 0.5) { getppid() != 1 }
+    }
+
+    func wait(every seconds: Double, whileAlive isAlive: () -> Bool) {
+        while isHidden {
+            guard isAlive() else { return giveBack() }
+            usleep(UInt32(seconds * 1_000_000))
+        }
+    }
+}
+
+@MainActor
+final class AppleDock: AppleDocking {
+    private let control: AppleDockSwitch
+    private var hasGuard = false
+
+    init(control: AppleDockSwitch = .usual) { self.control = control }
+
+    func items() -> [DockItem] {
+        func list(_ key: String) -> [[String: Any]] { control.read(key) as? [[String: Any]] ?? [] }
+        return DockItem.imported(apps: list("persistent-apps"), others: list("persistent-others"))
+    }
+
+    func hide() -> Bool {
+        guard !hasGuard else { return true }
+        // The guard ends by itself when there is nothing to guard, so the file comes first.
+        guard control.hide() else { return false }
+        guard control.startGuard() else {
+            control.giveBack()
+            return false
+        }
+        hasGuard = true
+        return true
+    }
+
+    func giveBack() {
+        hasGuard = false
+        control.giveBack()
+    }
+
+    func badges() async -> [String: String] {
+        guard AXIsProcessTrusted(),
+            let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        else { return [:] }
+        let id = dock.processIdentifier
+        return await Task.detached(priority: .utility) { Self.readBadges(id) }.value
+    }
+
+    nonisolated private static func readBadges(_ id: pid_t) -> [String: String] {
+        func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+            var value: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        }
+        let dock = AXUIElementCreateApplication(id)
+        // A Dock that hangs must not hold us.
+        AXUIElementSetMessagingTimeout(dock, 1)
+        var found: [String: String] = [:]
+        for list in value(dock, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+            for item in value(list, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+                guard let badge = value(item, "AXStatusLabel") as? String, !badge.isEmpty,
+                    let url = value(item, kAXURLAttribute) as? URL
+                else { continue }
+                found[Files.plain(url)] = badge
+            }
+        }
+        return found
+    }
+}
+
+extension Files {
+    /// A path without the stroke that folders get at the end.
+    static func plain(_ url: URL) -> String {
+        let path = url.path(percentEncoded: false)
+        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+    }
+}

@@ -137,6 +137,10 @@ extension ToolHost {
                     return FolderRules(
                         settings: settings, home: mac.home, folder: mac.data, trash: mac.trash,
                         program: .test(), tell: { _, _ in }, runShortcut: { _, _ in false }, ask: { _ in })
+                case .dock:
+                    return Dock(
+                        settings: settings, tools: nil, apple: FakeAppleDock(), power: FakePower(),
+                        programs: { [] }, showsWindow: false, ring: {})
                 case .notch:
                     return Notch(
                         settings: settings, tools: nil, meetings: FakeMeetings(), power: FakePower(),
@@ -315,6 +319,24 @@ final class FakeTool: Tool {
 final class FakeSleep: SleepBlocking {
     func hold(keepsScreenOn: Bool, until end: Date?) -> Bool { true }
     func release() {}
+}
+
+/// Never the Dock of the user.
+final class FakeAppleDock: AppleDocking {
+    var kept: [DockItem] = [
+        DockItem(.app, path: "/System/Applications/Calendar.app", bundleID: "com.apple.iCal"),
+        DockItem(.app, path: "/System/Applications/Notes.app", bundleID: "com.apple.Notes"),
+        DockItem(.folder, path: "/Users/Shared"),
+    ]
+    var isHidden = false
+    var refuses = false
+    func items() -> [DockItem] { kept }
+    func badges() async -> [String: String] { [:] }
+    func hide() -> Bool {
+        isHidden = !refuses
+        return !refuses
+    }
+    func giveBack() { isHidden = false }
 }
 
 /// Remembers who opens what, instead of asking macOS.

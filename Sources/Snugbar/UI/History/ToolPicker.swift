@@ -73,7 +73,7 @@ final class ToolPicker {
         case .cleaner: return tools.cleaner?.free.map(Strings.freeSpace) ?? ""
         case .stats: return tools.stats?.processor.values.last.map { Strings.share($0) } ?? ""
         case .rules: return tools.rules?.held.isEmpty == false ? Strings.waitingForYou : ""
-        case .mouse, .uninstaller, .background, .archives, .notch: return ""
+        case .mouse, .uninstaller, .background, .archives, .notch, .dock: return ""
         }
     }
 }

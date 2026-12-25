@@ -32,6 +32,9 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   file, and everything but a shortcut can be undone. A rule that can't be fully read must not run.
 - Archives are untrusted: only `ArchiveProgram` opens them, in a process of its own, into a hidden folder first. Everything unpacked
   gets the quarantine mark of its archive. A password is never an argument.
+- Only `AppleDockSwitch` changes Apple's Dock: the settings from before are saved first, and its guard process gives them back. Never hide
+  that Dock without both. Tests use `FakeAppleDock`, never the real one.
+- `Dock` reads places and sizes of windows, never their names. Its window is only as high as the glass while the pointer is away.
 - The calendar is read only while its card in the notch is open.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
 - Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.

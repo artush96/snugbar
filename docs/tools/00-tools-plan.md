@@ -1,6 +1,6 @@
 # Tools: one app instead of sixteen
 
-Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 13 are built. Each plan says what is still open.
+Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 13 and 16 are built. Each plan says what is still open.
 Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
@@ -150,6 +150,7 @@ The page shows no memory number per tool, because macOS counts memory only for t
 
 ## Decisions of the owner, 2026-12-24
 1. The order stays. Tools 1 to 13, then the trial for 14, then a decision about 15 and 16.
+   2026-12-25: the trial for 14 passed and the tool waits. 16 comes before 15.
 2. The owner is a member of the Apple Developer Program. Downloads will be signed with a Developer ID and notarized. Still
    missing on the owner's Mac: the "Developer ID Application" certificate.
 3. Everything is written from scratch. Other projects are read for ideas and known problems, their code isn't copied. So the

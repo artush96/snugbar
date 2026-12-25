@@ -50,6 +50,7 @@ enum Theme {
             })
         /// As black as the dead space of the screen.
         static let notch = Color.black
+        static let badge = Color(red: 0.902, green: 0.180, blue: 0.165)
         static let recording = Color(red: 1, green: 0.412, blue: 0.380)
         static let glassSolid = Color(nsColor: .windowBackgroundColor)
         static let glassSelection = Color.primary.opacity(0.14)
@@ -71,6 +72,7 @@ enum Theme {
             case .background: Color(red: 0.659, green: 0.329, blue: 0.122)
             case .archives: Color(red: 0.455, green: 0.333, blue: 0.243)
             case .rules: Color(red: 0.157, green: 0.447, blue: 0.525)
+            case .dock: Color(red: 0.208, green: 0.353, blue: 0.565)
             case .notch: Color(red: 0.180, green: 0.188, blue: 0.208)
             }
         }

@@ -21,6 +21,8 @@ final class Stats: Tool {
     var isOpen: Bool { viewers > 0 }
     /// Below the menu bar and in the window.
     private var viewers = 0
+    /// While the Dock shows two of the numbers. It doesn't need the busiest programs, which cost more to find.
+    private var isGlanced = false
 
     @ObservationIgnored let settings: ConfigStore
     @ObservationIgnored private let reader: any StatsReading
@@ -106,9 +108,15 @@ final class Stats: Tool {
         if isOpen { look() }
     }
 
+    func setGlanced(_ isGlanced: Bool) {
+        guard self.isGlanced != isGlanced else { return }
+        self.isGlanced = isGlanced
+        follow()
+    }
+
     /// Starts, slows down or ends the reading.
     private func follow() {
-        let isNeeded = !isDark && (!options.shown.isEmpty || isOpen || options.hasAlerts)
+        let isNeeded = !isDark && (!options.shown.isEmpty || isOpen || isGlanced || options.hasAlerts)
         let isSaving = battery?.isPluggedIn == false && !isOpen
         let seconds = Double(isSaving ? max(options.interval, Self.slowest) : options.interval)
         guard isNeeded else {

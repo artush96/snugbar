@@ -29,6 +29,8 @@ final class ToolHost {
     @ObservationIgnored private var isRunning = false
     /// Shows the window of a tool.
     @ObservationIgnored var openWindow: ((ToolID) -> Void)?
+    /// Shows the settings page of a tool.
+    @ObservationIgnored var openPage: ((ToolID) -> Void)?
     /// The clipboard history, for the notch.
     @ObservationIgnored weak var copies: (any CopyPasting)?
     @ObservationIgnored var closeWindow: ((ToolID) -> Void)?
@@ -66,6 +68,7 @@ final class ToolHost {
         case .rules:
             FolderRules(settings: settings, openWindow: { [weak self] in self?.openWindow?(.rules) })
         case .notch: Notch(settings: settings, tools: self)
+        case .dock: Dock(settings: settings, tools: self)
         }
     }
 
@@ -82,6 +85,7 @@ final class ToolHost {
     var archives: Archives? { tools[.archives] as? Archives }
     var rules: FolderRules? { tools[.rules] as? FolderRules }
     var notch: Notch? { tools[.notch] as? Notch }
+    var dock: Dock? { tools[.dock] as? Dock }
 
     /// Again after the permission was given, so a tool that needs it can go on.
     func start() {

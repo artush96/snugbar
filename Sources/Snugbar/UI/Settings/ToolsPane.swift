@@ -93,6 +93,7 @@ extension ToolID {
         case .archives: Strings.toolArchivesNote
         case .rules: Strings.toolRulesNote
         case .notch: Strings.toolNotchNote
+        case .dock: Strings.toolDockNote
         }
     }
 
@@ -111,6 +112,7 @@ extension ToolID {
         case .archives: \.archives.isOn
         case .rules: \.rules.isOn
         case .notch: \.notch.isOn
+        case .dock: \.dock.isOn
         }
     }
 }

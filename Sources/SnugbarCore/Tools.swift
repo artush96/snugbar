@@ -3,7 +3,7 @@ import Foundation
 /// A part of the app that exists only while its switch is on.
 public enum ToolID: String, Codable, CaseIterable, Sendable {
     case keepAwake, micMute, watch, mirror, mouse, keys, uninstaller, cleaner, stats, background, archives,
-        rules, notch
+        rules, notch, dock
 }
 
 extension ToolID {
@@ -48,6 +48,7 @@ extension AppSettings {
         case .archives: archives.isOn
         case .rules: rules.isOn
         case .notch: notch.isOn
+        case .dock: dock.isOn
         }
     }
 }
