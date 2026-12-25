@@ -38,13 +38,15 @@ What the second way means:
 - Finding and pressing icons needs the access for the whole Mac. From 27.3 it is called System & App Protection Override.
 
 A throwaway program, not in this repository, hides and shows an icon of its own three times, then ends itself by force while a helper gives the icon
-back. Its rule that only its own switch may change is checked with invented data. **Result with the real menu bar: waiting for the owner's run.**
+back. Its rule that only its own switch may change is checked with invented data. **Result on 27.3.1, run by the owner:** the star went away and came back in all three rounds. After the forced end the helper
+wrote the switch back within 0.1 s, and the star reported itself visible 0.6 s after the end. The access to the file also worked in the helper.
+Only an icon made for the trial was tested, no icon of another app and no menu of a hidden icon.
 
 | Go on only if | So far |
 |---|---|
-| Works on 27.3 | Waiting for the run |
+| Works on 27.3 | **Yes**, on 27.3.1 |
 | Works on 27.2 and 27.4 | Only what others report. No such Mac here |
-| Icons return when it is killed | Waiting for the run. Only with a helper |
+| Icons return when it is killed | **Yes**, with a helper. Not after a power cut: then at the next start |
 | No simulated mouse | True for hiding. Not for changing the order |
 
 ## What we would build
@@ -80,4 +82,5 @@ The clock, Control Center and the camera sign can't be hidden. An app with sever
 - [ ] Screen with a notch and one without
 
 ## Decision
-Trial yes or no? Until then Thaw does this well and free.
+Open, for the owner. Recommended: a **small version**. Choose which apps to hide, one click shows all of them for some seconds, and a helper gives
+them back. No second row, no search, no order. Off, quit and crash give back only what Snugbar turned off.
