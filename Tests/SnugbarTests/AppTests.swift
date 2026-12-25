@@ -442,6 +442,10 @@ struct AppTests {
             $0.settings.clipboard.isOn = true
             $0.settings.clipboard.exclude(LinkedApp(bundleID: "com.apple.Notes", name: "Notes"))
             $0.settings.awake.isOn = true
+            $0.settings.awake.rules = [
+                AwakeRule(.app, app: LinkedApp(bundleID: "com.apple.Safari", name: "Safari")),
+                AwakeRule(.schedule),
+            ]
             $0.settings.mic.isOn = true
             $0.settings.watch.isOn = true
             $0.settings.mirror.isOn = true
@@ -749,6 +753,19 @@ struct AppTests {
         let tools = ToolHost.standIns(settings: store)
         tools.start()
         defer { tools.stop() }
+        let plan = AwakeRule(.schedule)
+        store.edit {
+            $0.settings.awake.rules = [plan, AwakeRule(.processor), AwakeRule(.screen)]
+        }
+        if let awake = tools.awake {
+            for isDark in [false, true] {
+                try save(
+                    Form { AwakeRuleSection(store: store, awake: awake, opened: plan.id) }
+                        .formStyle(.grouped).frame(width: Theme.Size.formWidth, height: 620)
+                        .background(Theme.Palette.window),
+                    to: folder.appending(path: "last-awake\(isDark ? "-dark" : "").png"), isDark: isDark)
+            }
+        }
         tools.awake?.turnOn(for: .untilOff)
         let notch = Notch(
             settings: store, tools: tools, meetings: FakeMeetings(), power: FakePower(), folder: mac.data,

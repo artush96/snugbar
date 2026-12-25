@@ -15,6 +15,7 @@ version. A website button opens your browser.
 | Words in your images | While clipboard history is on, images in it are read on this Mac, and the words are saved with the history so search can find them. This includes words in screenshots, so a password visible in one is saved too. Turn off **Find words in images** to stop this and erase them. |
 | Your microphone | Never recorded. **Mic mute** changes only whether it is muted. While something is muted, its device ID and old volume are kept in the preferences. |
 | Which apps use your microphone or camera | Only after you turn on **Mic and camera watch**: the app, the time, and whether you were away. For the camera it is only the app that was in front. Kept for 7, 30 or 90 days in `Watch/uses.json` beside your settings, readable only by your Mac account, not encrypted. Turning the tool off deletes it. |
+| What Keep awake looks at | Only for the automatic ones you add: whether that app is open or in front, whether a screen, the charger or that drive is connected, and how busy the processor is. For a download you choose: the size and date of that file, never its content. Only your choices are saved. |
 | Your camera | Only while **Mirror** is open. The picture goes straight to the screen. Nothing is saved. |
 | Your mouse | Only while **Mouse** is on and a mouse is connected: wheel turns and extra buttons, to change them. Never stored. |
 | Your installed apps | Listed on your Mac when you choose an app. Only the ones you pick are saved. |

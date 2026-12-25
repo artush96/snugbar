@@ -45,7 +45,7 @@ final class StatusItem: NSObject {
             let isMuted = tools.micMute?.isMuted == true
             let symbol = Self.symbol(for: model, isPaused: history.model.isPaused)
             let paused = history.model.isPaused ? Strings.historyPaused : nil
-            let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake(until: $0.end) : nil }
+            let awake = tools.awake.flatMap { $0.isAwake ? Strings.awake($0) : nil }
             let keys = tools.keys.flatMap { keys in
                 keys.isRecording ? Strings.keysRecording : keys.isShowing ? Strings.keysShowing : nil
             }

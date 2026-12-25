@@ -103,8 +103,11 @@ final class ToolHost {
         self.received = received
         follow()
         self.received = nil
-        guard let received else { return }
-        if let left = received.awake { awake?.turnOn(until: left.end) }
+        guard let received else {
+            awake?.startAtLaunch()
+            return
+        }
+        awake?.goOn(received)
         if let timer = received.dockTimer { dock?.goOn(with: timer) }
         if let timer = received.notchTimer { notch?.goOn(with: timer) }
     }

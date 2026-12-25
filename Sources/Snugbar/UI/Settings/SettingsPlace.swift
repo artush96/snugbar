@@ -136,7 +136,9 @@ enum SettingsSearch {
         case .keepAwake:
             [
                 Strings.awakeUse, Strings.awakeLength, Strings.awakeScreen, Strings.awakeBattery,
-                Strings.awakeSign, Strings.awakeShortcut, Strings.awakeUntilTime,
+                Strings.awakeSign, Strings.awakeShortcut, Strings.awakeUntilTime, Strings.awakeRules,
+                Strings.awakeUntilDownloaded, Strings.awakeWhileOpen, Strings.awakeDarkWhenLocked,
+                Strings.awakeEndsWithSleep, Strings.awakeAtLaunch, Strings.awakeSound,
             ]
         case .micMute:
             [Strings.micUse, Strings.micShortcut, Strings.micHold, Strings.micMessage, Strings.micSign]

@@ -3,9 +3,15 @@ import SnugbarCore
 
 /// What the running Snugbar leaves for the new version, so an update interrupts nothing.
 struct Handover: Codable, Equatable {
-    struct Awake: Codable, Equatable { var end: Date? }
+    struct Awake: Codable, Equatable {
+        var end: Date?
+        var app: LinkedApp?
+        var file: URL?
+    }
 
     var awake: Awake?
+    /// Nil from versions without rules.
+    var isAwakePaused: Bool?
     /// The microphones stay muted, so nobody is heard during the update.
     var isMuted = false
     var dockTimer: Countdown?

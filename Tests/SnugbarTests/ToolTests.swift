@@ -64,7 +64,7 @@ struct ToolTests {
         clock.now += 7200
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
         #expect(!awake.isAwake)
-        #expect(awake.stopped == .time)
+        #expect(awake.stopped == .done)
         #expect(sleep.held == nil)
     }
 
@@ -74,7 +74,7 @@ struct ToolTests {
         #expect(awake.isAwake)
         try? await Task.sleep(for: .milliseconds(100))
         await wait { !awake.isAwake }
-        #expect(awake.stopped == .time)
+        #expect(awake.stopped == .done)
     }
 
     @Test func aLowBatteryEndsAndRefusesIt() {
@@ -215,7 +215,7 @@ struct ToolTests {
         func menu(_ title: String) -> NSMenu? { item.makeMenu().items.first { $0.title == title }?.submenu }
         let lengths = AwakeLength.allCases.map(\.title)
         let offered = try #require(menu(Strings.keepAwake))
-        #expect(offered.items.map(\.title) == lengths)
+        #expect(offered.items.prefix(lengths.count).map(\.title) == lengths)
         offered.performActionForItem(at: lengths.count - 1)
         let running = try #require(menu(Strings.awake(until: nil)))
         running.performActionForItem(at: 0)

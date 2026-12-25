@@ -167,17 +167,23 @@ struct AwakeWindow: View {
                         title: Strings.timeLeft(from: time.date, to: end), note: Strings.awake(until: end))
                 }
             } else if awake.isAwake {
-                ToolState(title: Strings.on, note: Strings.awake(until: nil))
+                ToolState(title: Strings.on, note: Strings.awake(awake))
             } else {
                 ToolState(
-                    title: Strings.off, note: awake.stopped.map(Strings.awakeStopped) ?? Strings.awakeIdle)
+                    title: Strings.off, note: Strings.asleep(awake))
             }
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.small), count: 2),
                 spacing: Theme.Space.small
             ) {
-                ForEach(AwakeLength.allCases.filter { $0 != .untilOff }, id: \.self) { length in
-                    PillButton(title: length.title) { awake.turnOn(for: length) }
+                if awake.end != nil {
+                    ForEach(AwakeLength.extensions, id: \.self) { length in
+                        PillButton(title: Strings.longer(length)) { awake.extend(by: length.seconds ?? 0) }
+                    }
+                } else {
+                    ForEach(AwakeLength.allCases.filter { $0 != .untilOff }, id: \.self) { length in
+                        PillButton(title: length.title) { awake.turnOn(for: length) }
+                    }
                 }
             }
             if awake.isAwake {

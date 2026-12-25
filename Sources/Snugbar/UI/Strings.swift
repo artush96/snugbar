@@ -738,7 +738,7 @@ enum Strings {
     static let awakeStart = "Keep awake"
     static let start = "Start"
     static let awakeTurnOff = "Turn off"
-    static let awakeUntilTime = "Keep awake until a time"
+    static let awakeUntilTime = "Until a time"
     static let awakeLength = "Usual length"
     static let awakeLengthNote = "For the button above, the shortcut and trackpad buttons"
     static let awakeScreen = "Keep the screen on"
@@ -748,8 +748,6 @@ enum Strings {
     static let awakeSign = "Dot on the menu bar icon"
     static let awakeSignNote = "Shows that your Mac is being kept awake"
     static let awakeShortcut = "Shortcut to turn it on or off"
-    static let awakeFooter =
-        "Closing the lid still puts your Mac to sleep. It also stops when your Mac gets too hot, or when you quit Snugbar."
     static let minutes15 = "15 minutes"
     static let hour1 = "1 hour"
     static let hours2 = "2 hours"
@@ -765,7 +763,7 @@ enum Strings {
 
     static func awakeStopped(_ stop: AwakeStop) -> String {
         switch stop {
-        case .time: "Keep awake ended"
+        case .done: "Keep awake ended"
         case .battery: "Keep awake is off because the battery is low"
         case .heat: "Keep awake is off because your Mac is too hot"
         case .failed: "macOS didn't let Snugbar keep your Mac awake"

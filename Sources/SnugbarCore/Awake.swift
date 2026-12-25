@@ -28,6 +28,12 @@ public struct AwakeSettings: Codable, Equatable, Sendable {
     /// Percent.
     public var batteryLimit = 20
     public var showsSign = true
+    public var rules: [AwakeRule] = []
+    /// Even when the screen is kept on otherwise.
+    public var darkWhenLocked = false
+    public var endsWithSleep = false
+    public var startsAtLaunch = false
+    public var playsSound = false
     public var shortcut: Shortcut?
 
     public init() {}
@@ -40,8 +46,19 @@ public struct AwakeSettings: Codable, Equatable, Sendable {
         let limit = (try? values.decode(Int.self, forKey: .batteryLimit)) ?? batteryLimit
         if Self.batteryLimits.contains(limit) { batteryLimit = limit }
         showsSign = (try? values.decode(Bool.self, forKey: .showsSign)) ?? showsSign
+        // A rule of a newer version is left out, and the others stay.
+        rules = ((try? values.decode([Readable].self, forKey: .rules)) ?? []).compactMap(\.rule)
+        darkWhenLocked = (try? values.decode(Bool.self, forKey: .darkWhenLocked)) ?? darkWhenLocked
+        endsWithSleep = (try? values.decode(Bool.self, forKey: .endsWithSleep)) ?? endsWithSleep
+        startsAtLaunch = (try? values.decode(Bool.self, forKey: .startsAtLaunch)) ?? startsAtLaunch
+        playsSound = (try? values.decode(Bool.self, forKey: .playsSound)) ?? playsSound
         let recorded = try? values.decode(Shortcut.self, forKey: .shortcut)
         shortcut = recorded?.isSafeEverywhere == true ? recorded : nil
+    }
+
+    private struct Readable: Decodable {
+        let rule: AwakeRule?
+        init(from decoder: any Decoder) { rule = try? AwakeRule(from: decoder) }
     }
 }
 
@@ -57,7 +74,9 @@ public struct Battery: Equatable, Sendable {
 
 /// Why the Mac may sleep again without the user asking for it.
 public enum AwakeStop: Equatable, Sendable {
-    case time, battery, heat
+    /// The time is over, or what it waited for.
+    case done
+    case battery, heat
     /// macOS refused.
     case failed
 }
@@ -67,7 +86,7 @@ public enum AwakeRules {
     ///   - end: nil has no end.
     ///   - battery: nil for a Mac without one.
     public static func stop(end: Date?, now: Date, battery: Battery?, limit: Int, isHot: Bool) -> AwakeStop? {
-        if let end, now >= end { return .time }
+        if let end, now >= end { return .done }
         if isHot { return .heat }
         if let battery, !battery.isPluggedIn, limit != AwakeSettings.noLimit, battery.percent < limit {
             return .battery

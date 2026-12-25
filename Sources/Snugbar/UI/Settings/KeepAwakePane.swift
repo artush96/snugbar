@@ -21,7 +21,11 @@ struct KeepAwakePane: View {
                 Section(Strings.now) {
                     now(awake)
                     until(awake)
+                    LabeledContent(Strings.awakeUntilDownloaded) {
+                        Button(Strings.awakeChooseFile) { AwakeDownload.choose(for: awake) }
+                    }
                 }
+                AwakeRuleSection(store: store, awake: awake)
                 Section {
                     SettingChoice(
                         title: Strings.awakeLength, note: Strings.awakeLengthNote,
@@ -32,6 +36,10 @@ struct KeepAwakePane: View {
                     SettingSwitch(
                         title: Strings.awakeScreen, note: Strings.awakeScreenNote,
                         isOn: store.binding(\.awake.keepsScreenOn))
+                    if settings.keepsScreenOn {
+                        SettingSwitch(
+                            title: Strings.awakeDarkWhenLocked, isOn: store.binding(\.awake.darkWhenLocked))
+                    }
                     if hasBattery {
                         SettingChoice(
                             title: Strings.awakeBattery, note: Strings.awakeBatteryNote,
@@ -41,6 +49,12 @@ struct KeepAwakePane: View {
                             Text($0 == AwakeSettings.noLimit ? Strings.off : Strings.percent($0))
                         }
                     }
+                    SettingSwitch(
+                        title: Strings.awakeEndsWithSleep, note: Strings.awakeEndsWithSleepNote,
+                        isOn: store.binding(\.awake.endsWithSleep))
+                    SettingSwitch(
+                        title: Strings.awakeAtLaunch, isOn: store.binding(\.awake.startsAtLaunch))
+                    SettingSwitch(title: Strings.awakeSound, isOn: store.binding(\.awake.playsSound))
                     SettingSwitch(
                         title: Strings.awakeSign, note: Strings.awakeSignNote,
                         isOn: store.binding(\.awake.showsSign))
@@ -62,9 +76,11 @@ struct KeepAwakePane: View {
                 Button(Strings.awakeStart) { awake.turnOn(for: settings.length) }
             }
         } label: {
-            Text(awake.isAwake ? Strings.awake(until: awake.end) : Strings.awakeIdle)
+            Text(
+                awake.isAwake
+                    ? Strings.awake(awake) : awake.isPaused ? Strings.awakePaused : Strings.awakeIdle)
         }
-        if let stopped = awake.stopped, stopped != .time { Notice(text: Strings.awakeStopped(stopped)) }
+        if let stopped = awake.stopped, stopped != .done { Notice(text: Strings.awakeStopped(stopped)) }
     }
 
     private func until(_ awake: KeepAwake) -> some View {
@@ -85,7 +101,24 @@ struct KeepAwakePane: View {
     }
 }
 
+/// Asks for the file of a running download.
+@MainActor
+enum AwakeDownload {
+    static func choose(for awake: KeepAwake) {
+        let panel = NSOpenPanel()
+        panel.message = Strings.awakeFileHelp
+        panel.prompt = Strings.awakeStart
+        panel.directoryURL = .downloadsDirectory
+        NSApplication.shared.activate()
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        awake.turnOn(untilDownloaded: file)
+    }
+}
+
 extension AwakeLength {
+    /// How much longer it can be made while it runs.
+    static let extensions = [minutes15, hour1]
+
     var title: String {
         switch self {
         case .minutes15: Strings.minutes15

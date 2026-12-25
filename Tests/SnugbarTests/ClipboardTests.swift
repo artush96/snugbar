@@ -457,20 +457,22 @@ struct HistoryTests {
         let history = HistoryController(
             settings: settings, store: store, runner: runner, pasteboard: pasteboard,
             screenshots: noScreenshots)
-        for text in ["first", "second"] {
+        for (place, text) in ["first", "second"].enumerated() {
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
-            try await Task.sleep(for: .milliseconds(500))
+            try await waitUntil { try await store.count() == place + 1 }
         }
         await history.model.load()
-        #expect(history.model.clips.map(\.title) == ["second", "first"])
+        try #require(history.model.clips.map(\.title) == ["second", "first"])
         history.model.canPaste = true
         history.model.use(history.model.clips[1])
         for _ in 0..<100 where runner.actions.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(pasteboard.string(forType: .string) == "first")
         #expect(runner.actions == [.shortcut(ShortcutPreset.paste.shortcut)])
-        try await Task.sleep(for: .milliseconds(400))
-        await history.model.load()
+        try await waitUntil {
+            await history.model.load()
+            return history.model.clips.first?.title == "first"
+        }
         #expect(history.model.clips.map(\.title) == ["first", "second"])
         var fewer = ClipboardSettings()
         fewer.limit = 1
@@ -542,10 +544,12 @@ struct HistoryTests {
         }
         pasteboard.clearContents()
         pasteboard.setString("before", forType: .string)
-        #expect(try await titles() == ["before"])
+        try await waitUntil { try await titles().count == 1 }
+        try #require(history.model.clips.map(\.title) == ["before"])
 
         let file = try takeScreenshot("Shot é 1.png", in: folder)
-        #expect(try await titles() == ["Shot é 1.png", "before"])
+        try await waitUntil { try await titles().count == 2 }
+        try #require(history.model.clips.map(\.title) == ["Shot é 1.png", "before"])
         #expect(pasteboard.data(forType: .png) == (try Data(contentsOf: file)))
         let copied = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL]
         #expect(copied?.first?.lastPathComponent == "Shot é 1.png")
@@ -577,8 +581,11 @@ struct HistoryTests {
     }
 
     /// Other tests may keep the main thread busy, so a fixed pause is not enough.
-    private func waitUntil(_ isDone: () -> Bool) async throws {
-        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
+    private func waitUntil(_ isDone: () async throws -> Bool) async throws {
+        for _ in 0..<500 {
+            if try await isDone() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     @Test func aFolderThatIsRefusedIsReported() async throws {
@@ -613,7 +620,13 @@ struct HistoryTests {
             #expect(history.model.isPaused == isPaused)
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
-            try await Task.sleep(for: .milliseconds(450))
+            if isPaused {
+                try await Task.sleep(for: .milliseconds(450))
+            } else {
+                try await waitUntil {
+                    try await store.clips(matching: "", count: 1).first?.title == text
+                }
+            }
         }
         #expect(try await store.clips(matching: "", count: 9).map(\.title) == ["after", "before"])
         history.stop()

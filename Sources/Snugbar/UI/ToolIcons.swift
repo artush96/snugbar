@@ -170,14 +170,20 @@ enum ToolMenu {
 
     private static func awake(_ awake: KeepAwake) -> NSMenuItem {
         let item = NSMenuItem(
-            title: awake.isAwake ? Strings.awake(until: awake.end) : Strings.keepAwake, action: nil,
+            title: awake.isAwake ? Strings.awake(awake) : Strings.keepAwake, action: nil,
             keyEquivalent: "")
         let menu = NSMenu()
         menu.autoenablesItems = false
         if awake.isAwake {
             menu.addItem(ActionItem(Strings.awakeTurnOff) { awake.turnOff() })
+            if awake.end != nil {
+                for length in AwakeLength.extensions {
+                    menu.addItem(
+                        ActionItem(Strings.longer(length)) { awake.extend(by: length.seconds ?? 0) })
+                }
+            }
             menu.addItem(.separator())
-        } else if let stopped = awake.stopped, stopped != .time {
+        } else if let stopped = awake.stopped, stopped != .done {
             let reason = NSMenuItem(title: Strings.awakeStopped(stopped), action: nil, keyEquivalent: "")
             reason.isEnabled = false
             menu.addItem(reason)
@@ -186,7 +192,32 @@ enum ToolMenu {
         for length in AwakeLength.allCases {
             menu.addItem(ActionItem(length.title) { awake.turnOn(for: length) })
         }
+        menu.addItem(.separator())
+        let apps = NSMenuItem(title: Strings.awakeWhileOpen, action: nil, keyEquivalent: "")
+        apps.submenu = openApps { awake.turnOn(whileOpen: $0) }
+        menu.addItem(apps)
+        menu.addItem(ActionItem(Strings.awakeUntilDownloaded + "…") { AwakeDownload.choose(for: awake) })
         item.submenu = menu
         return item
+    }
+
+    /// The apps with an icon in the Dock.
+    private static func openApps(_ choose: @escaping (LinkedApp) -> Void) -> NSMenu {
+        let menu = NSMenu()
+        let apps = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app -> LinkedApp? in
+                guard let id = app.bundleIdentifier, let name = app.localizedName else { return nil }
+                return LinkedApp(bundleID: id, name: name)
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        for app in apps {
+            let item = ActionItem(app.name) { choose(app) }
+            let icon = AppIcons.icon(bundleID: app.bundleID)?.copy() as? NSImage
+            icon?.size = NSSize(width: Theme.Size.menuIcon, height: Theme.Size.menuIcon)
+            item.image = icon
+            menu.addItem(item)
+        }
+        return menu
     }
 }

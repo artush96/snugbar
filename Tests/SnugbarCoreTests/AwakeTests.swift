@@ -15,9 +15,9 @@ struct AwakeTests {
     @Test func itEndsAtItsTime() {
         #expect(stop() == nil)
         #expect(stop(end: now.addingTimeInterval(1)) == nil)
-        #expect(stop(end: now) == .time)
+        #expect(stop(end: now) == .done)
         // The Mac slept past the end, or the clock was set forward.
-        #expect(stop(end: now.addingTimeInterval(-7200)) == .time)
+        #expect(stop(end: now.addingTimeInterval(-7200)) == .done)
     }
 
     @Test func aLowBatteryEndsItOnlyWithoutTheCharger() {

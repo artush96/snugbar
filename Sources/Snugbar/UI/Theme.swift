@@ -166,6 +166,8 @@ enum Theme {
         /// For using one tool.
         static let toolWindow = CGSize(width: 480, height: 560)
         static let smallToolWindow = CGSize(width: 380, height: 300)
+        static let menuIcon: CGFloat = 16
+        static let dayButton: CGFloat = 26
         static let statsWindow = CGSize(width: 380, height: 520)
         static let ruleEditor = CGSize(width: 560, height: 620)
         /// The open notch, below the menu bar. Only as high as its card needs.

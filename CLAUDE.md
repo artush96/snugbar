@@ -69,6 +69,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   new one runs. What goes on is passed in `Handover`: a tool that hides or mutes something gives it back if the new version never comes.
 - Only `GitHubReleases` uses the network: after the user turned it on or clicked, one fixed address, nothing about the user in it.
   Never open an address from the answer. Tests never use the network.
+- Only `AwakeWatcher` looks at the Mac for the rules of Keep awake, and only at what a rule that is on needs. Nothing of it is stored or
+  logged. Without a session or a rule, `KeepAwake` listens to nothing. Awake with the lid closed needs a separate yes of the owner.
 - `NowPlaying` reads times only, never titles or which app plays.
 - Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.
 - Imported layouts are untrusted: check them in `LayoutFile` and show every action before adding them. No script action.

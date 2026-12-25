@@ -42,7 +42,7 @@ final class StatsReader: StatsReading {
         return now.busiest(since: earlier)
     }
 
-    private static func ticks() -> ProcessorTicks? {
+    static func ticks() -> ProcessorTicks? {
         var info = host_cpu_load_info()
         var count = mach_msg_type_number_t(
             MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
