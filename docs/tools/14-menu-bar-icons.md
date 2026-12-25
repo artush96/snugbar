@@ -20,6 +20,33 @@ Read Thaw's source and its licence exception. Build a throwaway program that hid
 layout. **Go on only if** it works on 27.2 and the 27.3 or 27.4 beta, the icons come back when it is killed, and it needs no
 simulated mouse. Otherwise stop, and tell users that Thaw exists.
 
+## The trial, 2026-12-25
+Read: the documents and some source of Thaw, and what two smaller open projects write about themselves. No code was taken. This Mac has 27.3.1.
+
+| Way to hide | State |
+|---|---|
+| Ask the menu bar process of macOS to hide items ("Full" in Thaw) | **Gone in 27.4**, which refuses it. Thaw's part for it is closed source |
+| The switch per app in System Settings, Menu Bar ("Native") | Used on 27.2 to 27.4. The only way left |
+
+What the second way means:
+- The switches are one value, `trackedApplications`, in the protected file of Control Center. **The user has to pick that file once.** Without
+  that it can't be read: checked here.
+- The switch is per app, not per icon. The clock, Control Center and other icons of Apple have none.
+- **A switch stays off after a crash.** Icons come back only if something gives them back: a helper that outlives the app, the next start, or the
+  user in System Settings.
+- A hidden icon must be shown again before its menu can open. On the 27.4 beta Thaw has open bugs with exactly that.
+- Finding and pressing icons needs the access for the whole Mac. From 27.3 it is called System & App Protection Override.
+
+A throwaway program, not in this repository, hides and shows an icon of its own three times, then ends itself by force while a helper gives the icon
+back. Its rule that only its own switch may change is checked with invented data. **Result with the real menu bar: waiting for the owner's run.**
+
+| Go on only if | So far |
+|---|---|
+| Works on 27.3 | Waiting for the run |
+| Works on 27.2 and 27.4 | Only what others report. No such Mac here |
+| Icons return when it is killed | Waiting for the run. Only with a helper |
+| No simulated mouse | True for hiding. Not for changing the order |
+
 ## What we would build
 1. Two groups: shown and hidden. A page to drag icons between them.
 2. **A second row:** hidden icons in a strip below the menu bar, by click, shortcut or trackpad button. A click there opens the
