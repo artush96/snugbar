@@ -18,6 +18,21 @@ struct DockScreen: Equatable {
     }
 }
 
+/// What letting go of dragged files here would do.
+struct DockDrop {
+    enum Target: Equatable {
+        /// The tile takes them.
+        case tile(String)
+        /// They get a place of their own in the Dock.
+        case gap
+    }
+
+    let target: Target
+    let operation: NSDragOperation
+    let title: String
+    let act: () -> Void
+}
+
 /// The Dock on one screen: where the pointer is, what is dragged, and whether it is hidden. What lies in it is the same everywhere.
 @MainActor
 @Observable
@@ -28,6 +43,8 @@ final class DockPlace {
     private(set) var pointer: CGFloat?
     /// The tile that follows the pointer.
     private(set) var dragged: (id: String, by: CGFloat)?
+    /// Files over the Dock, and where they would go.
+    private(set) var landing: (target: DockDrop.Target, title: String, at: CGFloat)?
     private(set) var isCovered = false
     private(set) var isWanted = false
 
@@ -120,6 +137,7 @@ final class DockPlace {
 
     /// Where the dragged icon would land.
     var mark: CGFloat? {
+        if let landing, landing.target == .gap { return layout.landing(at: landing.at)?.mark }
         guard let dragged, let index = dock.tiles.firstIndex(where: { $0.id == dragged.id }) else {
             return nil
         }
@@ -127,12 +145,29 @@ final class DockPlace {
         return layout.landing(at: layout.slots[index].middle + dragged.by)?.mark
     }
 
+    /// - Parameter drop: nil when the files left, or can't go here.
+    func show(_ drop: DockDrop?, at x: CGFloat) {
+        landing = drop.map { ($0.target, $0.title, x) }
+    }
+
     /// What dropping these files here would do. Nil when nothing.
-    /// - Parameter tile: nil on the glass between the icons, or on an empty piece.
-    func takes(_ files: [URL], on tile: DockTile?, at x: CGFloat) -> (() -> Void)? {
+    /// - Parameters:
+    ///   - tile: nil on the glass between the icons, or on an empty piece.
+    ///   - offers: what the app they come from allows.
+    func takes(
+        _ files: [URL], on tile: DockTile?, at x: CGFloat, offers: NSDragOperation = [.move, .copy, .generic]
+    ) -> DockDrop? {
         guard !files.isEmpty else { return nil }
         let dock = dock
-        if tile?.kind == .trash { return { Task { await dock.trash(files) } } }
+        func first(_ wanted: [NSDragOperation]) -> NSDragOperation? { wanted.first(where: offers.contains) }
+        if let tile, tile.kind == .trash {
+            return first([.generic, .move]).map {
+                DockDrop(target: .tile(tile.id), operation: $0, title: Strings.dockDropTrash) {
+                    Task { await dock.trash(files) }
+                }
+            }
+        }
+        let anything = first([.generic, .link, .copy, .move])
         let kept = files.compactMap { url -> DockItem? in
             guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else {
                 return nil
@@ -145,8 +180,37 @@ final class DockPlace {
         // Apps, and folders that aren't let go on an app, are to be kept. The rest is opened with the app below it.
         let isForDock =
             kept.count == files.count && (kept.allSatisfy { $0.kind == .app } || tile?.kind != .app)
-        if isForDock { return { for item in kept { dock.keep(item, before: self.landingPlace(at: x)) } } }
-        if let tile, tile.kind == .app, tile.id != DockTile.finder { return { dock.open(files, with: tile) } }
+        // Folders and apps can go into a folder or beside it: its middle takes them. An installed app stays where it is.
+        let isInstalled = kept.contains {
+            $0.kind == .app && ["/Applications/", "/System/"].contains(where: $0.path.hasPrefix)
+        }
+        if let tile, tile.kind == .folder, !isForDock || (!isInstalled && isMiddle(x, of: tile)),
+            let drop = DroppedFiles(files, to: tile.path, offers: offers, paths: dock.paths)
+        {
+            return DockDrop(
+                target: .tile(tile.id),
+                operation: drop.verb == .move ? first([.move, .generic]) ?? .move : .copy,
+                title: Strings.dockDrop(drop.verb, DockPictures.name(of: tile))
+            ) { Task { await dock.place(drop, in: tile) } }
+        }
+        guard let anything else { return nil }
+        if isForDock {
+            return DockDrop(target: .gap, operation: anything, title: Strings.dockKeep) {
+                for item in kept { dock.keep(item, before: self.landingPlace(at: x)) }
+            }
+        }
+        if let tile, tile.kind == .app, tile.id != DockTile.finder {
+            let title = Strings.dockDropOpen(DockPictures.name(of: tile))
+            return DockDrop(target: .tile(tile.id), operation: anything, title: title) {
+                dock.open(files, with: tile)
+            }
+        }
         return nil
+    }
+
+    private func isMiddle(_ x: CGFloat, of tile: DockTile) -> Bool {
+        guard let index = dock.tiles.firstIndex(where: { $0.id == tile.id }) else { return false }
+        let slot = layout.slots[index]
+        return abs(x - slot.middle) < slot.width * 0.32
     }
 }

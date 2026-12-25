@@ -47,7 +47,18 @@ At a side widgets are as wide as an icon, windows of an app lie below each other
 Cards opened from the menu bar and the menu bar icons belong to the main screen.
 Tested with two halves of one screen as two screens. **Not tried yet:** a real second screen.
 
-Open: files dropped on a folder are not moved into it; more widgets.
+**Files dropped on a folder** (`DroppedFiles`): moved on the same disk, copied from another one or with Option. The app they come from decides what is
+allowed. Nothing is replaced: a taken name gets a number. What `SafePaths.allowsByHand` refuses is only copied, and folders of macOS not at all. A folder
+or an app goes in when let go on the middle of the icon and beside it otherwise; an installed app always stays where it is. While dragging, the icon that
+takes the files is framed and the label says what will happen. "Put Back" in the menu of the folder undoes the last move until Snugbar quits.
+Copies are made in a place that macOS clears, then moved in. exFAT can't refuse to replace in one step, so there it looks first.
+
+**More widgets:** next meeting, notes, last copies, network, free storage. None is there at first; the user adds them.
+- The meeting widget reads the calendar once a minute while the Dock is visible, and nothing without the widget. It asks only from the button in its card.
+- The note is one text in a file of its own (`DockNote`). It is saved half a second after the last key, when the card closes and at the end.
+  A file that can't be read is never replaced.
+- The Dock never shows what was copied, only the card does, while it is open.
+- Network and storage come from Stats, which reads them anyway while the Dock shows one of its numbers.
 
 ## Why it comes last
 Apple's Dock can't be replaced officially. All of these hide it with switches that Apple doesn't document (they exist on this

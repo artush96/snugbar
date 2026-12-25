@@ -112,20 +112,37 @@ enum Files {
     }
 
     /// Moves a file on its disk under the first free name. Never replaces anything.
-    /// - Parameter ending: stays at the end when a number is added. Nil takes it from the name.
+    /// - Parameters:
+    ///   - ending: stays at the end when a number is added. Nil takes it from the name.
+    ///   - onAnyDisk: see `rename`.
     /// - Returns: where it is now, or nil when it stayed.
-    static func move(_ path: String, to folder: String, name: String, ending: String? = nil) -> String? {
+    static func move(
+        _ path: String, to folder: String, name: String, ending: String? = nil, onAnyDisk: Bool = false
+    ) -> String? {
         for _ in 0..<100 {
             var free = FreeName.find(ending.map { String(name.dropLast($0.count + 1)) } ?? name) {
                 FileMark(folder + "/" + $0 + (ending.map { "." + $0 } ?? "")) != nil
             }
             if let ending { free += "." + ending }
             let target = (folder as NSString).appendingPathComponent(free)
-            if renamex_np(path, target, UInt32(RENAME_EXCL)) == 0 { return target }
+            if rename(path, to: target, onAnyDisk: onAnyDisk) { return target }
             // Another program can take the name at the same moment.
             guard errno == EEXIST else { return nil }
         }
         return nil
+    }
+
+    /// Never replaces anything.
+    /// - Parameter onAnyDisk: some disks, such as exFAT, can't promise that in one step. Then it looks first. Only for what
+    ///   the user does by hand.
+    static func rename(_ path: String, to target: String, onAnyDisk: Bool) -> Bool {
+        if renamex_np(path, target, UInt32(RENAME_EXCL)) == 0 { return true }
+        guard onAnyDisk, errno == ENOTSUP else { return false }
+        guard FileMark(target) == nil else {
+            errno = EEXIST
+            return false
+        }
+        return Darwin.rename(path, target) == 0
     }
 
     /// Only for the user's own account.

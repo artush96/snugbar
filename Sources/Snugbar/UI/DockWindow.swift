@@ -142,14 +142,15 @@ final class DockWindow {
     }
 
     private func updateLabel() {
-        guard isShown, card == nil, previews == nil, let index = place.hovered,
+        guard isShown, card == nil, previews == nil,
+            let index = place.landing.map({ place.layout.index(at: $0.at) }) ?? place.hovered,
             dock.tiles.indices.contains(index)
         else {
             labelled = nil
             return label.orderOut(nil)
         }
         let tile = dock.tiles[index]
-        let name = DockPictures.name(of: tile)
+        let name = place.landing?.title ?? DockPictures.name(of: tile)
         guard !name.isEmpty else {
             labelled = nil
             return label.orderOut(nil)
@@ -206,7 +207,8 @@ final class DockWindow {
     private func updatePreviews() {
         let tile = place.hoveredTile
         if tile?.id != quietTile { quietTile = nil }
-        guard let tile, isShown, card == nil, quietTile == nil, tile.kind == .app, tile.isRunning,
+        guard let tile, isShown, card == nil, quietTile == nil, place.landing == nil, tile.kind == .app,
+            tile.isRunning,
             dock.options.showsPreviews
         else { return closePreviews() }
         guard previewOf != tile.id else { return }
@@ -518,6 +520,9 @@ final class DockWindow {
             menu.add(Strings.dockShow) { [dock] in dock.click(tile, reveals: true) }
         case .folder:
             menu.add(Strings.dockOpenInFinder) { NSWorkspace.shared.open(URL(filePath: tile.path)) }
+            if let last = dock.lastDrop(in: tile) {
+                menu.add(Strings.dockPutBack(last)) { [dock] in Task { await dock.putBackDrop(in: tile) } }
+            }
         case .trash:
             menu.add(Strings.dockOpen) { [dock] in dock.click(tile) }
             if let last = dock.removed.groups.first {
@@ -620,6 +625,15 @@ final class DockPanel: NSPanel {
 
     override var canBecomeKey: Bool { takesKeys }
     override func cancelOperation(_ sender: Any?) { onEscape?() }
+    override func sendEvent(_ event: NSEvent) {
+        // A text field would offer words instead of closing.
+        if event.type == .keyDown, event.keyCode == 53, let onEscape,
+            (firstResponder as? NSTextView)?.hasMarkedText() != true
+        {
+            return onEscape()
+        }
+        super.sendEvent(event)
+    }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
@@ -651,6 +665,8 @@ final class DockHost: NSView {
     private static let holding: TimeInterval = 0.45
     private var pressed: (tile: DockTile, at: NSPoint)?
     private var hold: Timer?
+    private var dragged: (number: Int, files: [URL])?
+    private var looked: (at: CGFloat, offers: NSDragOperation, number: Int, answer: NSDragOperation)?
 
     init(dock: Dock, place: DockPlace, window: DockWindow) {
         self.dock = dock
@@ -753,20 +769,48 @@ final class DockHost: NSView {
             forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    private func use(_ sender: any NSDraggingInfo) -> (() -> Void)? {
+    private func drop(_ sender: any NSDraggingInfo) -> DockDrop? {
+        // Read once for each drag: there can be thousands.
+        if dragged?.number != sender.draggingSequenceNumber {
+            dragged = (sender.draggingSequenceNumber, files(sender))
+        }
         let x = along(sender.draggingLocation)
-        return place.takes(files(sender), on: tile(at: x), at: x)
+        return place.takes(
+            dragged?.files ?? [], on: tile(at: x), at: x, offers: sender.draggingSourceOperationMask)
+    }
+
+    private func endDrop() {
+        (dragged, looked) = (nil, nil)
+        place.show(nil, at: 0)
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let x = along(sender.draggingLocation)
+        // Nothing new while the files are held still.
+        if let last = looked, last.at == x, last.offers == sender.draggingSourceOperationMask,
+            last.number == sender.draggingSequenceNumber
+        {
+            return last.answer
+        }
+        let drop = drop(sender)
+        place.show(drop, at: x)
         owner?.pointerMoved()
-        return use(sender) == nil ? [] : .generic
+        looked = (x, sender.draggingSourceOperationMask, sender.draggingSequenceNumber, drop?.operation ?? [])
+        return drop?.operation ?? []
     }
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { owner?.checkPointer() }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        endDrop()
+        owner?.checkPointer()
+    }
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        endDrop()
+        owner?.checkPointer()
+    }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        guard let use = use(sender) else { return false }
-        use()
+        guard let drop = drop(sender) else { return false }
+        endDrop()
+        drop.act()
         return true
     }
 }

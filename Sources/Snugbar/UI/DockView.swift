@@ -43,8 +43,16 @@ struct DockView: View {
                     let isRisen =
                         dock.options.hover == .rise && place.hoveredTile?.id == tile.id && !tile.isWidget
                     let size = geometry.size(along: slot.width, depth: side)
+                    let isTarget = place.landing?.target == .tile(tile.id)
                     DockTileView(dock: dock, place: place, tile: tile, side: layout.icon)
                         .frame(width: size.width, height: size.height)
+                        .background {
+                            if isTarget {
+                                RoundedRectangle(cornerRadius: layout.icon * 0.24, style: .continuous)
+                                    .fill(Theme.Palette.accent)
+                                    .padding(-DockLayout.padding * 0.7)
+                            }
+                        }
                         .modifier(
                             Bounce(
                                 isOn: dock.starting.contains(tile.id) && !reduceMotion,
@@ -231,7 +239,71 @@ struct DockWidgetView: View {
             let isMuted = dock.tools?.micMute?.isMuted == true
             toggle(isMuted ? "mic.slash.fill" : "mic.fill", isMuted)
         case .mirror: toggle("person.crop.square", dock.tools?.mirror?.isOpen == true)
+        case .meeting: TimelineView(.everyMinute) { time in meeting(at: time.date) }
+        case .notes: note
+        case .copies: Image(systemName: "list.clipboard").font(large)
+        case .network:
+            VStack(alignment: .leading, spacing: isNarrow ? 2 : side * 0.1) {
+                speed("arrow.down", dock.tools?.stats?.received.values.last)
+                speed("arrow.up", dock.tools?.stats?.sent.values.last)
+            }
+        case .storage:
+            VStack(spacing: 2) {
+                Image(systemName: "internaldrive").font(large)
+                Text(Strings.storage(dock.tools?.stats?.free)).font(small)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
+    }
+
+    @ViewBuilder private func meeting(at now: Date) -> some View {
+        if let meeting = dock.meeting, meeting.end > now {
+            let when = Strings.meetingWhen(meeting, at: now)
+            if isNarrow {
+                VStack(spacing: 2) {
+                    Image(systemName: "calendar").font(large)
+                    Text(when).font(small).lineLimit(1).minimumScaleFactor(0.6)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(meeting.title).font(.system(size: max(side * 0.25, 10), weight: .semibold))
+                    Text(when).font(small).foregroundStyle(Theme.Palette.glassMuted)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+            }
+        } else {
+            VStack(spacing: 2) {
+                Image(systemName: "calendar").font(large)
+                if dock.meetingAccess == .allowed { Text(Strings.meetingFree).font(small) }
+            }
+        }
+    }
+
+    @ViewBuilder private var note: some View {
+        let line = dock.note.firstLine
+        if isNarrow || line.isEmpty {
+            VStack(spacing: 2) {
+                Image(systemName: "note.text").font(large)
+                if !isNarrow { Text(Strings.dockNote).font(small) }
+            }
+        } else {
+            Text(line)
+                .font(.system(size: max(side * 0.22, 10), weight: .medium))
+                .lineLimit(2).multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    private func speed(_ symbol: String, _ value: Double?) -> some View {
+        HStack(spacing: isNarrow ? 1 : 4) {
+            Image(systemName: symbol).font(small)
+            Text(value.map(ShortNumber.speed) ?? "–").font(small).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(width: side * (isNarrow ? 0.9 : 1.2))
     }
 
     private func pair(_ top: String, _ bottom: String) -> some View {

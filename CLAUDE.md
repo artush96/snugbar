@@ -33,6 +33,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   entry of the folder, never by reading it.
 - Only `RuleFiles` moves files by itself, for rules the user turned on after seeing which files they take. It never replaces a
   file, and everything but a shortcut can be undone. A rule that can't be fully read must not run.
+- Only `DroppedFiles` moves or copies what the user drops on a folder of the Dock. It never replaces or removes a file. The names of the last
+  move stay in memory, for "Put Back".
 - Archives are untrusted: only `ArchiveProgram` opens them, in a process of its own, into a hidden folder first. Everything unpacked
   gets the quarantine mark of its archive. A password is never an argument.
 - Only `AppleDockSwitch` changes Apple's Dock: the settings from before are saved first, and its guard process gives them back. Never hide
@@ -42,7 +44,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - To hide itself, `Dock` reads only places and sizes of windows. Its window is only as large as the glass while the pointer is away.
   Places are written as along and away from the edge (`DockGeometry`), never for one side. What differs per screen is in `DockPlace`.
   It reads a folder only when the user opens it or chose to show it as a stack.
-- The calendar is read only while its card in the notch is open.
+- The calendar is read only while its card in the notch is open, or while the user has the meeting widget in the Dock. Never saved or logged.
+- Only `DockNote` touches the note of the Dock. The user wrote it, so it stays when the widget or the Dock goes.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
 - Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides

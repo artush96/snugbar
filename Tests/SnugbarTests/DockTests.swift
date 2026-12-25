@@ -26,6 +26,9 @@ struct DockTests {
     private let values = Values()
     private let apple = FakeAppleDock()
     private let windows = FakeWindows()
+    private let meetings = FakeMeetings()
+    private var noteFile: URL { mac.data.appending(path: "Dock/note.txt") }
+    private var note: DockNote { DockNote(file: noteFile) }
 
     init() { store = ConfigStore(file: mac.data.appending(path: "config.json")) }
 
@@ -43,7 +46,9 @@ struct DockTests {
         let dock = Dock(
             settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
             programs: { programs }, now: now,
-            screens: screens, showsWindow: false, removed: mac.removedByHand, readsTrash: { false },
+            screens: screens, showsWindow: false, removed: mac.removedByHand, home: mac.home, note: note,
+            meetings: { [meetings] in meetings },
+            readsTrash: { false },
             ring: ring)
         dock.settingsChanged()
         return dock
@@ -190,10 +195,10 @@ struct DockTests {
         let end = dock.first.layout.bars[1].slot.end
         let keepsApp = try #require(
             dock.first.takes([url("Tool.app")], on: finder, at: dock.first.layout.slots[0].start))
-        keepsApp()
+        keepsApp.act()
         #expect(dock.items.first?.path.hasSuffix("/Tool.app") == true)
         let keepsFolder = try #require(dock.first.takes([url("Folder")], on: nil, at: end))
-        keepsFolder()
+        keepsFolder.act()
         #expect(dock.tiles.last?.kind == .folder)
         #expect(dock.items.last { $0.kind == .folder }?.folder == DockFolder())
         #expect(dock.first.takes([url("letter.txt")], on: nil, at: 0) == nil)
@@ -201,6 +206,144 @@ struct DockTests {
         #expect(dock.first.takes([url("letter.txt")], on: calendar, at: 0) != nil)
         #expect(dock.first.takes([], on: calendar, at: 0) == nil)
         dock.stop()
+    }
+
+    @Test func aFolderTakesFilesAndGivesThemBack() async throws {
+        let (box, desk) = (mac.home + "/Things/Box", mac.home + "/Desktop")
+        for file in ["\(box)/letter.txt", "\(desk)/letter.txt", "\(desk)/list.txt", "\(desk)/Plans/a"] {
+            try mac.write(file, Data(file.utf8))
+        }
+        store.edit { $0.settings.dock.items = [.finder, DockItem(.folder, path: box), DockItem(.trash)] }
+        let dock = make()
+        let place = dock.first
+        let index = try #require(dock.tiles.firstIndex { $0.kind == .folder })
+        let (tile, slot) = (dock.tiles[index], place.layout.slots[index])
+        func url(_ name: String) -> URL { URL(filePath: desk + "/" + name) }
+        // Plain files anywhere on the icon. A folder in the middle goes in, at the side it gets a place beside it.
+        let files = try #require(place.takes([url("letter.txt"), url("list.txt")], on: tile, at: slot.start))
+        #expect(files.target == .tile(tile.id) && files.operation == .move)
+        #expect(files.title == "Move to Box")
+        #expect(place.takes([url("Plans")], on: tile, at: slot.middle)?.target == .tile(tile.id))
+        #expect(place.takes([url("Plans")], on: tile, at: slot.start)?.target == .gap)
+        #expect(
+            place.takes([URL(filePath: "/System/Applications/Notes.app")], on: tile, at: slot.middle)?.target
+                == .gap)
+        // The mark and the frame follow.
+        place.show(files, at: slot.middle)
+        #expect(place.landing?.target == .tile(tile.id) && place.mark == nil)
+        place.show(place.takes([url("Plans")], on: tile, at: slot.start), at: slot.start)
+        #expect(place.mark != nil)
+        place.show(nil, at: 0)
+        #expect(place.landing == nil && place.mark == nil)
+
+        let drop = try #require(
+            DroppedFiles([url("letter.txt"), url("list.txt")], to: box, offers: .every, paths: dock.paths))
+        #expect(await dock.place(drop, in: tile))
+        // The one that was there is not replaced.
+        #expect(try String(contentsOfFile: box + "/letter.txt", encoding: .utf8) == box + "/letter.txt")
+        #expect(try String(contentsOfFile: box + "/letter 2.txt", encoding: .utf8) == desk + "/letter.txt")
+        #expect(!mac.exists(desk + "/letter.txt") && mac.exists(box + "/list.txt"))
+        #expect(dock.lastDrop(in: tile) == "2 files")
+        #expect(await dock.putBackDrop(in: tile))
+        #expect(mac.exists(desk + "/letter.txt") && mac.exists(desk + "/list.txt"))
+        #expect(!mac.exists(box + "/letter 2.txt") && dock.lastDrop(in: tile) == nil)
+
+        // Its old place was taken: it stays, and nothing is replaced.
+        let one = try #require(DroppedFiles([url("list.txt")], to: box, offers: .every, paths: dock.paths))
+        #expect(await dock.place(one, in: tile))
+        #expect(dock.lastDrop(in: tile) == "list.txt")
+        try mac.write(desk + "/list.txt", Data("new".utf8))
+        #expect(await dock.putBackDrop(in: tile) == false)
+        #expect(try String(contentsOfFile: desk + "/list.txt", encoding: .utf8) == "new")
+        #expect(mac.exists(box + "/list.txt"))
+        dock.stop()
+    }
+
+    @Test func whatAFolderDoesWithAFile() async throws {
+        let (box, desk) = (mac.home + "/Things/Box", mac.home + "/Desktop")
+        try mac.write(box + "/inside.txt")
+        try mac.write(box + "/Deep/x")
+        try mac.write(desk + "/a.txt")
+        try mac.write(mac.home + "/.ssh/key")
+        try mac.write(mac.home + "/Documents/x")
+        // Outside of the home folder, as a picture that an app offers.
+        try mac.write(mac.root + "/shot.png")
+        let paths = SafePaths(home: mac.home)
+        func drop(_ path: String, _ offers: NSDragOperation = .every) -> DroppedFiles? {
+            DroppedFiles([URL(filePath: path)], to: box, offers: offers, paths: paths)
+        }
+        #expect(drop(desk + "/a.txt")?.verb == .move)
+        // Option, Command, and an app that only gives copies.
+        #expect(drop(desk + "/a.txt", .copy)?.verb == .copy)
+        #expect(drop(desk + "/a.txt", .generic)?.verb == .move)
+        #expect(drop(desk + "/a.txt", .link) == nil)
+        // Already there: only a copy makes sense.
+        #expect(drop(box + "/inside.txt") == nil && drop(box + "/inside.txt", .copy)?.verb == .copy)
+        // Into itself, the folders of macOS, and what isn't there.
+        for path in [
+            box, mac.home + "/Things", mac.home + "/Documents", mac.home + "/.ssh", mac.home, desk + "/none",
+        ] {
+            #expect(drop(path) == nil && drop(path, .copy) == nil, "\(path)")
+        }
+        // What may not be moved can still be copied.
+        #expect(drop(mac.home + "/.ssh/key")?.verb == .copy && drop(mac.root + "/shot.png")?.verb == .copy)
+        #expect(
+            DroppedFiles([URL(filePath: desk + "/a.txt")], to: box + "/gone", offers: .every, paths: paths)
+                == nil)
+        #expect(
+            DroppedFiles(
+                [URL(filePath: desk + "/a.txt")], to: box + "/inside.txt", offers: .every, paths: paths)
+                == nil)
+
+        // A copy leaves the first one, and nothing half done beside it.
+        let copied = await drop(desk + "/a.txt", .copy)?.run()
+        #expect(copied?.failed == 0 && copied?.moved.isEmpty == true)
+        #expect(mac.exists(desk + "/a.txt"))
+        #expect(Files.names(in: box).sorted() == ["Deep", "a.txt", "inside.txt"])
+        // A folder that takes nothing: all stays, and we say why.
+        let late = try #require(drop(desk + "/a.txt"))
+        chmod(box, 0o555)
+        defer { chmod(box, 0o755) }
+        let refused = await late.run()
+        #expect(refused.failed == 1 && refused.isRefused && mac.exists(desk + "/a.txt"))
+    }
+
+    /// With SNUGBAR_DISK as a folder on another disk, best one with exFAT.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_DISK"] != nil))
+    func filesGoToAnotherDiskAndBack() async throws {
+        let disk = try #require(ProcessInfo.processInfo.environment["SNUGBAR_DISK"]) + "/" + UUID().uuidString
+        for folder in ["/In", "/Out"] {
+            try FileManager.default.createDirectory(atPath: disk + folder, withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(atPath: disk) }
+        let paths = SafePaths(home: mac.home)
+        func drop(_ path: String, to folder: String, _ offers: NSDragOperation = .every) throws
+            -> DroppedFiles
+        {
+            try #require(DroppedFiles([URL(filePath: path)], to: folder, offers: offers, paths: paths))
+        }
+        let letter = mac.home + "/Desktop/letter.txt"
+        try mac.write(letter)
+        // There, twice.
+        for _ in 0..<2 {
+            let there = try drop(letter, to: disk + "/In")
+            let result = await there.run()
+            #expect(there.verb == .copy && result.failed == 0)
+        }
+        #expect(mac.exists(letter))
+        let names = Files.names(in: disk + "/In").filter { !$0.hasPrefix("._") }.sorted()
+        #expect(names == ["letter 2.txt", "letter.txt"])
+        // Within that disk, and back to this one.
+        try mac.write(disk + "/Out/letter.txt", Data("other".utf8))
+        let within = try drop(disk + "/In/letter.txt", to: disk + "/Out")
+        let moved = await within.run()
+        #expect(within.verb == .copy || moved.moved.first?.to.hasSuffix("/Out/letter 2.txt") == true)
+        #expect(moved.failed == 0)
+        #expect(try String(contentsOfFile: disk + "/Out/letter.txt", encoding: .utf8) == "other")
+        let back = try drop(disk + "/Out/letter.txt", to: mac.home + "/Desktop")
+        #expect(back.verb == .copy)
+        #expect(await back.run().failed == 0)
+        #expect(mac.exists(mac.home + "/Desktop/letter 2.txt"))
     }
 
     @Test func theTrashTakesFilesAndGivesThemBack() async throws {
@@ -225,6 +368,87 @@ struct DockTests {
         #expect(!FinderTrash.isFull(mac.trashFolder))
         try mac.write(mac.trashFolder + "/a")
         #expect(FinderTrash.isFull(mac.trashFolder))
+    }
+
+    @Test func theCalendarIsReadOnlyForItsWidget() async throws {
+        var time = Date(timeIntervalSince1970: 1_800_000_000)
+        let dock = make(now: { time })
+        #expect(meetings.reads == 0)
+        dock.add(DockItem(.widget, widget: .meeting))
+        // Not allowed yet: nothing is read, and nobody is asked.
+        #expect(meetings.reads == 0 && meetings.asks == 0 && dock.meetingAccess == .notAsked)
+        await dock.askForCalendar()
+        #expect(meetings.asks == 1 && meetings.reads == 1 && dock.meeting?.title == "Weekly plan")
+        dock.refresh()
+        #expect(meetings.reads == 1)
+        time += 61
+        dock.refresh()
+        #expect(meetings.reads == 2)
+        // Taken out: it is forgotten.
+        dock.remove(at: try #require(dock.items.firstIndex { $0.widget == .meeting }))
+        time += 61
+        dock.refresh()
+        #expect(meetings.reads == 2 && dock.meeting == nil)
+        dock.stop()
+    }
+
+    @Test func meetingsSayWhen() {
+        let now = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: .now) ?? .now
+        func text(_ minutes: Double) -> String {
+            let start = now.addingTimeInterval(minutes * 60)
+            return Strings.meetingWhen(
+                Meeting(title: "", start: start, end: start.addingTimeInterval(3600), link: nil), at: now)
+        }
+        #expect(text(-5) == "Now" && text(12) == "In 12 min" && text(60) == "In 60 min")
+        #expect(text(120) == now.addingTimeInterval(7200).formatted(.dateTime.hour().minute()))
+        #expect(text(23 * 60) != text(24 * 60) && text(23 * 60).count > text(120).count)
+    }
+
+    @Test func theNoteStays() async throws {
+        let dock = make()
+        dock.note.text = "x"
+        dock.note.text = ""
+        dock.add(DockItem(.widget, widget: .notes))
+        dock.note.text = "\n  Milk \nBread"
+        #expect(dock.note.firstLine == "Milk")
+        // The end doesn't wait for the pause after the last key.
+        dock.stop()
+        dock.forget()
+        #expect(try String(contentsOf: noteFile, encoding: .utf8) == "\n  Milk \nBread")
+        let again = note
+        again.load()
+        #expect(again.firstLine == "Milk" && !again.hasFailed)
+        again.text = "Eggs"
+        for _ in 0..<100 where (try? String(contentsOf: noteFile, encoding: .utf8)) != "Eggs" {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try String(contentsOf: noteFile, encoding: .utf8) == "Eggs")
+        // One that can't be read is never replaced.
+        let broken = Data([0xFF, 0xFE, 0x00, 0xD8])
+        try broken.write(to: noteFile)
+        let other = note
+        other.load()
+        other.text = "New"
+        other.save()
+        #expect(other.hasFailed)
+        #expect(try Data(contentsOf: noteFile) == broken)
+    }
+
+    @Test func aCopyIsUsedFromTheDock() async {
+        let tools = ToolHost.standIns(settings: store)
+        let copies = FakeCopies()
+        tools.copies = copies
+        let dock = Dock(
+            settings: store, tools: tools, apple: apple, power: FakePower(), windows: windows,
+            programs: { [] }, showsWindow: false, removed: mac.removedByHand, home: mac.home, note: note,
+            meetings: { [meetings] in meetings }, readsTrash: { false }, ring: {})
+        dock.settingsChanged()
+        dock.use(FakeCopies.all[1])
+        await wait { !copies.used.isEmpty }
+        #expect(copies.used == [2])
+        dock.openHistory()
+        #expect(copies.opened == 1)
+        dock.stop()
     }
 
     @Test func widgetsWaitForTheirTool() {
@@ -419,7 +643,8 @@ struct DockTests {
         let dock = Dock(
             settings: store, tools: tools, apple: apple, power: FakePower(), windows: windows,
             programs: { [] },
-            removed: mac.removedByHand, readsTrash: { false }, ring: {})
+            removed: mac.removedByHand, home: mac.home, note: note, meetings: { [meetings] in meetings },
+            readsTrash: { false }, ring: {})
         dock.settingsChanged()
         func card() -> DockPanel? {
             NSApplication.shared.windows.lazy.compactMap { $0 as? DockPanel }.first {
@@ -464,7 +689,8 @@ struct DockTests {
         var mouse = away
         let dock = Dock(
             settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
-            programs: { Self.running }, mouse: { mouse }, removed: mac.removedByHand,
+            programs: { Self.running }, mouse: { mouse }, removed: mac.removedByHand, home: mac.home,
+            note: note, meetings: { [meetings] in meetings },
             readsTrash: { false }, ring: {})
         dock.settingsChanged()
         func panel() -> NSWindow? {
@@ -556,7 +782,8 @@ struct DockTests {
         let dock = Dock(
             settings: store, tools: nil, apple: apple, power: FakePower(), windows: windows,
             programs: { [Self.running[0]] }, mouse: { mouse }, screens: { halves },
-            removed: mac.removedByHand, readsTrash: { false }, ring: {})
+            removed: mac.removedByHand, home: mac.home, note: note, meetings: { [meetings] in meetings },
+            readsTrash: { false }, ring: {})
         dock.settingsChanged()
         func panels(_ level: NSWindow.Level) -> [CGRect] {
             NSApplication.shared.windows.filter { $0 is DockPanel && $0.isVisible && $0.level == level }
@@ -612,7 +839,8 @@ struct DockTests {
             Dock(
                 settings: settings, tools: nil, apple: apple, power: FakePower(), windows: windows,
                 programs: { [] },
-                removed: mac.removedByHand, readsTrash: { false }, ring: {})
+                removed: mac.removedByHand, home: mac.home, note: note, meetings: { [meetings] in meetings },
+                readsTrash: { false }, ring: {})
         }
         func wait(until done: () -> Bool) async {
             for _ in 0..<1000 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
@@ -709,7 +937,10 @@ struct DockTests {
                 settings: store, tools: tools, apple: apple, power: FakePower(),
                 windows: windows,
                 programs: { Self.running },
-                showsWindow: false, removed: mac.removedByHand, readsTrash: { true }, ring: {})
+                showsWindow: false, removed: mac.removedByHand, home: mac.home, note: note,
+                meetings: { [meetings] in meetings },
+                readsTrash: { true }, ring: {}
+            )
             dock.settingsChanged()
             let shownWindows = await dock.windows(
                 of: try #require(dock.tiles.first { $0.path == Self.notes }))
@@ -727,6 +958,44 @@ struct DockTests {
                 dock.settingsChanged()
             }
             if name == "rest" {
+                let items = dock.items
+                await meetings.ask()
+                dock.note.text = "Call Anna about the garden\nMilk"
+                store.edit {
+                    $0.settings.clipboard.isOn = true
+                    $0.settings.dock.items =
+                        [.finder, DockItem(.trash), DockItem(.split)]
+                        + [.meeting, .notes, .copies, .network, .storage].map(widget)
+                }
+                dock.settingsChanged()
+                try await draw(
+                    "more", DockView(dock: dock, place: dock.first), NSSize(width: 900, height: 130))
+                store.edit { $0.settings.dock.side = .left }
+                dock.settingsChanged()
+                try await draw(
+                    "more-side", DockView(dock: dock, place: dock.first), NSSize(width: 130, height: 900))
+                store.edit { $0.settings.dock.side = .bottom }
+                for widget in [DockWidget.meeting, .notes] {
+                    try await draw("card-\(widget.rawValue)", DockCard(dock: dock, widget: widget))
+                }
+                try await draw(
+                    "card-copies",
+                    CopiesCard(dock: dock, copies: FakeCopies.all).frame(width: Theme.Size.dockCard)
+                        .modifier(DockCardGlass()))
+                store.edit { $0.settings.dock.items = items }
+                dock.settingsChanged()
+                let folder = try #require(dock.tiles.firstIndex { $0.kind == .folder })
+                let slot = dock.first.layout.slots[folder]
+                for (kind, x) in [("into", slot.middle), ("beside", slot.start)] {
+                    let files = DockDrop(
+                        target: kind == "into" ? .tile(dock.tiles[folder].id) : .gap, operation: .copy,
+                        title: "", act: {})
+                    dock.first.show(files, at: x)
+                    try await draw(
+                        "drop-\(kind)", DockView(dock: dock, place: dock.first),
+                        NSSize(width: 1400, height: 130))
+                }
+                dock.first.show(nil, at: 0)
                 try await draw(
                     "previews",
                     DockPreviews(
@@ -736,7 +1005,7 @@ struct DockTests {
                     DockPreviews(
                         dock: dock, windows: shownWindows, room: 1000, isUpright: true, choose: { _ in },
                         end: { _ in }))
-                for widget in DockWidget.allCases where widget != .mirror {
+                for widget in [DockWidget.clock, .battery, .activity, .timer, .awake, .microphone] {
                     if widget == .timer { dock.startCountdown(minutes: 25) }
                     try await draw("card-\(widget.rawValue)", DockCard(dock: dock, widget: widget))
                 }

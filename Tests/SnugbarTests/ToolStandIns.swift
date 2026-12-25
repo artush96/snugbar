@@ -142,8 +142,9 @@ extension ToolHost {
                     return Dock(
                         settings: settings, tools: nil, apple: FakeAppleDock(), power: FakePower(),
                         windows: FakeWindows(),
-                        programs: { [] }, showsWindow: false, removed: mac.removedByHand,
-                        readsTrash: { false },
+                        programs: { [] }, showsWindow: false, removed: mac.removedByHand, home: mac.home,
+                        note: DockNote(file: mac.data.appending(path: "Dock/note.txt")),
+                        meetings: { FakeMeetings() }, readsTrash: { false },
                         ring: {})
                 case .notch:
                     return Notch(
@@ -410,6 +411,25 @@ final class FakeMeetings: MeetingReading {
             title: "Weekly plan", start: now.addingTimeInterval(600), end: now.addingTimeInterval(4200),
             link: URL(string: "https://meet.google.com/abc"))
     }
+}
+
+final class FakeCopies: CopyPasting {
+    static let all: [Clip] = [
+        (ClipType.text, "Thanks for the photos! Thursday works for me."),
+        (.link, "https://example.com/spring/garden"), (.color, "#4F7CAC"), (.email, "name@example.com"),
+    ].enumerated().map { index, copy in
+        Clip(
+            id: index + 1, kind: .text, type: copy.0, title: copy.1, name: "", isPinned: false, recency: 0,
+            size: 0, source: nil, hasWords: false, excerpt: "", origin: .unknown, madeAt: .now,
+            isTimeExact: true)
+    }
+    private(set) var used: [Int] = []
+    private(set) var opened = 0
+    var offeredCopies: [Clip]?
+    func recentCopies() async -> [Clip]? { Self.all }
+    func pasteCopy(_ number: Int) async throws(ActionFailure) {}
+    func openHistory() { opened += 1 }
+    func use(_ clip: Clip) async { used.append(Int(clip.id)) }
 }
 
 extension ArchiveProgram {

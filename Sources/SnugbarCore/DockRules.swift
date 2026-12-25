@@ -157,13 +157,13 @@ public struct DockItem: Codable, Equatable, Sendable {
 }
 
 public enum DockWidget: String, Codable, CaseIterable, Sendable {
-    case clock, battery, activity, timer, awake, microphone, mirror
+    case clock, battery, activity, timer, awake, microphone, mirror, meeting, notes, copies, network, storage
 
     /// The tool that does the work. Without it the widget isn't shown.
     public var tool: ToolID? {
         switch self {
-        case .clock, .battery, .timer: nil
-        case .activity: .stats
+        case .clock, .battery, .timer, .meeting, .notes, .copies: nil
+        case .activity, .network, .storage: .stats
         case .awake: .keepAwake
         case .microphone: .micMute
         case .mirror: .mirror
@@ -172,9 +172,11 @@ public enum DockWidget: String, Codable, CaseIterable, Sendable {
     /// As wide as so many icons.
     public var width: CGFloat {
         switch self {
-        case .clock, .activity: 1.9
-        case .battery, .timer: 1.4
-        case .awake, .microphone, .mirror: 1
+        case .meeting: 2.6
+        case .clock, .activity, .notes: 1.9
+        case .network: 1.6
+        case .battery, .timer, .storage: 1.4
+        case .awake, .microphone, .mirror, .copies: 1
         }
     }
 }

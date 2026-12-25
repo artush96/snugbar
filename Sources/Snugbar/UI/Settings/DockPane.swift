@@ -197,6 +197,11 @@ extension DockWidget {
         case .awake: "cup.and.saucer"
         case .microphone: "mic"
         case .mirror: "person.crop.square"
+        case .meeting: "calendar"
+        case .notes: "note.text"
+        case .copies: "list.clipboard"
+        case .network: "arrow.up.arrow.down"
+        case .storage: "internaldrive"
         }
     }
 }

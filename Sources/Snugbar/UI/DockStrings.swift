@@ -88,6 +88,39 @@ extension Strings {
     static let dockNoFinder =
         "Snugbar may not use Finder. Allow it in System Settings, Privacy & Security, Automation."
     static let dockTrashFailed = "Something could not be moved to the Trash"
+    static let dockNote = "Note"
+    static let dockNoteEmpty = "Write something down"
+    static let dockNoteFailed = "Your note could not be read or saved. Nothing was replaced"
+    static let meetingNow = "Now"
+    static let meetingFree = "Free"
+    static func meetingWhen(_ meeting: Meeting, at now: Date) -> String {
+        let seconds = meeting.start.timeIntervalSince(now)
+        if seconds <= 0 { return meetingNow }
+        if seconds <= 3600 { return "In \(minutesLeft(seconds))" }
+        let isToday = Calendar.current.isDate(meeting.start, inSameDayAs: now)
+        return meeting.start.formatted(
+            isToday ? .dateTime.hour().minute() : .dateTime.weekday(.abbreviated).hour().minute())
+    }
+    static func storage(_ free: Int64?) -> String {
+        free.map { $0.formatted(.byteCount(style: .file, allowedUnits: [.gb, .tb])) } ?? "–"
+    }
+    static let dockDropTrash = "Move to Trash"
+    static func dockDrop(_ verb: DroppedFiles.Verb, _ folder: String) -> String {
+        verb == .move ? "Move to \(folder)" : "Copy to \(folder)"
+    }
+    static func dockDropOpen(_ app: String) -> String { "Open with \(app)" }
+    static func dockCopying(_ count: Int, _ folder: String) -> String {
+        "Copying \(files(count)) to \(folder)…"
+    }
+    static func dockCopied(_ count: Int, _ folder: String) -> String {
+        "Copied \(files(count)) to \(folder)"
+    }
+    static func dockDropFailed(_ count: Int) -> String {
+        "\(files(count)) stayed where \(count == 1 ? "it was" : "they were")"
+    }
+    static func dockDropRefused(_ folder: String) -> String {
+        "macOS didn't allow it. See Privacy & Security, Files and Folders, for \(folder)"
+    }
     static let dockOpenCalendar = "Open Calendar"
     static let dockMonthBefore = "Month before"
     static let dockMonthAfter = "Next month"
@@ -140,6 +173,11 @@ extension Strings {
         case .awake: keepAwake
         case .microphone: notchMicrophone
         case .mirror: mirror
+        case .meeting: "Next meeting"
+        case .notes: "Notes"
+        case .copies: "Last copies"
+        case .network: "Network"
+        case .storage: "Free storage"
         }
     }
     static func title(of hiding: DockHiding) -> String {

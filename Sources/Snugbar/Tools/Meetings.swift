@@ -10,7 +10,8 @@ struct Meeting: Equatable, Sendable {
 
 enum MeetingAccess: Equatable, Sendable { case notAsked, allowed, refused }
 
-/// The next event in the user's calendar. Read only while its card is on the screen, and never saved.
+/// The next event in the user's calendar. Read only while its card in the notch is open or its widget is in the Dock, and
+/// never saved.
 @MainActor
 protocol MeetingReading: AnyObject {
     var access: MeetingAccess { get }

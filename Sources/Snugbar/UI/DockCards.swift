@@ -13,7 +13,8 @@ struct DockCard: View {
             switch widget {
             case .clock: ClockCard()
             case .battery: BatteryCard(battery: dock.battery)
-            case .activity: if let stats = dock.tools?.stats { ActivityCard(stats: stats) }
+            case .activity, .network, .storage:
+                if let stats = dock.tools?.stats { ActivityCard(stats: stats) }
             case .timer: TimerCard(dock: dock)
             case .awake:
                 if let awake = dock.tools?.awake {
@@ -24,6 +25,9 @@ struct DockCard: View {
                     MicWindow(mic: mic, settings: dock.settings.settings.mic).padding(.top, Theme.Space.large)
                 }
             case .mirror: EmptyView()
+            case .meeting: MeetingCard(dock: dock)
+            case .notes: NoteCard(note: dock.note)
+            case .copies: CopiesCard(dock: dock)
             }
         }
         .frame(width: Theme.Size.dockCard)

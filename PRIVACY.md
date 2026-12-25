@@ -21,6 +21,8 @@ Snugbar collects nothing and has no code that connects to the internet. A websit
 | Files on your disk | Only when you start a search in **Cleaner**: names, sizes and dates in the places you chose. What was found is kept in memory only. Contents are never read. |
 | Files you move to the Trash with Snugbar | Their names and places, so you can put them back. The last 20 times for each tool. Turning the tool off deletes this list. |
 | Your Mac's load | Only while **Stats** is on: processor, memory, network speed, free space, battery, and the busiest programs while you look at them. Never which websites or servers. Never stored. |
+| Your calendar | Only after you allow it with the button on the card: your next meeting, while its card in the notch is open or while its widget is in the Dock. Never stored. |
+| Your note in the Dock | Only what you write in the **Notes** widget, in `Dock/note.txt`. Only your Mac account can read it. It stays when you take the widget out or turn the Dock off; empty the note to erase it. |
 | Background items | Only while **Background items** is on: the files that describe what starts by itself. The places of known ones are kept to notice new ones. Turning the tool off deletes them. |
 | Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
 

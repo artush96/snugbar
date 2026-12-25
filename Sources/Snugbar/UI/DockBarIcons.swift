@@ -39,14 +39,14 @@ final class DockBarIcons {
         followTime(looks.map(\.0.kind))
     }
 
-    /// Only a clock and a running timer change without being told.
+    /// Only a clock, a meeting and a running timer change without being told.
     private func followTime(_ kinds: [DockTile.Kind]) {
         timer?.invalidate()
         timer = nil
         let wait: TimeInterval
         if kinds.contains(.widget(.timer)), dock.countdown.isRunning {
             wait = 1
-        } else if kinds.contains(.widget(.clock)) {
+        } else if kinds.contains(.widget(.clock)) || kinds.contains(.widget(.meeting)) {
             wait = 60 - Date.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60) + 0.05
         } else {
             return
@@ -89,6 +89,18 @@ final class DockBarIcons {
             return Look(symbol: dock.tools?.awake?.isAwake == true ? "cup.and.saucer.fill" : "cup.and.saucer")
         case .microphone: return Look(symbol: dock.tools?.micMute?.isMuted == true ? "mic.slash.fill" : "mic")
         case .mirror: return Look(symbol: "person.crop.square")
+        case .meeting:
+            let next = dock.meeting.flatMap { $0.end > now ? $0 : nil }
+            return Look(symbol: "calendar", text: next.map { Strings.meetingWhen($0, at: now) } ?? "")
+        case .notes: return Look(symbol: "note.text")
+        case .copies: return Look(symbol: "list.clipboard")
+        case .network:
+            let stats = dock.tools?.stats
+            return Look(
+                text: "↓ \(stats?.received.values.last.map(ShortNumber.speed) ?? "–")  "
+                    + "↑ \(stats?.sent.values.last.map(ShortNumber.speed) ?? "–")")
+        case .storage:
+            return Look(symbol: "internaldrive", text: Strings.storage(dock.tools?.stats?.free))
         }
     }
 

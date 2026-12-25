@@ -12,6 +12,9 @@ final class Dock: Tool {
     private static let rememberEvery: TimeInterval = 10
     private static let rememberWait: Duration = .milliseconds(900)
     private static let longestLaunch: TimeInterval = 12
+    private static let calendarEvery: TimeInterval = 60
+    private static let quickCopy: Duration = .milliseconds(800)
+    private static let longestCopy: TimeInterval = 3600
 
     private(set) var tiles: [DockTile] = []
     /// What has an icon in the menu bar.
@@ -27,6 +30,9 @@ final class Dock: Tool {
     private(set) var starting: Set<String> = []
     private(set) var countdown = Countdown()
     private(set) var battery: Battery?
+    /// Only in memory, and only while the widget is there.
+    private(set) var meeting: Meeting?
+    private(set) var meetingAccess = MeetingAccess.notAsked
     /// One for each screen that has a Dock. The one with the menu bar is first.
     private(set) var places: [DockPlace] = []
     /// Apple's Dock could not be hidden safely.
@@ -45,6 +51,14 @@ final class Dock: Tool {
     @ObservationIgnored private let message = MessagePanel()
     @ObservationIgnored private let readsTrash: () -> Bool
     @ObservationIgnored let removed: RemovedFiles
+    @ObservationIgnored let paths: SafePaths
+    @ObservationIgnored let note: DockNote
+    @ObservationIgnored private let makeCalendar: () -> any MeetingReading
+    /// Nil without the widget, so nothing of the calendar stays open.
+    @ObservationIgnored private var calendar: (any MeetingReading)?
+    @ObservationIgnored private var lastCalendar = Date.distantPast
+    /// What was last moved into each folder. Only in memory.
+    @ObservationIgnored private var lastMoved: [String: [DroppedFiles.Moved]] = [:]
     @ObservationIgnored private let windows: any WindowReading
     @ObservationIgnored private var isFollowing = false
     @ObservationIgnored private var pictureOwners: [UInt32: String] = [:]
@@ -80,9 +94,14 @@ final class Dock: Tool {
         removed: RemovedFiles = RemovedFiles(
             file: ConfigStore.defaultFile.deletingLastPathComponent().appending(path: "Dock/removed.json"),
             most: 5, finder: FinderTrash.move, byHand: true),
+        home: String = Files.home, note: DockNote = DockNote(),
+        meetings: @escaping () -> any MeetingReading = { CalendarMeetings() },
         readsTrash: @escaping () -> Bool = { FinderTrash.isFull() }, ring: (() -> Void)? = nil
     ) {
         self.removed = removed
+        paths = SafePaths(home: home)
+        self.note = note
+        makeCalendar = meetings
         self.windows = windows
         self.readsTrash = readsTrash
         self.settings = settings
@@ -108,6 +127,9 @@ final class Dock: Tool {
     /// Widgets whose tool is off wait for it.
     func isReady(_ widget: DockWidget) -> Bool { widget.tool.map { settings.settings.isOn($0) } ?? true }
     private func shows(_ widget: DockWidget) -> Bool { tiles.contains { $0.kind == .widget(widget) } }
+    private func showsInMenuBar(_ widget: DockWidget) -> Bool {
+        barTiles.contains { $0.kind == .widget(widget) }
+    }
     /// On the screen with the menu bar. Nil only while the Mac has no screen.
     var main: DockPlace? { places.first }
 
@@ -152,6 +174,8 @@ final class Dock: Tool {
         for place in places { place.close() }
         places = []
         message.close()
+        note.save()
+        leaveCalendar()
     }
 
     func forget() { removed.forget() }
@@ -199,6 +223,8 @@ final class Dock: Tool {
         if tiles != found { tiles = found }
         let isFull = readsTrash()
         if isTrashFull != isFull { isTrashFull = isFull }
+        if shows(.notes) || showsInMenuBar(.notes) { note.load() }
+        followCalendar()
         place()
     }
 
@@ -430,8 +456,9 @@ final class Dock: Tool {
         guard !isStopped, !isBusy, showsWindow else { return }
         turns += 1
         let isShown = places.contains(where: \.isShown)
-        glance(
-            isShown && shows(.activity) || barTiles.contains { $0.kind == .widget(.activity) })
+        let counting = DockWidget.allCases.filter { $0.tool == .stats }
+        glance(isShown && counting.contains(where: shows) || counting.contains(where: showsInMenuBar))
+        if isShown || showsInMenuBar(.meeting) { followCalendar() }
         let isFull = readsTrash()
         if isTrashFull != isFull { isTrashFull = isFull }
         if turns % Self.badgesEvery == 1, isFollowing {
@@ -584,6 +611,52 @@ final class Dock: Tool {
         }
     }
 
+    // MARK: Files dropped on a folder
+
+    /// - Returns: false when something stayed where it was.
+    @discardableResult
+    func place(_ drop: DroppedFiles, in tile: DockTile) async -> Bool {
+        let name = DockPictures.name(of: tile)
+        // Most are done at once and need no words.
+        let waiting = Task { [weak self] in
+            try? await Task.sleep(for: Self.quickCopy)
+            guard !Task.isCancelled, let self, !self.isStopped, self.showsWindow else { return false }
+            self.message.show(
+                Strings.dockCopying(drop.files.count, name), symbol: "doc.on.doc", seconds: Self.longestCopy)
+            return true
+        }
+        let result = await drop.run()
+        waiting.cancel()
+        let wasShown = await waiting.value
+        guard !isStopped else { return result.failed == 0 }
+        if !result.moved.isEmpty { lastMoved[tile.path] = result.moved }
+        guard showsWindow else { return result.failed == 0 }
+        if result.failed > 0 {
+            message.show(
+                result.isRefused
+                    ? Strings.dockDropRefused(name) : Strings.dockDropFailed(result.failed),
+                symbol: "folder.badge.questionmark", seconds: 5)
+        } else if wasShown {
+            message.show(Strings.dockCopied(drop.files.count, name), symbol: "checkmark", seconds: 2)
+        }
+        return result.failed == 0
+    }
+
+    /// What "Put Back" would take out of this folder again.
+    func lastDrop(in tile: DockTile) -> String? {
+        lastMoved[tile.path].map {
+            $0.count == 1 ? ($0[0].to as NSString).lastPathComponent : Strings.files($0.count)
+        }
+    }
+
+    @discardableResult
+    func putBackDrop(in tile: DockTile) async -> Bool {
+        guard let moved = lastMoved.removeValue(forKey: tile.path) else { return false }
+        let isDone = await DroppedFiles.putBack(moved)
+        if !isDone, showsWindow { NSSound.beep() }
+        return isDone
+    }
+
     // MARK: Using it
 
     /// - Parameter anchor: what was clicked, in the Dock or in the menu bar.
@@ -647,13 +720,64 @@ final class Dock: Tool {
     /// Switches switch. The others have more to show, so they open their card.
     private func click(_ widget: DockWidget, _ tile: DockTile, from anchor: DockAnchor?) {
         switch widget {
-        case .clock, .battery, .activity, .timer: showCard(tile, from: anchor)
+        case .clock, .battery, .activity, .timer, .meeting, .notes, .copies, .network, .storage:
+            showCard(tile, from: anchor)
         case .awake:
             guard let awake = tools?.awake else { return }
             awake.isAwake ? awake.turnOff() : awake.turnOn(for: .untilOff)
         case .microphone: tools?.micMute?.toggle()
         case .mirror: tools?.mirror?.toggle()
         }
+    }
+
+    func closeCards() { for place in places { place.window?.closeCard() } }
+
+    // MARK: Copies
+
+    /// The card has the keyboard, so it must be gone before anything is pasted.
+    func use(_ clip: Clip) {
+        closeCards()
+        Task { [tools] in await tools?.copies?.use(clip) }
+    }
+
+    func openHistory() {
+        closeCards()
+        tools?.copies?.openHistory()
+    }
+
+    // MARK: Calendar
+
+    /// Read only while the user has the widget, and at most once a minute.
+    private func followCalendar() {
+        guard !isStopped, shows(.meeting) || showsInMenuBar(.meeting) else { return leaveCalendar() }
+        let time = now()
+        let isOver = meeting.map { $0.end <= time } ?? false
+        if isOver || time.timeIntervalSince(lastCalendar) >= Self.calendarEvery { readMeeting() }
+    }
+
+    func readMeeting() {
+        let calendar = calendar ?? makeCalendar()
+        self.calendar = calendar
+        lastCalendar = now()
+        let access = calendar.access
+        if meetingAccess != access { meetingAccess = access }
+        let next = access == .allowed ? calendar.next(at: now()) : nil
+        if meeting != next { meeting = next }
+    }
+
+    private func leaveCalendar() {
+        guard calendar != nil else { return }
+        calendar = nil
+        lastCalendar = .distantPast
+        meeting = nil
+        meetingAccess = .notAsked
+    }
+
+    /// Call only from a button.
+    func askForCalendar() async {
+        await calendar?.ask()
+        guard !isStopped, calendar != nil else { return }
+        readMeeting()
     }
 
     // MARK: Timer
