@@ -32,6 +32,7 @@ final class ToolHost {
     @ObservationIgnored private var isRunning = false
     /// From the version before an update. Used once.
     @ObservationIgnored private var received: Handover?
+    @ObservationIgnored private let message = MessagePanel()
     /// Shows the window of a tool.
     @ObservationIgnored var openWindow: ((ToolID) -> Void)?
     /// Shows the settings page of a tool.
@@ -72,6 +73,10 @@ final class ToolHost {
             Archives(settings: settings, openWindow: { [weak self] in self?.openWindow?(.archives) })
         case .rules:
             FolderRules(settings: settings, openWindow: { [weak self] in self?.openWindow?(.rules) })
+        case .torrents:
+            Torrents(
+                settings: settings, tell: { [message] in message.show($0, symbol: "checkmark", seconds: 3) },
+                openWindow: { [weak self] in self?.openWindow?(.torrents) })
         case .notch: Notch(settings: settings, tools: self)
         case .dock: Dock(settings: settings, tools: self)
         }
@@ -89,6 +94,7 @@ final class ToolHost {
     var background: BackgroundItems? { tools[.background] as? BackgroundItems }
     var archives: Archives? { tools[.archives] as? Archives }
     var rules: FolderRules? { tools[.rules] as? FolderRules }
+    var torrents: Torrents? { tools[.torrents] as? Torrents }
     var notch: Notch? { tools[.notch] as? Notch }
     var dock: Dock? { tools[.dock] as? Dock }
 

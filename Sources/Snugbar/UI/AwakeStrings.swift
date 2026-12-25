@@ -33,8 +33,23 @@ extension Strings {
     static let awakeAtLaunch = "Turn on when Snugbar opens"
     static let awakeSound = "Sound when it starts and ends"
     static let awakeFooter =
-        "Closing the lid still puts your Mac to sleep, unless a screen and the charger are connected. "
-        + "Keep awake also stops when your Mac gets too hot, or when you quit Snugbar."
+        "Keep awake also stops when your Mac gets too hot, or when you quit Snugbar."
+
+    static let lidTitle = "Lid closed"
+    static let lidUse = "Stay awake with the lid closed"
+    static let lidUseNote = "While Keep awake is on. Without this, closing the lid puts your Mac to sleep"
+    static let lidHours = "Longest time with the lid closed"
+    static let lidApproval =
+        "Allow it once: turn on Snugbar under “Allow in the Background” in System Settings."
+    static let lidUnavailable =
+        "macOS didn't accept the helper. It needs a signed Snugbar in the Applications folder."
+    static let lidReady = "Ready. It works while Keep awake is on"
+    static let lidHeld = "You can close the lid now"
+    static let lidFooter =
+        "Don't put a Mac that works into a bag: it can get very hot. It sleeps when it gets warm, below "
+        + "\(percent(LidRules.lowestBattery)) battery, after the longest time, and within 3 minutes if Snugbar hangs. "
+        + "The screen goes dark at once."
+    static func hours(_ count: Int) -> String { count == 1 ? hour1 : "\(count) hours" }
 
     static func longer(_ length: AwakeLength) -> String { "\(length.title) longer" }
 

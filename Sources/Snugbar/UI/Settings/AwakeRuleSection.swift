@@ -142,15 +142,40 @@ private struct AwakeRuleRow: View {
                 Text(Strings.percent($0))
             }
         case .schedule:
-            LabeledContent(Strings.awakeDays) {
-                HStack(spacing: Theme.Space.small / 2) {
-                    ForEach(Strings.ordered(), id: \.self, content: day)
-                }
-            }
-            time(Strings.awakeFrom, \.from)
-            time(Strings.awakeTo, \.to)
+            TimePlanRows(rule: rule, change: change)
         case .screen, .charger, .drive: EmptyView()
         }
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<AwakeRule, Value>) -> Binding<Value> {
+        Binding(get: { rule[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
+    }
+}
+
+extension AwakeRule.Kind {
+    var symbol: String {
+        switch self {
+        case .app: "app"
+        case .screen: "display"
+        case .charger: "powerplug"
+        case .drive: "externaldrive"
+        case .processor: "cpu"
+        case .schedule: "calendar"
+        }
+    }
+}
+
+/// Days, and from when to when. Rows of a form.
+struct TimePlanRows: View {
+    let rule: AwakeRule
+    let change: (@escaping (inout AwakeRule) -> Void) -> Void
+
+    @ViewBuilder var body: some View {
+        LabeledContent(Strings.awakeDays) {
+            HStack(spacing: Theme.Space.small / 2) { ForEach(Strings.ordered(), id: \.self, content: day) }
+        }
+        time(Strings.awakeFrom, \.from)
+        time(Strings.awakeTo, \.to)
     }
 
     private func day(_ day: Int) -> some View {
@@ -180,22 +205,5 @@ private struct AwakeRuleRow: View {
                     let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
                     change { $0[keyPath: path] = minutes }
                 }), displayedComponents: .hourAndMinute)
-    }
-
-    private func binding<Value>(_ path: WritableKeyPath<AwakeRule, Value>) -> Binding<Value> {
-        Binding(get: { rule[keyPath: path] }, set: { value in change { $0[keyPath: path] = value } })
-    }
-}
-
-extension AwakeRule.Kind {
-    var symbol: String {
-        switch self {
-        case .app: "app"
-        case .screen: "display"
-        case .charger: "powerplug"
-        case .drive: "externaldrive"
-        case .processor: "cpu"
-        case .schedule: "calendar"
-        }
     }
 }

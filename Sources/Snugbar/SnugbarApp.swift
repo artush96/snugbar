@@ -20,6 +20,9 @@ enum SnugbarApp {
             AppleDockSwitch(file: URL(filePath: arguments[2])).guardParent()
             exit(0)
         }
+        if arguments.count == 3, arguments[1] == TorrentProcess.argument {
+            TorrentProcess.runAsProcess(arguments[2])
+        }
         let app = NSApplication.shared
         // Opened while an older copy runs: only takes its place.
         if let update = UpdateRun.ifNeeded() {
@@ -117,14 +120,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if received?.hadSettingsOpen == true { settingsWindow.show() }
     }
 
-    /// Archives from the Finder. macOS can send them before the app has finished starting.
+    /// Archives and torrents from the Finder, and magnet links from a browser. macOS can send them before the app has finished starting.
     func application(_ application: NSApplication, open urls: [URL]) { openFiles(urls) }
 
     private func openFiles(_ urls: [URL]) {
-        waitingFiles += urls.filter(\.isFileURL)
+        waitingFiles += urls.filter { $0.isFileURL || Torrents.isTorrent($0) }
         guard hasStarted, !waitingFiles.isEmpty else { return }
-        let files = waitingFiles
+        let torrents = waitingFiles.filter(Torrents.isTorrent)
+        let files = waitingFiles.filter { !Torrents.isTorrent($0) }
         waitingFiles = []
+        if !torrents.isEmpty {
+            if let tool = tools.torrents { tool.open(torrents) } else { settingsWindow.show(.torrents) }
+        }
+        guard !files.isEmpty else { return }
         // Off: the page says what it is, and has the switch.
         guard let archives = tools.archives else { return settingsWindow.show(.archives) }
         archives.open(files, isQuiet: true)

@@ -92,6 +92,7 @@ extension ToolID {
         case .background: Strings.toolBackgroundNote
         case .archives: Strings.toolArchivesNote
         case .rules: Strings.toolRulesNote
+        case .torrents: Strings.toolTorrentsNote
         case .notch: Strings.toolNotchNote
         case .dock: Strings.toolDockNote
         }
@@ -110,6 +111,7 @@ extension ToolID {
         case .stats: \.stats.isOn
         case .background: \.background.isOn
         case .archives: \.archives.isOn
+        case .torrents: \.torrents.isOn
         case .rules: \.rules.isOn
         case .notch: \.notch.isOn
         case .dock: \.dock.isOn

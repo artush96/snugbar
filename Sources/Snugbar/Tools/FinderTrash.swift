@@ -29,8 +29,18 @@ enum FinderTrash {
     static func move(_ paths: [String]) async -> Answer {
         guard await isAllowed() else { return .notAllowed }
         // The password window may stay open for a while.
-        _ = await CommandTool.run(tool, ["-e", script] + paths, timeout: .seconds(620))
+        let asker = paths.contains(where: needsPassword) ? finder : nil
+        _ = await PasswordFocus.during(askedBy: asker) {
+            await CommandTool.run(tool, ["-e", script] + paths, timeout: .seconds(620))
+        }
         return .asked
+    }
+
+    /// Whether macOS will probably ask who the user is: the file or its folder belongs to someone else.
+    static func needsPassword(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        return info.st_uid != getuid() || access((path as NSString).deletingLastPathComponent, W_OK) != 0
     }
 
     /// Deletes everything in the Trash for good. Only after the user said yes to exactly that.
@@ -41,7 +51,9 @@ enum FinderTrash {
                 tell application id "com.apple.finder" to empty trash
             end timeout
             """
-        _ = await CommandTool.run(tool, ["-e", script], timeout: .seconds(620))
+        _ = await PasswordFocus.during(askedBy: nil) {
+            await CommandTool.run(tool, ["-e", script], timeout: .seconds(620))
+        }
         return .asked
     }
 

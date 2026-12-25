@@ -66,6 +66,7 @@ struct SettingsView: View {
         case .background: BackgroundPane(store: store, tools: tools)
         case .archives: ArchivesPane(store: store, tools: tools)
         case .rules: RulesPane(store: store, tools: tools)
+        case .torrents: TorrentsPane(store: store, tools: tools)
         case .notch: NotchPane(store: store, tools: tools)
         case .dock: DockPane(store: store, tools: tools)
         case .general: GeneralPane(store: store, versions: actions.versions, allowAccess: actions.allowAccess)

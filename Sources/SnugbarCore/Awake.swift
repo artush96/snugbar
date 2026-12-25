@@ -34,6 +34,9 @@ public struct AwakeSettings: Codable, Equatable, Sendable {
     public var endsWithSleep = false
     public var startsAtLaunch = false
     public var playsSound = false
+    /// Also needs the user's yes in System Settings, once.
+    public var worksWithLidClosed = false
+    public var lidHours = 2
     public var shortcut: Shortcut?
 
     public init() {}
@@ -51,6 +54,11 @@ public struct AwakeSettings: Codable, Equatable, Sendable {
         darkWhenLocked = (try? values.decode(Bool.self, forKey: .darkWhenLocked)) ?? darkWhenLocked
         endsWithSleep = (try? values.decode(Bool.self, forKey: .endsWithSleep)) ?? endsWithSleep
         startsAtLaunch = (try? values.decode(Bool.self, forKey: .startsAtLaunch)) ?? startsAtLaunch
+        worksWithLidClosed =
+            (try? values.decode(Bool.self, forKey: .worksWithLidClosed)) ?? worksWithLidClosed
+        if let hours = try? values.decode(Int.self, forKey: .lidHours), LidRules.hours.contains(hours) {
+            lidHours = hours
+        }
         playsSound = (try? values.decode(Bool.self, forKey: .playsSound)) ?? playsSound
         let recorded = try? values.decode(Shortcut.self, forKey: .shortcut)
         shortcut = recorded?.isSafeEverywhere == true ? recorded : nil

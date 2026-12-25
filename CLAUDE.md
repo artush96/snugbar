@@ -14,7 +14,8 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - `Sources/CMultitouch`: C types for the private MultitouchSupport framework.
 - `Sources/SnugbarCore`: pure rules (grid, state machine, click and scroll filters, configuration). No AppKit. Test everything here.
 - `Sources/Snugbar`: `Input` (key, touches, pointer), `Actions`, `Catalog` (installed apps, Apple Shortcuts), `Config`
-  (saving, undo, starter layouts), `Clipboard` (watching, storing, pasting), `Tools` (parts with their own switch), `Pad` (model and controller), `Update` (a new version takes the place of the running one), `UI`.
+  (saving, undo, starter layouts), `Clipboard` (watching, storing, pasting), `Tools` (parts with their own switch), `Torrents` (network and disk, in a process of its own), `Pad` (model and controller), `Update` (a new version takes the place of the running one), `UI`.
+- `Sources/SnugbarLid`: the small helper for the lid, with system rights.
 - `docs/` is only on the owner's Mac and not in git: `00-plan.md` is the plan, the others hold one document per feature. Keep them up to
   date, and never link to them from a public file. Pictures of the README are in `.github/images`.
 
@@ -67,10 +68,17 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - A tool exists only while its switch is on (`ToolHost`). Its `stop` gives back everything; test 100 times on and off.
 - Only `AppUpdate` replaces the app, and only by a version that meets the signing requirement of the old one. The old one is kept until the
   new one runs. What goes on is passed in `Handover`: a tool that hides or mutes something gives it back if the new version never comes.
-- Only `GitHubReleases` uses the network: after the user turned it on or clicked, one fixed address, nothing about the user in it.
-  Never open an address from the answer. Tests never use the network.
+- Only `GitHubReleases` and the torrent process use the network. `GitHubReleases`: after the user turned it on or clicked, one fixed
+  address, nothing about the user in it. Never open an address from the answer. Tests never use the network, only this Mac itself.
+- Everything from other people in `Torrents` is untrusted. It is read only in a process of its own, which runs only while there is something
+  to do. Damaged input must never crash it. Names go through `SafeName`, pieces are written only when their hash is right, and only
+  `TorrentDisk` writes: never into a file it didn't make, and with the quarantine mark. Never connect to this Mac or devices at home.
+  With "Only over a VPN", every connection comes from `NetWay` and is tied to the VPN; without one, nothing connects.
 - Only `AwakeWatcher` looks at the Mac for the rules of Keep awake, and only at what a rule that is on needs. Nothing of it is stored or
-  logged. Without a session or a rule, `KeepAwake` listens to nothing. Awake with the lid closed needs a separate yes of the owner.
+  logged. Without a session or a rule, `KeepAwake` listens to nothing. 
+- `SnugbarLid` is the only part with system rights, and all it can do is turn sleep off and on. It talks only to a Snugbar of the same signer,
+  and gives sleep back by itself when Snugbar ends, hangs or is silent. Never add another ability to it. Tests never register it.
+- `PasswordFocus` only brings the window of macOS forward. We never see or handle the password or fingerprint.
 - `NowPlaying` reads times only, never titles or which app plays.
 - Reuse the multitouch devices. Ask for new ones only when one was connected or removed, and never register one twice.
 - Imported layouts are untrusted: check them in `LayoutFile` and show every action before adding them. No script action.

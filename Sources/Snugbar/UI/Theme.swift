@@ -72,6 +72,7 @@ enum Theme {
             case .background: Color(red: 0.659, green: 0.329, blue: 0.122)
             case .archives: Color(red: 0.455, green: 0.333, blue: 0.243)
             case .rules: Color(red: 0.157, green: 0.447, blue: 0.525)
+            case .torrents: Color(red: 0.129, green: 0.424, blue: 0.443)
             case .dock: Color(red: 0.208, green: 0.353, blue: 0.565)
             case .notch: Color(red: 0.180, green: 0.188, blue: 0.208)
             }

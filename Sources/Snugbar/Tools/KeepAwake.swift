@@ -30,12 +30,16 @@ final class KeepAwake: Tool {
     /// Why it ended, when the user didn't do it.
     private(set) var stopped: AwakeStop?
     private(set) var isShortcutTaken = false
+    /// Whether closing the lid is safe for the work now.
+    private(set) var isLidHeld = false
+    private(set) var lidStatus = LidStatus.off
     var end: Date? { session?.end }
 
     @ObservationIgnored private let settings: ConfigStore
     @ObservationIgnored private let sleep: any SleepBlocking
     @ObservationIgnored private let power: any PowerReading
     @ObservationIgnored private let watcher: any AwakeWatching
+    @ObservationIgnored private let lid: any LidHolding
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let play: (Bool) -> Void
     @ObservationIgnored private let hotKey = HotKey()
@@ -47,6 +51,10 @@ final class KeepAwake: Tool {
     @ObservationIgnored private var meter = LoadMeter()
     @ObservationIgnored private var lastTicks: (ticks: ProcessorTicks, time: Date)?
     @ObservationIgnored private var download: DownloadWatch?
+    @ObservationIgnored private var usesLid = false
+    /// Away from a desk. Nil while it is open.
+    @ObservationIgnored private var closedSince: Date?
+    @ObservationIgnored private var lastRenewal: Date?
 
     @ObservationIgnored var isSuspended = false {
         didSet { if isSuspended != oldValue { followShortcut() } }
@@ -55,12 +63,14 @@ final class KeepAwake: Tool {
     init(
         settings: ConfigStore, sleep: any SleepBlocking = SleepBlocker(),
         power: any PowerReading = PowerReader(), watcher: any AwakeWatching = AwakeWatcher(),
+        lid: any LidHolding = LidHelper(),
         now: @escaping () -> Date = { .now }, play: @escaping (Bool) -> Void = KeepAwake.sound
     ) {
         self.settings = settings
         self.sleep = sleep
         self.power = power
         self.watcher = watcher
+        self.lid = lid
         self.now = now
         self.play = play
         hotKey.onPress = { [weak self] in
@@ -127,6 +137,8 @@ final class KeepAwake: Tool {
         hotKey.stop()
     }
 
+    func forget() { if usesLid { lid.unregister() } }
+
     func handOver(to next: inout Handover) {
         next.awake = session.map { Handover.Awake(end: $0.end, app: $0.app, file: $0.file) }
         next.isAwakePaused = isPaused
@@ -144,6 +156,21 @@ final class KeepAwake: Tool {
 
     func settingsChanged() {
         followShortcut()
+        if options.worksWithLidClosed != usesLid {
+            usesLid = options.worksWithLidClosed
+            if usesLid { lid.register() } else { lid.unregister() }
+        }
+        lookAtLidStatus()
+        check()
+    }
+
+    var hasLid: Bool { lid.isClosed != nil }
+
+    /// Again after the user was in System Settings.
+    func lookAtLidStatus() {
+        let next = usesLid ? lid.status : .off
+        guard next != lidStatus else { return }
+        lidStatus = next
         check()
     }
 
@@ -207,11 +234,52 @@ final class KeepAwake: Tool {
         lastTicks = (ticks, time)
     }
 
+    private func followLid(isWanted: Bool) {
+        guard usesLid, isWanted, let isClosed = lid.isClosed else { return letLidGo() }
+        let battery = power.battery
+        let isAtDesk =
+            battery?.isPluggedIn != false && watcher.facts(for: [.screen]).hasOtherScreen
+        if !isClosed || isAtDesk {
+            closedSince = nil
+        } else if closedSince == nil {
+            closedSince = now()
+            if isLidHeld { lid.darken() }
+        }
+        let thermal = ProcessInfo.processInfo.thermalState
+        guard lidStatus == .ready,
+            LidRules.mayHold(
+                closedFor: closedSince.map { now().timeIntervalSince($0) }, hours: options.lidHours,
+                battery: battery, limit: options.batteryLimit,
+                isWarm: thermal == .serious || thermal == .critical)
+        else { return giveSleepBack() }
+        if let lastRenewal, abs(now().timeIntervalSince(lastRenewal)) < LidRules.renewal { return }
+        lastRenewal = now()
+        lid.hold(isAtDesk: isAtDesk) { [weak self] isHeld in
+            guard let self, lastRenewal != nil else { return }
+            if isLidHeld != isHeld { isLidHeld = isHeld }
+            // Asked again at the next look.
+            if !isHeld { lastRenewal = nil }
+        }
+    }
+
+    private func giveSleepBack() {
+        if lastRenewal != nil || isLidHeld { lid.release() }
+        lastRenewal = nil
+        if isLidHeld { isLidHeld = false }
+    }
+
+    private func letLidGo() {
+        giveSleepBack()
+        closedSince = nil
+    }
+
     private func apply() {
         let wasAwake = isAwake
+        followLid(isWanted: session != nil || rule != nil)
         if session != nil || rule != nil {
             let next = Hold(
-                screen: options.keepsScreenOn && !(options.darkWhenLocked && isLocked), end: session?.end)
+                screen: options.keepsScreenOn && !(options.darkWhenLocked && isLocked) && closedSince == nil,
+                end: session?.end)
             if next == held || sleep.hold(keepsScreenOn: next.screen, until: next.end) {
                 held = next
             } else {
@@ -239,6 +307,7 @@ final class KeepAwake: Tool {
         if rules.contains(where: { $0.kind == .processor }) {
             times.append(now().addingTimeInterval(LoadMeter.step))
         }
+        if usesLid, session != nil || rule != nil { times.append(now().addingTimeInterval(LidRules.step)) }
         timer = times.min().map { next in
             let timer = Timer(timeInterval: max(next.timeIntervalSince(now()), 0), repeats: false) {
                 [weak self] _ in
@@ -254,6 +323,7 @@ final class KeepAwake: Tool {
     private func rest() {
         if held != nil { sleep.release() }
         held = nil
+        letLidGo()
         power.stop()
         watcher.stop()
         watched = nil

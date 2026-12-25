@@ -50,6 +50,7 @@ final class ToolWindows {
         if id == .uninstaller { tools.uninstaller?.windowClosed() }
         if id == .background { tools.background?.leavePage() }
         if id == .archives { tools.archives?.windowClosed() }
+        if id == .torrents { tools.torrents?.windowClosed() }
     }
 
     private func follow() {
@@ -65,7 +66,7 @@ final class ToolWindows {
         switch id {
         case .keepAwake, .micMute, .keys: Theme.Size.smallToolWindow
         case .stats: Theme.Size.statsWindow
-        case .watch, .uninstaller, .cleaner, .background, .archives, .rules: Theme.Size.toolWindow
+        case .watch, .uninstaller, .cleaner, .background, .archives, .rules, .torrents: Theme.Size.toolWindow
         case .mirror, .mouse, .notch, .dock: nil
         }
     }
@@ -83,6 +84,7 @@ final class ToolWindows {
         case .background: tools.background.map { AnyView(BackgroundWindow(store: store, tool: $0)) }
         case .archives: tools.archives.map { AnyView(ArchiveView(tool: $0)) }
         case .rules: tools.rules.map { AnyView(RulesWindow(store: store, tool: $0)) }
+        case .torrents: tools.torrents.map { AnyView(TorrentsWindow(store: store, tool: $0)) }
         case .mirror, .mouse, .notch, .dock: nil
         }
     }

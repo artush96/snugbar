@@ -146,6 +146,11 @@ extension ToolHost {
                         note: DockNote(file: mac.data.appending(path: "Dock/note.txt")),
                         meetings: { FakeMeetings() }, readsTrash: { false },
                         ring: {})
+                case .torrents:
+                    let mac = TemporaryMac()
+                    return Torrents(
+                        settings: settings, folder: mac.data, engine: FakeTorrents(), sleep: FakeSleep(),
+                        home: mac.home, trash: mac.trash)
                 case .notch:
                     return Notch(
                         settings: settings, tools: nil, meetings: FakeMeetings(), power: FakePower(),
@@ -184,6 +189,20 @@ final class FakeScanner: CleanScanning {
         return isComplete
     }
     func stop() { isStopped = true }
+}
+
+final class FakeTorrents: TorrentRunning {
+    var isRunning = false
+    var refuses = false
+    var sent: [TorrentCommand] = []
+    var onReport: ((TorrentReport) -> Void)?
+    var onCrash: (() -> Void)?
+    func start() -> Bool {
+        isRunning = !refuses
+        return isRunning
+    }
+    func send(_ command: TorrentCommand) { sent.append(command) }
+    func stop() { isRunning = false }
 }
 
 final class FakePower: PowerReading {

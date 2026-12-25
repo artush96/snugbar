@@ -53,14 +53,19 @@ else
 fi
 
 swift build "$@" --product Snugbar
+swift build "$@" --product SnugbarLid
 app="$folder/$name.app"
 rm -rf "${app:?}"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchDaemons"
 cp "$(swift build "$@" --show-bin-path)/Snugbar" "$app/Contents/MacOS/Snugbar"
+cp "$(swift build "$@" --show-bin-path)/SnugbarLid" "$app/Contents/MacOS/SnugbarLid"
+sed -e "s/@BUNDLE_ID@/$bundle_id/g" Resources/Lid.plist > "$app/Contents/Library/LaunchDaemons/$bundle_id.lid.plist"
+plutil -lint -s "$app/Contents/Library/LaunchDaemons/$bundle_id.lid.plist"
 cp Resources/AppIcon.icns LICENSE "$app/Contents/Resources/"
 sed -e "s/@NAME@/$name/g" -e "s/@BUNDLE_ID@/$bundle_id/g" -e "s/@VERSION@/$(cat VERSION)/g" \
     Resources/Info.plist > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
+codesign --force --options runtime --identifier "$bundle_id.lid" "$stamp" --sign "$identity" "$app/Contents/MacOS/SnugbarLid"
 codesign --force --options runtime --entitlements Resources/Snugbar.entitlements "$stamp" --sign "$identity" "$app"
 codesign --verify --strict "$app"
 echo "Built $app"

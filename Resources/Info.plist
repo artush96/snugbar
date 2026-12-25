@@ -18,10 +18,10 @@
     <key>NSCalendarsFullAccessUsageDescription</key><string>Snugbar shows your next meeting in the notch or the Dock, with a button to join. Nothing from your calendar is saved.</string>
     <key>NSCameraUsageDescription</key><string>Snugbar shows you in its mirror while it is open. No picture is saved.</string>
     <key>NSCameraUseContinuityCameraDeviceType</key><true/>
-    <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
-    <key>NSRemovableVolumesUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, your folder rules sort files here, and torrents are saved here, each only if you choose that.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, your folder rules sort files here, and torrents are saved here, each only if you choose that.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, your folder rules sort files here, and torrents are saved here, each only if you choose that.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, your folder rules sort files here, and torrents are saved here, each only if you choose that.</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -45,6 +45,35 @@
                 <string>cx.c3.lha-archive</string>
                 <string>com.microsoft.cab</string>
             </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Torrent</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array><string>org.bittorrent.torrent</string></array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>org.bittorrent.torrent</string>
+            <key>UTTypeDescription</key><string>Torrent</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>torrent</string></array>
+                <key>public.mime-type</key><array><string>application/x-bittorrent</string></array>
+            </dict>
+        </dict>
+    </array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>Magnet link</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>CFBundleURLSchemes</key><array><string>magnet</string></array>
         </dict>
     </array>
 </dict>

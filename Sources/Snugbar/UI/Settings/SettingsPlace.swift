@@ -5,7 +5,7 @@ import SnugbarCore
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
     case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, micMute, watch, mirror, mouse,
-        keys, uninstaller, cleaner, stats, background, archives, rules, notch, dock, general
+        keys, uninstaller, cleaner, stats, background, archives, rules, torrents, notch, dock, general
 
     enum Group: CaseIterable {
         case trackpad, clipboard, tools, app
@@ -43,6 +43,7 @@ enum SettingsPane: String, CaseIterable {
             case .background: .background
             case .archives: .archives
             case .rules: .rules
+            case .torrents: .torrents
             case .notch: .notch
             case .dock: .dock
             }
@@ -138,7 +139,7 @@ enum SettingsSearch {
                 Strings.awakeUse, Strings.awakeLength, Strings.awakeScreen, Strings.awakeBattery,
                 Strings.awakeSign, Strings.awakeShortcut, Strings.awakeUntilTime, Strings.awakeRules,
                 Strings.awakeUntilDownloaded, Strings.awakeWhileOpen, Strings.awakeDarkWhenLocked,
-                Strings.awakeEndsWithSleep, Strings.awakeAtLaunch, Strings.awakeSound,
+                Strings.lidUse, Strings.awakeEndsWithSleep, Strings.awakeAtLaunch, Strings.awakeSound,
             ]
         case .micMute:
             [Strings.micUse, Strings.micShortcut, Strings.micHold, Strings.micMessage, Strings.micSign]
@@ -191,6 +192,13 @@ enum SettingsSearch {
                 Strings.rulesUse, Strings.rulesPause, Strings.rulesWait, Strings.rulesAsk,
                 Strings.rulesDiaryAge,
             ]
+        case .torrents:
+            [
+                Strings.torrentsUse, Strings.torrentsPlace, Strings.torrentsOwner, Strings.torrentsAtOnce,
+                Strings.torrentsRatio, Strings.torrentsStayAwake, Strings.torrentsTell, Strings.torrentsDown,
+                Strings.torrentsUp, Strings.torrentsSlow, Strings.torrentsSlowTimes, Strings.torrentsOnlyVPN,
+                Strings.torrentsDHT,
+            ]
         case .dock:
             [
                 Strings.dockUse, Strings.dockHideApple, Strings.dockSide, Strings.dockScreens,
@@ -236,6 +244,7 @@ extension SettingsPane {
         case .background: Strings.background
         case .archives: Strings.archives
         case .rules: Strings.rules
+        case .torrents: Strings.torrents
         case .notch: Strings.notch
         case .dock: Strings.dock
         case .general: Strings.generalPane
@@ -263,6 +272,7 @@ extension SettingsPane {
         case .background: Strings.backgroundPaneNote
         case .archives: Strings.archivesPaneNote
         case .rules: Strings.rulesPaneNote
+        case .torrents: Strings.torrentsPaneNote
         case .notch: Strings.notchPaneNote
         case .dock: Strings.dockPaneNote
         case .general: Strings.generalPaneNote
@@ -290,6 +300,7 @@ extension SettingsPane {
         case .background: "bolt.badge.clock"
         case .archives: "doc.zipper"
         case .rules: "folder.badge.gearshape"
+        case .torrents: "arrow.down.circle"
         case .notch: "rectangle.topthird.inset.filled"
         case .dock: "dock.rectangle"
         case .general: "gearshape"

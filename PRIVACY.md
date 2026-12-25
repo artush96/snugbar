@@ -1,7 +1,7 @@
 # Privacy
 
-Snugbar collects nothing. It connects to the internet for one thing only, and only if you want it: to ask GitHub whether there is a new
-version. A website button opens your browser.
+Snugbar collects nothing. It connects to the internet for two things only, and only if you want them: to ask GitHub whether there is a
+new version, and to load torrents. A website button opens your browser.
 
 | What | How Snugbar uses it |
 |---|---|
@@ -27,6 +27,7 @@ version. A website button opens your browser.
 | Your note in the Dock | Only what you write in the **Notes** widget, in `Dock/note.txt`. Only your Mac account can read it. It stays when you take the widget out or turn the Dock off; empty the note to erase it. |
 | Background items | Only while **Background items** is on: the files that describe what starts by itself. The places of known ones are kept to notice new ones. Turning the tool off deletes them. |
 | New versions | Once a day after you turn on **Look for new versions**, and when you click **Check now**: Snugbar asks GitHub for the number of the latest release. It sends no ID and nothing about you or your Mac. GitHub sees your internet address, as any website does. While the switch is on, the time and the number found are kept in the preferences. Turning it off deletes them. |
+| Torrents | Only after you turn on **Torrents** and add one. Loading works directly between people: the trackers of the torrent and everyone who shares it can see your internet address, that you use Snugbar, and which torrent you load. With **Find people without a tracker**, computers of a public network see it, too. Connections to other people aren't encrypted. The list with names, folders and trackers is kept in `Torrents` beside your settings, readable only by your Mac account. Turning the tool off deletes the list, never your files. |
 | Your Apple Shortcuts | Listed when you choose one. Only the one you pick is saved. |
 
 The clipboard history is saved in `~/Library/Application Support/app.snugbar.mac/Clipboard`. Only your Mac account can read

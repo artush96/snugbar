@@ -38,6 +38,26 @@ struct AwakeRuleToolTests {
         }
     }
 
+    private final class Lid: LidHolding {
+        var isClosed: Bool? = false
+        var status = LidStatus.off
+        var holds: [Bool] = []
+        var isHeld = false
+        var darkened = 0
+        func register() { status = .needsApproval }
+        func unregister() {
+            release()
+            status = .off
+        }
+        func hold(isAtDesk: Bool, _ answer: @escaping @MainActor (Bool) -> Void) {
+            holds.append(isAtDesk)
+            isHeld = true
+            answer(true)
+        }
+        func release() { isHeld = false }
+        func darken() { darkened += 1 }
+    }
+
     private final class Clock { var now = Date(timeIntervalSince1970: 1_800_000_000) }
     private final class Sounds { var played: [Bool] = [] }
 
@@ -46,6 +66,7 @@ struct AwakeRuleToolTests {
     private let sleep = Sleep()
     private let power = FakePower()
     private let watcher = Watcher()
+    private let lid = Lid()
     private let clock = Clock()
     private let sounds = Sounds()
     private let app = LinkedApp(bundleID: "a.b", name: "B")
@@ -53,7 +74,8 @@ struct AwakeRuleToolTests {
     private func make(_ rules: AwakeRule...) -> KeepAwake {
         store.edit { $0.settings.awake.rules = rules }
         let awake = KeepAwake(
-            settings: store, sleep: sleep, power: power, watcher: watcher, now: { [clock] in clock.now },
+            settings: store, sleep: sleep, power: power, watcher: watcher, lid: lid,
+            now: { [clock] in clock.now },
             play: { [sounds] in sounds.played.append($0) })
         awake.settingsChanged()
         return awake
@@ -151,6 +173,69 @@ struct AwakeRuleToolTests {
         #expect(!awake.isAwake && awake.stopped == .done)
         awake.turnOn(untilDownloaded: URL(filePath: "/tmp/gone.part"))
         #expect(!awake.isAwake)
+    }
+
+    @Test func theLidMayCloseOnlyAfterTheYesAndForALimitedTime() {
+        let awake = make()
+        #expect(lid.status == .off)
+        store.edit {
+            $0.settings.awake.worksWithLidClosed = true
+            $0.settings.awake.lidHours = 1
+        }
+        awake.settingsChanged()
+        #expect(awake.lidStatus == .needsApproval)
+        awake.turnOn(for: .hours5)
+        #expect(!lid.isHeld && !awake.isLidHeld)
+        lid.status = .ready
+        awake.lookAtLidStatus()
+        #expect(lid.isHeld && awake.isLidHeld && lid.holds == [false])
+        clock.now += 30
+        power.onChange?()
+        #expect(lid.holds.count == 1)
+        clock.now += 30
+        lid.isClosed = true
+        power.onChange?()
+        #expect(lid.holds.count == 2 && lid.darkened == 1 && sleep.held?.screen == false)
+        clock.now += 3599
+        power.onChange?()
+        #expect(lid.isHeld)
+        clock.now += 1
+        power.onChange?()
+        #expect(!lid.isHeld && !awake.isLidHeld && awake.isAwake)
+        // Open again: it starts from the beginning.
+        lid.isClosed = false
+        power.onChange?()
+        #expect(lid.isHeld && sleep.held?.screen == true)
+        // At a desk a closed lid is normal.
+        lid.isClosed = true
+        watcher.known.hasOtherScreen = true
+        clock.now += 7200
+        power.onChange?()
+        #expect(lid.isHeld && lid.holds.last == true && lid.darkened == 1)
+        awake.turnOff()
+        #expect(!lid.isHeld)
+        awake.stop()
+        awake.forget()
+        #expect(lid.status == .off)
+    }
+
+    @Test func aLowBatteryLetsTheClosedMacSleepEvenWithoutALimit() {
+        store.edit {
+            $0.settings.awake.worksWithLidClosed = true
+            $0.settings.awake.batteryLimit = AwakeSettings.noLimit
+        }
+        let awake = make()
+        lid.status = .ready
+        awake.lookAtLidStatus()
+        awake.turnOn(for: .untilOff)
+        #expect(lid.isHeld)
+        power.battery = Battery(percent: 9, isPluggedIn: false)
+        power.onChange?()
+        #expect(!lid.isHeld && awake.isAwake)
+        store.edit { $0.settings.awake.worksWithLidClosed = false }
+        awake.settingsChanged()
+        #expect(lid.status == .off)
+        awake.stop()
     }
 
     @Test func itCanBeMadeLonger() {

@@ -26,6 +26,7 @@ struct KeepAwakePane: View {
                     }
                 }
                 AwakeRuleSection(store: store, awake: awake)
+                if awake.hasLid { AwakeLidSection(store: store, awake: awake) }
                 Section {
                     SettingChoice(
                         title: Strings.awakeLength, note: Strings.awakeLengthNote,
@@ -98,6 +99,47 @@ struct KeepAwakePane: View {
                 .accessibilityLabel(Strings.awakeUntilTime)
             }
         }
+    }
+}
+
+/// Working on with the lid closed, and what macOS needs for it.
+struct AwakeLidSection: View {
+    let store: ConfigStore
+    let awake: KeepAwake
+
+    var body: some View {
+        Section {
+            SettingSwitch(
+                title: Strings.lidUse, note: Strings.lidUseNote,
+                isOn: store.binding(\.awake.worksWithLidClosed))
+            if store.settings.awake.worksWithLidClosed {
+                switch awake.lidStatus {
+                case .needsApproval:
+                    LabeledContent(Strings.lidApproval) {
+                        Button(Strings.openLoginItems, action: LoginItem.openSystemSettings)
+                    }
+                case .unavailable: Notice(text: Strings.lidUnavailable)
+                case .off: EmptyView()
+                case .ready:
+                    Text(awake.isLidHeld ? Strings.lidHeld : Strings.lidReady)
+                        .foregroundStyle(Theme.Palette.onWindowMuted)
+                }
+                SettingChoice(
+                    title: Strings.lidHours, values: LidRules.hours, isMenu: true,
+                    selection: store.binding(\.awake.lidHours)
+                ) {
+                    Text(Strings.hours($0))
+                }
+            }
+        } header: {
+            Text(Strings.lidTitle)
+        } footer: {
+            FormNote(Strings.lidFooter)
+        }
+        .onAppear { awake.lookAtLidStatus() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in awake.lookAtLidStatus() }
     }
 }
 

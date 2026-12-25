@@ -118,6 +118,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var background = BackgroundSettings()
     public var archives = ArchiveSettings()
     public var rules = RulesSettings()
+    public var torrents = TorrentSettings()
     public var notch = NotchSettings()
     public var dock = DockSettings()
 
@@ -156,6 +157,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         background = (try? values.decode(BackgroundSettings.self, forKey: .background)) ?? background
         archives = (try? values.decode(ArchiveSettings.self, forKey: .archives)) ?? archives
         rules = (try? values.decode(RulesSettings.self, forKey: .rules)) ?? rules
+        torrents = (try? values.decode(TorrentSettings.self, forKey: .torrents)) ?? torrents
         notch = (try? values.decode(NotchSettings.self, forKey: .notch)) ?? notch
         dock = (try? values.decode(DockSettings.self, forKey: .dock)) ?? dock
     }

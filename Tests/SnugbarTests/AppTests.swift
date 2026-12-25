@@ -169,8 +169,10 @@ struct AppTests {
         try await Task.sleep(for: .milliseconds(60))
         #expect(!overlay.isVisible)
         model.touch.show(.button(model.layouts[1].zones[0]))
-        #expect(try await settled { overlay.isVisible })
-        #expect(overlay.frame.width == Theme.Size.touched.width + margin)
+        #expect(
+            try await settled {
+                overlay.isVisible && overlay.frame.width == Theme.Size.touched.width + margin
+            })
         // Changing the setting changes the window that is open.
         store.edit { $0.settings.look = .full }
         #expect(try await settled { overlay.frame.width == Theme.Size.pad.width + margin })
@@ -459,6 +461,10 @@ struct AppTests {
             $0.settings.archives.isOn = true
             $0.settings.notch.isOn = true
             $0.settings.dock.isOn = true
+            $0.settings.torrents.isOn = true
+            $0.settings.torrents.onlyVPN = true
+            $0.settings.torrents.hasSlowTimes = true
+            $0.settings.awake.worksWithLidClosed = true
             $0.settings.rules.isOn = true
             $0.settings.rules.isPaused = true
             var rules = Strings.readyMade
@@ -812,7 +818,19 @@ struct AppTests {
         notch.stop()
     }
 
+    /// The window of a tool, in its size.
+    static func saveWindow(_ view: some View, to url: URL, isDark: Bool) throws {
+        try save(
+            view.frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
+                .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+            to: url, isDark: isDark)
+    }
+
     private func save(_ view: some View, to url: URL, isDark: Bool = false) throws {
+        try Self.save(view, to: url, isDark: isDark)
+    }
+
+    private static func save(_ view: some View, to url: URL, isDark: Bool) throws {
         let host = NSHostingView(rootView: view)
         host.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         host.frame.size = host.fittingSize
