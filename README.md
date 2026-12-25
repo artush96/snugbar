@@ -32,11 +32,11 @@ Let go of the key and the trackpad is a trackpad again.
 ## Install
 ### Download
 1. Download the zip from this repository's **Releases** page, open it, and move Snugbar to Applications.
-2. Open Snugbar. macOS will block it, because the project doesn't pay for Apple's notarization.
-3. If you trust it, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
+2. Open Snugbar, and confirm that you want to open an app from the internet. It is signed by GH Tech, LLC and checked by
+   Apple (notarized).
 
-After an update, macOS may ask for the permission below again. If Snugbar is already in that list but doesn't work,
-remove it there and add it again.
+To update, download the new version, unzip it and open it while Snugbar runs. It takes the place of the old one and starts by
+itself.
 
 ### Build it yourself
 You need Xcode with Swift 6 or later. Download or clone this repository, then run in its folder:
