@@ -10,6 +10,8 @@ final class Uninstaller: Tool {
         let app: AppIdentity
         var files: [LeftoverFile]
         var chosen: Set<String>
+        /// Some of the chosen files are in a folder that macOS keeps closed.
+        var needsFullAccess: Bool { files.contains { $0.size == nil && chosen.contains($0.id) } }
         var size: Int64 { files.filter { chosen.contains($0.id) }.reduce(0) { $0 + ($1.size ?? 0) } }
     }
 
@@ -20,6 +22,7 @@ final class Uninstaller: Tool {
         case stayed([String])
         /// These need Finder, and the user doesn't let Snugbar use it.
         case needsFinder([String])
+        case needsFullAccess([String])
         case notAllBack
     }
 
@@ -68,6 +71,7 @@ final class Uninstaller: Tool {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var isWatching = false
+    @ObservationIgnored private var isStopping = false
     @ObservationIgnored var isSuspended = false
 
     private static let latency = 0.3
@@ -80,7 +84,7 @@ final class Uninstaller: Tool {
         self.openPage = openPage
         removed = RemovedFiles(
             file: around.folder.appending(path: "removed.json"), home: around.home, root: around.root,
-            trash: around.trash, finder: around.finder)
+            trash: around.trash, finder: around.finder, hasFullAccess: around.hasFullAccess)
         if let data = try? Data(contentsOf: indexFile),
             let known = try? JSONDecoder().decode([AppIdentity].self, from: data)
         {
@@ -112,6 +116,7 @@ final class Uninstaller: Tool {
     }
 
     func stop() {
+        isStopping = true
         watcher.stop()
         for task in missing.values { task.cancel() }
         missing = [:]
@@ -192,8 +197,9 @@ final class Uninstaller: Tool {
     }
 
     private func offer(_ app: AppIdentity) async {
+        var staysWaiting = false
         defer {
-            waiting[app.bundleID] = nil
+            if !staysWaiting { waiting[app.bundleID] = nil }
             missing[app.bundleID] = nil
             saveIndex()
         }
@@ -202,10 +208,13 @@ final class Uninstaller: Tool {
         let files = await find(app).filter { $0.certainty != .shared }
         guard !Task.isCancelled, !files.isEmpty else { return }
         let size = files.reduce(0) { $0 + ($1.size ?? 0) }
+        let review = Self.review(of: app, files)
+        // Full Disk Access starts to work after a restart of Snugbar. Then it asks again.
+        staysWaiting = review.needsFullAccess
         if let offer = around.offer { return offer(app, files.count, size) }
         offered = app.bundleID
         // Not over something the user is choosing right now.
-        guard review == nil, !isWorking else {
+        guard self.review == nil, !isWorking else {
             panel.show(
                 Strings.appWasRemoved(app.name), note: Strings.filesStayed(files.count, size),
                 symbol: "shippingbox", button: Strings.look
@@ -216,12 +225,15 @@ final class Uninstaller: Tool {
             return
         }
         outcome = nil
-        review = Self.review(of: app, files)
+        self.review = review
         window.show(
             Strings.uninstaller, size: Theme.Size.toolWindow,
             content: LeftoverView(tool: self, close: { [weak self] in self?.window.close() }),
             onClose: { [weak self] in
-                guard let self, review?.app.bundleID == app.bundleID else { return }
+                guard let self, !isStopping else { return }
+                waiting[app.bundleID] = nil
+                saveIndex()
+                guard self.review?.app.bundleID == app.bundleID else { return }
                 closeReview()
             })
     }
@@ -298,6 +310,8 @@ final class Uninstaller: Tool {
         outcome =
             if failures.isEmpty {
                 .removed(files.count, review.size)
+            } else if failures.contains(where: { $0.failure == .needsFullAccess }) {
+                .needsFullAccess(stayed)
             } else if failures.contains(where: { $0.failure == .finderNotAllowed }) {
                 .needsFinder(stayed)
             } else {

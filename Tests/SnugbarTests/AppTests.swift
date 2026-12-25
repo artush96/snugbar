@@ -441,7 +441,13 @@ struct AppTests {
         let cleaner = Cleaner(
             settings: store, scanner: scanner, folder: mac.data.appending(path: "Cleaner"), home: mac.home,
             trash: mac.trash, readsFree: { 48_000_000_000 }, remind: { _ in })
-        let uninstaller = Uninstaller(settings: store, around: mac.uninstaller())
+        for app in try FileManager.default.contentsOfDirectory(atPath: mac.apps) {
+            guard let id = Bundle(path: mac.apps + "/" + app)?.bundleIdentifier else { continue }
+            try mac.write(mac.home + "/Library/Containers/\(id)/a")
+        }
+        var around = mac.uninstaller()
+        around.hasFullAccess = { false }
+        let uninstaller = Uninstaller(settings: store, around: around)
         let items = BackgroundItems(settings: store, around: background)
         let tap = FakeKeyTap()
         let keys = ShowKeys(settings: store, tap: tap, readsSecret: { false }, showsWindow: false)

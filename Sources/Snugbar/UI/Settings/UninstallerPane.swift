@@ -121,6 +121,7 @@ struct UninstallerPane: View {
                     .tint(Theme.Palette.switchOn)
                     .disabled(review.chosen.isEmpty || tool.isWorking)
             }
+            if review.needsFullAccess { FullAccessNotice() }
             if review.files.isEmpty { Text(Strings.nothingFound) }
         }
         .alert(Strings.removeAsk(review.app.name), isPresented: $isAsking) {

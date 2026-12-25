@@ -19,6 +19,7 @@ struct LeftoverView: View {
                     }
                 }
                 if let outcome = tool.outcome { OutcomeNotice(outcome: outcome) }
+                if review.needsFullAccess { FullAccessNotice() }
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.medium) {
                         ForEach(review.files) { file in
@@ -61,9 +62,21 @@ struct OutcomeNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.small) {
             Notice(text: Strings.text(of: outcome))
-            if case .needsFinder = outcome {
-                Button(Strings.openSettings) { Permission.openAutomation() }
+            switch outcome {
+            case .needsFinder: Button(Strings.openSettings) { Permission.openAutomation() }
+            case .needsFullAccess: Button(Strings.openSettings) { Permission.openFullAccess() }
+            default: EmptyView()
             }
+        }
+    }
+}
+
+/// Before the user presses the button, so nothing stays behind by surprise.
+struct FullAccessNotice: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            Notice(text: Strings.fullAccessNeeded)
+            Button(Strings.openSettings) { Permission.openFullAccess() }
         }
     }
 }

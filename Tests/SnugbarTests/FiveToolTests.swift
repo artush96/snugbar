@@ -129,11 +129,22 @@ struct FiveToolTests {
         let ofMacOS = mac.root + "/Library/LaunchDaemons/com.apple.app.plist"
         for path in [container + "/a", daemon, secret, ofMacOS] { try mac.write(path) }
         let items = try [container, daemon, secret, ofMacOS].map { (try #require(FileMark($0)), Int64(1)) }
-        func make(_ finder: @escaping RemovedFiles.Finder) -> RemovedFiles {
+        func make(_ finder: @escaping RemovedFiles.Finder, access: Bool = true) -> RemovedFiles {
             RemovedFiles(
                 file: mac.data.appending(path: "removed.json"), home: mac.home, root: mac.root,
-                trash: { _ in throw CocoaError(.fileWriteNoPermission) }, finder: finder)
+                trash: { _ in throw CocoaError(.fileWriteNoPermission) }, finder: finder,
+                hasFullAccess: { access })
         }
+        // Without Full Disk Access, Finder isn't even asked for the folder of another app.
+        let asked = Calls()
+        let closedOff = await make(
+            { paths in
+                _ = await asked.answer(paths)
+                return .asked
+            }, access: false
+        ).remove(items, title: "App")
+        #expect(closedOff.map(\.failure) == [.needsFullAccess, .refused, .notAllowed, .notAllowed])
+        #expect(await asked.all == [[daemon]])
         // Without the permission everything stays, and it says why.
         let denied = await make { _ in .notAllowed }.remove(items, title: "App")
         #expect(denied.map(\.failure) == [.finderNotAllowed, .finderNotAllowed, .notAllowed, .notAllowed])
@@ -149,6 +160,33 @@ struct FiveToolTests {
         // Its new place is known, so it can go back.
         #expect(await removed.putBack(try #require(removed.groups.first?.id)))
         #expect(mac.exists(container + "/a") && mac.exists(daemon))
+    }
+
+    @Test func closedFoldersAreOfferedAgainAfterARestart() async throws {
+        try mac.addApp("Draw", "com.maker.draw")
+        try mac.write(mac.home + "/Library/Containers/com.maker.draw/a")
+        var offered = 0
+        var around = mac.uninstaller()
+        around.hasFullAccess = { false }
+        around.offer = { _, _, _ in offered += 1 }
+        let tool = Uninstaller(settings: store, around: around)
+        tool.settingsChanged()
+        await wait { tool.apps.count == 1 }
+        try files.removeItem(atPath: mac.apps + "/Draw.app")
+        tool.look()
+        await wait { offered == 1 }
+        tool.stop()
+        // Snugbar was reopened and may look everywhere now.
+        around.hasFullAccess = { true }
+        let next = Uninstaller(settings: store, around: around)
+        next.settingsChanged()
+        await wait { offered == 2 }
+        #expect(offered == 2)
+        next.stop()
+        // Nothing holds it back any more, so it isn't asked a third time.
+        let last = Uninstaller(settings: store, around: around)
+        #expect(last.apps.isEmpty)
+        last.stop()
     }
 
     // MARK: Show keys

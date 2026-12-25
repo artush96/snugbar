@@ -169,6 +169,8 @@ extension Strings {
     static func removeNote(_ count: Int) -> String {
         "\(items(count)). The app quits first. You can put everything back until you empty the Trash."
     }
+    static let fullAccessNeeded =
+        "macOS lets only apps with Full Disk Access delete folders in Containers. Turn on Snugbar in System Settings and let it reopen. It then offers these files again"
     static let systemFiles = "Needs your password"
     static let systemFilesNote =
         "Finder moves these to the Trash, and macOS asks for your password. Snugbar never sees it."
@@ -211,6 +213,8 @@ extension Strings {
             "\(items(paths.count)) couldn't be moved: "
                 + paths.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
                 + ". Try again and allow it when macOS asks"
+        case .needsFullAccess(let paths):
+            "\(items(paths.count)) stayed. \(fullAccessNeeded)"
         case .needsFinder(let paths):
             "\(items(paths.count)) stayed, because macOS protects them. Let Snugbar use Finder to move them: in System Settings, open Automation and turn on Finder under Snugbar. Then try again"
         case .notAllBack: notAllBack

@@ -11,6 +11,8 @@ enum RemoveFailure: Error, Equatable, Sendable {
     case refused
     /// Finder could move it, but the user doesn't let Snugbar use Finder.
     case finderNotAllowed
+    /// A folder of another app. Not even Finder may move it for an app without Full Disk Access.
+    case needsFullAccess
     case other
 }
 
@@ -44,6 +46,7 @@ final class RemovedFiles {
     @ObservationIgnored private let root: String
     @ObservationIgnored private let trash: Trash
     @ObservationIgnored private let finder: Finder?
+    @ObservationIgnored private let hasFullAccess: @Sendable () -> Bool
 
     /// - Parameters:
     ///   - root: stands before the folders of the system. Tests use one of their own.
@@ -52,13 +55,14 @@ final class RemovedFiles {
     init(
         file: URL, home: String = Files.home, root: String = "",
         trash: @escaping Trash = RemovedFiles.moveToTrash,
-        finder: Finder? = nil
+        finder: Finder? = nil, hasFullAccess: @escaping @Sendable () -> Bool = { Files.hasFullAccess }
     ) {
         self.file = file
         self.home = home
         self.root = root
         self.trash = trash
         self.finder = finder
+        self.hasFullAccess = hasFullAccess
         if let data = try? Data(contentsOf: file),
             let saved = try? JSONDecoder().decode([RemovedGroup].self, from: data)
         {
@@ -91,9 +95,15 @@ final class RemovedFiles {
             }
         }
         guard let finder else { return failures }
+        if !hasFullAccess() {
+            for index in failures.indices
+            where failures[index].failure != .changed && isPrivate(failures[index].mark.path) {
+                failures[index].failure = .needsFullAccess
+            }
+        }
         // All in one go, so macOS asks for the password only once.
         var tries: [(mark: FileMark, real: String, place: FilePlace)] = []
-        for (mark, failure) in failures where failure != .changed {
+        for (mark, failure) in failures where failure != .changed && failure != .needsFullAccess {
             if case .success(let real) = Self.check(
                 mark, home: home, root: root, except: except, withPassword: true),
                 let place = FilePlace(real)
@@ -116,6 +126,10 @@ final class RemovedFiles {
             }
         }
         return failures
+    }
+
+    private func isPrivate(_ path: String) -> Bool {
+        LibraryPlace.allCases.contains { $0.isPrivate && SafePaths.isInside(path, home + "/" + $0.folder) }
     }
 
     /// - Returns: the way to the file without links, when it may go.

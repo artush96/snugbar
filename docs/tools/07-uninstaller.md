@@ -95,6 +95,10 @@ Files of the system must pass `SafePaths.allowsWithPassword`: only directly in a
 New: IDs of helpers and extensions inside the app, its other names, 26 more places (recent documents, crash reports, receipts,
 `.config`, `/Users/Shared`, ...), and spellings such as "Threat Dragon" and "threat-dragon". Matches by name are never chosen.
 
+**Containers need Full Disk Access** (seen by the owner on macOS 27.3): Finder refuses too when an app without that access asks it. So Snugbar
+says it in the window before anything is removed, with a button to System Settings, and offers the files again after the restart that
+macOS wants. For these folders Finder isn't asked.
+
 Not found: folders with an unrelated name, folders directly in the home folder (`~/.name`), files inside other apps' folders.
 Limit: a background program of the system that was removed runs until the next restart.
 Not tested by hand: the question of macOS about Finder, the password window, a real container.
