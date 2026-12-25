@@ -300,6 +300,7 @@ extension Strings {
     static let notchHistoryOff = "Turn on the clipboard history to see your last copies"
     static let notchNoControls = "Turn on Keep awake, Mic mute or Mirror to have them here"
     static let notchNoStats = "Turn on Stats to see its numbers here"
+    static let notchMicrophone = "Microphone"
     static let timerPause = "Pause"
     static let timerResume = "Go on"
     static let timerDone = "Time is up"

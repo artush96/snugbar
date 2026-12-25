@@ -116,11 +116,19 @@ struct NotchView: View {
                     Button {
                         notch.card = card
                     } label: {
-                        Image(systemName: card.symbol)
-                            .foregroundStyle(notch.card == card ? Theme.Palette.ink : Theme.Palette.onPad)
-                            .frame(width: Theme.Size.notchTab, height: Theme.Size.pill)
-                            .background(notch.card == card ? Theme.Palette.accent : .clear, in: Capsule())
-                            .contentShape(Capsule())
+                        HStack(spacing: 6) {
+                            Image(systemName: card.symbol)
+                            // The chosen one says what it is.
+                            if notch.card == card {
+                                Text(Strings.title(of: card)).font(Theme.Typeface.rowChosen).fixedSize()
+                            }
+                        }
+                        .foregroundStyle(notch.card == card ? Theme.Palette.ink : Theme.Palette.onPad)
+                        .padding(.horizontal, Theme.Space.medium)
+                        .frame(minWidth: Theme.Size.notchTab)
+                        .frame(height: Theme.Size.pill)
+                        .background(notch.card == card ? Theme.Palette.accent : .clear, in: Capsule())
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .help(Strings.title(of: card))
@@ -176,6 +184,42 @@ private struct NotchButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Something to turn on and off: what it is, and how it is now.
+private struct NotchSwitch: View {
+    let title: String
+    let state: String
+    let symbol: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.small) {
+                Image(systemName: symbol)
+                    .foregroundStyle(isOn ? Theme.Palette.ink : Theme.Palette.onPad)
+                    .frame(width: Theme.Size.notchSwitchIcon, height: Theme.Size.notchSwitchIcon)
+                    .background(isOn ? Theme.Palette.accent : Theme.Palette.edge, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Theme.Typeface.rowChosen).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(state).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.onPadMuted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Space.small)
+            .frame(maxWidth: .infinity)
+            .frame(height: Theme.Size.notchSwitch)
+            .background(Theme.Palette.zone, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(state)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, action)
     }
 }
 
@@ -323,13 +367,24 @@ private struct NotchControls: View {
         } else {
             HStack(spacing: Theme.Space.small) {
                 if let awake {
-                    NotchButton(title: Strings.keepAwake, isOn: awake.isAwake) {
+                    NotchSwitch(
+                        title: Strings.keepAwake, state: awake.isAwake ? Strings.on : Strings.off,
+                        symbol: "cup.and.saucer.fill", isOn: awake.isAwake
+                    ) {
                         awake.isAwake ? awake.turnOff() : awake.turnOn(for: .untilOff)
                     }
                 }
-                if let mic { NotchButton(title: Strings.micMute, isOn: mic.isMuted) { mic.toggle() } }
+                if let mic {
+                    NotchSwitch(
+                        title: Strings.notchMicrophone, state: mic.isMuted ? Strings.muted : Strings.on,
+                        symbol: mic.isMuted ? "mic.slash.fill" : "mic.fill", isOn: mic.isMuted
+                    ) { mic.toggle() }
+                }
                 if let mirror {
-                    NotchButton(title: Strings.mirror, isOn: mirror.isOpen) {
+                    NotchSwitch(
+                        title: Strings.mirror, state: mirror.isOpen ? Strings.on : Strings.off,
+                        symbol: "person.crop.square", isOn: mirror.isOpen
+                    ) {
                         notch.close()
                         mirror.toggle()
                     }

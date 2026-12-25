@@ -656,8 +656,17 @@ struct AppTests {
                 to: folder.appending(path: "last-editor\(isDark ? "-dark" : "").png"), isDark: isDark)
         }
         tool.stop()
+        store.edit {
+            $0.settings.awake.isOn = true
+            $0.settings.mic.isOn = true
+            $0.settings.mirror.isOn = true
+        }
+        let tools = ToolHost.standIns(settings: store)
+        tools.start()
+        defer { tools.stop() }
+        tools.awake?.turnOn(for: .untilOff)
         let notch = Notch(
-            settings: store, tools: nil, meetings: FakeMeetings(), power: FakePower(), folder: mac.data,
+            settings: store, tools: tools, meetings: FakeMeetings(), power: FakePower(), folder: mac.data,
             showsWindow: false, ring: {})
         store.edit { $0.settings.notch.cards = NotchCard.allCases }
         notch.settingsChanged()
@@ -671,7 +680,9 @@ struct AppTests {
             if card == .timer { notch.startCountdown(minutes: 25) }
             try save(
                 NotchView(notch: notch)
-                    .frame(width: Theme.Size.notchBody.width, height: Theme.Size.notchBody.height),
+                    .frame(
+                        width: Theme.Size.notchBody(notch.card).width,
+                        height: Theme.Size.notchBody(notch.card).height),
                 to: folder.appending(path: "notch-\(card.rawValue).png"))
         }
         // As they lie on the screen, over a colour that shows every gap.
@@ -686,7 +697,9 @@ struct AppTests {
                     NotchNeck(isOpen: true, hasSigns: true)
                         .frame(width: neck.width + 2 * Theme.Radius.notch, height: neck.height)
                     NotchView(notch: notch)
-                        .frame(width: Theme.Size.notchBody.width, height: Theme.Size.notchBody.height)
+                        .frame(
+                            width: Theme.Size.notchBody(notch.card).width,
+                            height: Theme.Size.notchBody(notch.card).height)
                 }
             }
             .padding(Theme.Space.large).background(Theme.Palette.desktop),

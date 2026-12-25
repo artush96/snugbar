@@ -271,7 +271,7 @@ final class Notch: Tool {
         let view = NotchDropView(content: NotchView(notch: self))
         connect(view, to: spot)
         body.contentView = view
-        body.setFrame(spot.place.opened(Theme.Size.notchBody), display: true)
+        body.setFrame(spot.place.opened(Theme.Size.notchBody(card)), display: true)
         body.orderFrontRegardless()
         openPlace = spot.place
         if spot.place.hasNotch {
@@ -310,6 +310,7 @@ final class Notch: Tool {
     }
 
     private func cardChanged(from old: NotchCard?) {
+        if let openSpot { body?.setFrame(openSpot.place.opened(Theme.Size.notchBody(card)), display: true) }
         watchStats(card == .stats)
         switch card {
         case .copies: Task { await loadCopies() }

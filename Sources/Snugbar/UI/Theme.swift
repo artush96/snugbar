@@ -164,8 +164,18 @@ enum Theme {
         static let smallToolWindow = CGSize(width: 380, height: 300)
         static let statsWindow = CGSize(width: 380, height: 520)
         static let ruleEditor = CGSize(width: 560, height: 620)
-        /// The open notch, below the menu bar.
-        static let notchBody = CGSize(width: 520, height: 200)
+        /// The open notch, below the menu bar. Only as high as its card needs.
+        static func notchBody(_ card: NotchCard) -> CGSize {
+            let height: CGFloat =
+                switch card {
+                case .copies: 228
+                case .shelf: 164
+                case .controls, .timer, .stats, .meeting: 136
+                }
+            return CGSize(width: 480, height: height)
+        }
+        static let notchSwitch: CGFloat = 60
+        static let notchSwitchIcon: CGFloat = 34
         /// Where a screen has no notch.
         static let notchPill = CGSize(width: 120, height: 8)
         static let notchTab: CGFloat = 44
