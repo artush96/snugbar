@@ -63,6 +63,9 @@ struct SettingsView: View {
         case .cleaner: CleanerPane(store: store, tools: tools)
         case .stats: StatsPane(store: store, tools: tools)
         case .background: BackgroundPane(store: store, tools: tools)
+        case .archives: ArchivesPane(store: store, tools: tools)
+        case .rules: RulesPane(store: store, tools: tools)
+        case .notch: NotchPane(store: store, tools: tools)
         case .general: GeneralPane(store: store, allowAccess: actions.allowAccess)
         }
     }

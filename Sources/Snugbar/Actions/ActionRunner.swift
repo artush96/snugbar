@@ -15,6 +15,8 @@ protocol CopyPasting: AnyObject {
     var offeredCopies: [Clip]? { get set }
     func pasteCopy(_ number: Int) async throws(ActionFailure)
     func openHistory()
+    /// Pastes this one, or only copies it when Snugbar may not press keys.
+    func use(_ clip: Clip) async
 }
 
 enum ActionFailure: Error, Equatable {

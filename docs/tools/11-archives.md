@@ -7,6 +7,16 @@
 | For | Many old formats, free | Also packs, locks with a password | Built in |
 | Against | Last version March 2025, can't pack | More to set | Few formats |
 
+## State, 2026-12-25
+A first version is built: steps 1 to 7. Files: `ArchiveRules` in the core, `ArchiveProgram` (the process), `Archives` (the tool), `ArchiveView`.
+- **Corrected:** `bsdtar` does not keep the "downloaded" mark on what it unpacks. `ArchiveProgram` puts it on every file itself, with a test.
+- The password goes in through the input of the process. `bsdtar` reads it there when it has no terminal, so Snugbar starts it through
+  itself (`--run-apart`), which first lets go of the terminal.
+- A single file in `.gz`, `.bz2` or `.xz` goes through `/usr/bin/gzip`.
+- Damaged archives give what could be saved, and say so. A wrong password gives nothing.
+
+Open: packing with a password; 7z and rar with a password; the list shows files without a folder tree.
+
 ## What we build
 1. Open: zip, 7z, rar, tar and its kinds, cab, iso, xar and more, by double-click or by dropping on the icon.
 2. Always one folder. A single file inside comes out alone.
@@ -27,10 +37,10 @@
 ## How it works
 - Apple's own `/usr/bin/bsdtar`, as a separate process. macOS updates repair it. This matters: its library had several
   serious faults in 2026, some with rar files. A crash there doesn't reach us.
-- Checked here: opens 7z and locked zip; refuses to write outside the folder; keeps the "downloaded" mark.
+- Checked here: opens 7z and locked zip; refuses to write outside the folder.
 - **Doesn't open:** locked 7z, and locked rar is expected to fail too. The code that could (unRAR) may not be put into a GPL app.
   XADMaster (LGPL-2.1) could be, if it holds no unRAR code: to be checked. Until then the page says so honestly.
-- The password must not be on the command line, where other programs can read it. It is given through a private terminal channel.
+- The password must not be on the command line, where other programs can read it. It is given through the input of the process.
 - Limits against archive bombs: warn when the result is over 10 times bigger and over 5 GB, or when the disk would fill.
 - Unpack into a hidden folder beside the target, check it, then move it in one step. Stop leaves nothing behind.
 - **Off:** file types go back to the app from before. No process at any time except while unpacking.

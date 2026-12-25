@@ -127,6 +127,20 @@ extension ToolHost {
                         readsFree: { 48_000_000_000 }, showsItem: false, say: { _ in })
                 case .background:
                     return BackgroundItems(settings: settings, around: TemporaryMac().background())
+                case .archives:
+                    let mac = TemporaryMac()
+                    return Archives(
+                        settings: settings, program: .test(), owners: FakeOwners(), folder: mac.data,
+                        home: mac.home, trash: mac.trash, reveal: { _ in })
+                case .rules:
+                    let mac = TemporaryMac()
+                    return FolderRules(
+                        settings: settings, home: mac.home, folder: mac.data, trash: mac.trash,
+                        program: .test(), tell: { _, _ in }, runShortcut: { _, _ in false }, ask: { _ in })
+                case .notch:
+                    return Notch(
+                        settings: settings, tools: nil, meetings: FakeMeetings(), power: FakePower(),
+                        folder: TemporaryMac().data, showsWindow: false, ring: {})
                 }
             })
     }
@@ -301,4 +315,40 @@ final class FakeTool: Tool {
 final class FakeSleep: SleepBlocking {
     func hold(keepsScreenOn: Bool, until end: Date?) -> Bool { true }
     func release() {}
+}
+
+/// Remembers who opens what, instead of asking macOS.
+final class FakeOwners: FileOwning {
+    var all: [String: String] = [:]
+    var refuses = false
+    func owner(of type: String) -> String? { all[type] }
+    func setOwner(_ app: String, of type: String) async -> Bool {
+        if !refuses { all[type] = app }
+        return !refuses
+    }
+}
+
+final class FakeMeetings: MeetingReading {
+    var access = MeetingAccess.notAsked
+    private(set) var asks = 0
+    private(set) var reads = 0
+    func ask() async {
+        asks += 1
+        access = .allowed
+    }
+    func next(at now: Date) -> Meeting? {
+        reads += 1
+        guard access == .allowed else { return nil }
+        return Meeting(
+            title: "Weekly plan", start: now.addingTimeInterval(600), end: now.addingTimeInterval(4200),
+            link: URL(string: "https://meet.google.com/abc"))
+    }
+}
+
+extension ArchiveProgram {
+    /// The app built together with the tests.
+    static var ownProgram: URL {
+        Bundle(for: FakeScanner.self).bundleURL.deletingLastPathComponent().appending(path: "Snugbar")
+    }
+    static func test() -> ArchiveProgram { ArchiveProgram(program: ownProgram) }
 }

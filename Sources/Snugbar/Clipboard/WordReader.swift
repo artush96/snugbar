@@ -76,7 +76,7 @@ final class WordReader {
             .filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
-    private nonisolated static func words(in picture: URL) -> String {
+    nonisolated static func words(in picture: URL) -> String {
         guard ClipFiles.opensQuickly(picture), let image = image(picture) else { return "" }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate

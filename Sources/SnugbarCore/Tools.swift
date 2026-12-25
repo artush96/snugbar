@@ -2,13 +2,14 @@ import Foundation
 
 /// A part of the app that exists only while its switch is on.
 public enum ToolID: String, Codable, CaseIterable, Sendable {
-    case keepAwake, micMute, watch, mirror, mouse, keys, uninstaller, cleaner, stats, background
+    case keepAwake, micMute, watch, mirror, mouse, keys, uninstaller, cleaner, stats, background, archives,
+        rules, notch
 }
 
 extension ToolID {
     /// Those that can have an icon of their own in the menu bar. Stats always has one, and that of Mic mute comes and goes.
     public static let withOwnIcon: [ToolID] = [
-        .keepAwake, .mirror, .watch, .keys, .uninstaller, .cleaner, .background,
+        .keepAwake, .mirror, .watch, .keys, .uninstaller, .cleaner, .background, .archives, .rules,
     ]
 }
 
@@ -44,6 +45,9 @@ extension AppSettings {
         case .cleaner: cleaner.isOn
         case .stats: stats.isOn
         case .background: background.isOn
+        case .archives: archives.isOn
+        case .rules: rules.isOn
+        case .notch: notch.isOn
         }
     }
 }

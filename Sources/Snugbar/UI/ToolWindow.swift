@@ -5,6 +5,7 @@ extension NSWindow {
     /// To the top, also when another app is in front. The plain `activate()` is refused to an app without a Dock icon, and
     /// then the window stays below.
     func bringUp() {
+        StagePresence.shared.opened(self)
         collectionBehavior.insert(.moveToActiveSpace)
         NSApplication.shared.activate(ignoringOtherApps: true)
         makeKeyAndOrderFront(nil)
@@ -53,6 +54,7 @@ final class ToolWindow: NSObject, NSWindowDelegate {
     func close() { window?.close() }
 
     func windowWillClose(_ notification: Notification) {
+        if let window { StagePresence.shared.closed(window) }
         window = nil
         let onClose = onClose
         self.onClose = nil

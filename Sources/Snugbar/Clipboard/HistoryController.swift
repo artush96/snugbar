@@ -437,5 +437,9 @@ extension HistoryController: CopyPasting {
         if !isUsed { throw .notFound }
     }
 
+    func use(_ clip: Clip) async {
+        await use([clip], pastes: Permission.isGranted, plain: settings.settings.clipboard.pastesPlain)
+    }
+
     func openHistory() { show() }
 }

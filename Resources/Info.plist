@@ -15,11 +15,37 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSAppleEventsUsageDescription</key><string>Snugbar asks Finder to move files of an app you uninstall to the Trash when macOS protects them.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Snugbar shows your next meeting in the notch, with a button to join. Nothing from your calendar is saved.</string>
     <key>NSCameraUsageDescription</key><string>Snugbar shows you in its mirror while it is open. No picture is saved.</string>
     <key>NSCameraUseContinuityCameraDeviceType</key><true/>
-    <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner also looks here for old and large files if you choose that.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner also looks here for old and large files if you choose that.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner also looks here for old and large files if you choose that.</string>
-    <key>NSRemovableVolumesUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner also looks here for old and large files if you choose that.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Snugbar adds new screenshots to your clipboard history and shows small pictures of images and videos you copied, and finds words in the images. They stay on this Mac. Its cleaner looks here for old and large files, it unpacks archives here, and your folder rules sort files here, each only if you choose that.</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Archive</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.zip-archive</string>
+                <string>org.7-zip.7-zip-archive</string>
+                <string>com.rarlab.rar-archive</string>
+                <string>public.tar-archive</string>
+                <string>org.gnu.gnu-zip-tar-archive</string>
+                <string>org.gnu.gnu-zip-archive</string>
+                <string>public.tar-bzip2-archive</string>
+                <string>public.bzip2-archive</string>
+                <string>org.tukaani.xz-archive</string>
+                <string>org.tukaani.tar-xz-archive</string>
+                <string>public.cpio-archive</string>
+                <string>com.apple.xar-archive</string>
+                <string>cx.c3.lha-archive</string>
+                <string>com.microsoft.cab</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>

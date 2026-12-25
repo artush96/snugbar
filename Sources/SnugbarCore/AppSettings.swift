@@ -104,6 +104,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var cleaner = CleanerSettings()
     public var stats = StatsSettings()
     public var background = BackgroundSettings()
+    public var archives = ArchiveSettings()
+    public var rules = RulesSettings()
+    public var notch = NotchSettings()
 
     public init() {}
 
@@ -134,6 +137,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         cleaner = (try? values.decode(CleanerSettings.self, forKey: .cleaner)) ?? cleaner
         stats = (try? values.decode(StatsSettings.self, forKey: .stats)) ?? stats
         background = (try? values.decode(BackgroundSettings.self, forKey: .background)) ?? background
+        archives = (try? values.decode(ArchiveSettings.self, forKey: .archives)) ?? archives
+        rules = (try? values.decode(RulesSettings.self, forKey: .rules)) ?? rules
+        notch = (try? values.decode(NotchSettings.self, forKey: .notch)) ?? notch
     }
 
     /// The sliders of a grid. A control pad brings its own.

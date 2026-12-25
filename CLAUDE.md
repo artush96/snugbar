@@ -21,12 +21,18 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
 - Read the trackpad only while the key is held, or while the user has turned on Always on. Never log or store key codes, touch positions or app names.
   Exceptions, each in a file of its own: the app a clipboard copy came from; `DeviceWatch` (who used the microphone or camera)
   and `Uninstaller` (installed apps), both deleted when the tool goes off; and the recording of `ShowKeys`.
+  File names are kept only in the diary of `FolderRules` and the shelf of `Notch`, never logged, and deleted the same way.
 - `ShowKeys` reads keys only while it shows or records. That starts only by hand, always ends by itself, never survives a restart,
   and always has the red sign in the menu bar. Recording starts only from its settings page. Nothing while secure input is on.
 - Only `RemovedFiles` removes files of the user: to the Trash, after `SafePaths` agreed, and only what the user chose. Never make
   `SafePaths` wider without a test. Tests use `TemporaryMac`, never the user's folders or Trash. The two exceptions are our
   own data, and the key recording, which the user deletes for good.
   What macOS refuses, `RemovedFiles` may hand to Finder (`FinderTrash`), after `SafePaths.allowsWithPassword`. We never handle the password.
+- Only `RuleFiles` moves files by itself, for rules the user turned on after seeing which files they take. It never replaces a
+  file, and everything but a shortcut can be undone. A rule that can't be fully read must not run.
+- Archives are untrusted: only `ArchiveProgram` opens them, in a process of its own, into a hidden folder first. Everything unpacked
+  gets the quarantine mark of its archive. A password is never an argument.
+- The calendar is read only while its card in the notch is open.
 - The cleaner scans in a process of its own that only reads. Names given to `launchctl` are always separate arguments.
 - Wait for a process with `ProcessEnd`, never `waitUntilExit`: it can hang.
 - Clipboard: off until the user turns it on. Only `ClipStore` touches the history file, and `ClipRules.maySave` decides
@@ -38,6 +44,7 @@ finger lifts. Swift 6, SwiftUI and AppKit, no third-party dependencies.
   sits after the pad's tap.
 - The microphone is never recorded, only muted. The camera runs only while the mirror is open.
 - Show windows with `bringUp`, never with `activate()` alone: that leaves them below the app in front.
+  Their owner tells `StagePresence` when they close.
 - No SwiftUI `App` or scene: macOS can open an empty window for it. Windows are made in AppKit.
 - A swallowed mouse-down must have its mouse-up swallowed too, and never the reverse (`ClickFilter`).
 - Only `ConfigStore` reads or writes the settings file. Old files must keep loading: add fields with defaults.

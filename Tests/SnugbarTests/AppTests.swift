@@ -185,7 +185,7 @@ struct AppTests {
         #expect(Set(SettingsPane.Group.allCases.flatMap(\.panes)) == Set(SettingsPane.allCases))
         #expect(SettingsSearch.results(for: " ").isEmpty)
         #expect(SettingsSearch.results(for: "nothing like this").isEmpty)
-        #expect(SettingsSearch.results(for: "SCREENSHOT").map(\.pane) == [.saving])
+        #expect(SettingsSearch.results(for: "SCREENSHOT").map(\.pane) == [.saving, .notch])
         // Words match the setting or its page, in any order.
         #expect(
             SettingsSearch.results(for: "size pad")
@@ -370,6 +370,13 @@ struct AppTests {
             $0.settings.stats.isOn = true
             $0.settings.stats.look = .both
             $0.settings.background.isOn = true
+            $0.settings.archives.isOn = true
+            $0.settings.notch.isOn = true
+            $0.settings.rules.isOn = true
+            $0.settings.rules.isPaused = true
+            var rules = Strings.readyMade
+            rules[2].isOn = true
+            $0.settings.rules.folders = [RuleFolder(path: Files.home + "/Downloads", rules: rules)]
         }
         let model = PadModel(store: store)
         let history = HistoryController(
@@ -598,6 +605,79 @@ struct AppTests {
         }
         all.stop()
         tools.stop()
+    }
+
+    /// Archives, folder rules and the notch, with invented files.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"] != nil))
+    func lastToolSnapshots() async throws {
+        let folder = URL(filePath: try #require(ProcessInfo.processInfo.environment["SNUGBAR_SNAPSHOTS"]))
+        let mac = TemporaryMac()
+        let store = ConfigStore(file: mac.data.appending(path: "config.json"))
+        let inbox = mac.home + "/Downloads"
+        for name in ["Installer.dmg", "Screenshot 1.png", "Screenshot 2.png", "Report.pdf"] {
+            try mac.write(inbox + "/" + name, Data(count: 400_000))
+        }
+        func window(_ id: ToolID, _ content: some View, _ name: String) throws {
+            for isDark in [false, true] {
+                try save(
+                    ToolFrame(id: id, openSettings: {}, content: AnyView(content))
+                        .frame(width: Theme.Size.toolWindow.width, height: Theme.Size.toolWindow.height)
+                        .foregroundStyle(Theme.Palette.onWindow).background(Theme.Palette.window),
+                    to: folder.appending(path: "last-\(name)\(isDark ? "-dark" : "").png"), isDark: isDark)
+            }
+        }
+        let archives = Archives(
+            settings: store, program: .test(), owners: FakeOwners(), folder: mac.data, home: mac.home,
+            trash: mac.trash, reveal: { _ in })
+        try window(.archives, ArchiveView(tool: archives), "archive-empty")
+        let zip = try await ArchiveProgram.test().pack([URL(filePath: inbox)], asZip: true)
+        store.edit { $0.settings.archives.looksFirst = true }
+        archives.open([zip], isQuiet: true)
+        for _ in 0..<400 where archives.state != .ready { try await Task.sleep(for: .milliseconds(5)) }
+        try window(.archives, ArchiveView(tool: archives), "archive-list")
+        await archives.unpack()
+        try window(.archives, ArchiveView(tool: archives), "archive-done")
+        var rules = Strings.readyMade
+        rules[2].isOn = true
+        store.edit { $0.settings.rules.folders = [RuleFolder(path: inbox, rules: rules)] }
+        var now = Date.now
+        let tool = FolderRules(
+            settings: store, home: mac.home, folder: mac.data.appending(path: "Rules"), trash: mac.trash,
+            program: .test(), now: { now }, tell: { _, _ in }, runShortcut: { _, _ in false }, ask: { _ in })
+        tool.settingsChanged()
+        now += 300
+        await tool.check()
+        try window(.rules, RulesWindow(store: store, tool: tool), "rules")
+        try window(.rules, RulesWindow(store: store, tool: tool, tab: .diary), "diary")
+        for isDark in [false, true] {
+            try save(
+                RuleEditor(
+                    store: store, tool: tool, folder: inbox, onlyPreview: false, rule: rules[0], isNew: false),
+                to: folder.appending(path: "last-editor\(isDark ? "-dark" : "").png"), isDark: isDark)
+        }
+        tool.stop()
+        let notch = Notch(
+            settings: store, tools: nil, meetings: FakeMeetings(), power: FakePower(), folder: mac.data,
+            showsWindow: false, ring: {})
+        store.edit { $0.settings.notch.cards = NotchCard.allCases }
+        notch.settingsChanged()
+        await notch.askForCalendar()
+        notch.setOpen()
+        for card in NotchCard.allCases {
+            notch.card = card
+            if card == .shelf {
+                notch.add(["Report.pdf", "Installer.dmg"].map { URL(filePath: inbox + "/" + $0) })
+            }
+            if card == .timer { notch.startCountdown(minutes: 25) }
+            try save(
+                NotchView(notch: notch)
+                    .frame(width: Theme.Size.notchBody.width, height: Theme.Size.notchBody.height),
+                to: folder.appending(path: "notch-\(card.rawValue).png"))
+        }
+        try save(
+            NotchSigns(signs: NotchSign.allCases, end: .now + 600).frame(height: 34),
+            to: folder.appending(path: "notch-signs.png"))
+        notch.stop()
     }
 
     private func save(_ view: some View, to url: URL, isDark: Bool = false) throws {

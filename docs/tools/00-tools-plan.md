@@ -1,6 +1,6 @@
 # Tools: one app instead of sixteen
 
-Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 10 are built. Each plan says what is still open.
+Status: **approved on 2026-12-24.** The foundation and a first version of tools 1 to 13 are built. Each plan says what is still open.
 Research: `teardown-and-competitors.md`.
 Screens and settings: `ux-upgrade-spec.md`. Then one plan per app, `01` to `16`, in the recommended building order.
 
@@ -166,6 +166,11 @@ The page shows no memory number per tool, because macOS counts memory only for t
 - Mic and camera watch has a window with the whole history by day.
 - Windows come up with `bringUp`: the plain `activate()` is refused to an app without a Dock icon, and the window stayed below.
 - Waiting for approval: tools in the place of the clipboard history, as apps or as a list, and one window for each tool.
+
+## Stage Manager, 2026-12-25
+Checked on macOS 27.3.1: a window of an app without a Dock icon gets no place at the side in Stage Manager. Behind another app it is lost.
+As an ordinary app the same window goes to the side. So `StagePresence` makes Snugbar an ordinary app while one of its windows is open, only when
+Stage Manager is on. The Dock icon goes with the last window.
 
 ## The list of tools and their windows
 Built on 2026-12-25 from the approved mockup. The history window has a button left of the settings button. It puts the tools that are on in

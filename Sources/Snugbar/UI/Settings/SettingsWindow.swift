@@ -34,6 +34,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         actions.setSuspended(false)
+        if let window { StagePresence.shared.closed(window) }
         window = nil
     }
 

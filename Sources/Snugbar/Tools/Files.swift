@@ -10,6 +10,9 @@ struct FileMark: Codable, Equatable, Sendable {
     /// Nil for a folder: working apps change what is inside all the time.
     private let changed: Date?
 
+    /// Stays the same when the file is moved on its disk or gets another name.
+    var identity: String { "\(device)-\(number)" }
+
     /// - Returns: nil when there is nothing. A link counts as itself, not as what it points to.
     init?(_ path: String) {
         var info = stat()
@@ -108,12 +111,31 @@ enum Files {
         return values?.volumeAvailableCapacityForImportantUsage
     }
 
+    /// Moves a file on its disk under the first free name. Never replaces anything.
+    /// - Parameter ending: stays at the end when a number is added. Nil takes it from the name.
+    /// - Returns: where it is now, or nil when it stayed.
+    static func move(_ path: String, to folder: String, name: String, ending: String? = nil) -> String? {
+        for _ in 0..<100 {
+            var free = FreeName.find(ending.map { String(name.dropLast($0.count + 1)) } ?? name) {
+                FileMark(folder + "/" + $0 + (ending.map { "." + $0 } ?? "")) != nil
+            }
+            if let ending { free += "." + ending }
+            let target = (folder as NSString).appendingPathComponent(free)
+            if renamex_np(path, target, UInt32(RENAME_EXCL)) == 0 { return target }
+            // Another program can take the name at the same moment.
+            guard errno == EEXIST else { return nil }
+        }
+        return nil
+    }
+
     /// Only for the user's own account.
-    static func writePrivately(_ data: Data, to file: URL) throws {
+    static func writePrivately(_ data: Data, to file: URL, makesFolder: Bool = true) throws {
         let manager = FileManager.default
-        try manager.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700])
+        if makesFolder {
+            try manager.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+        }
         try data.write(to: file, options: .atomic)
         try manager.setAttributes(
             [.posixPermissions: 0o600], ofItemAtPath: file.path(percentEncoded: false))

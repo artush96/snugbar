@@ -9,6 +9,15 @@
 | boring.notch | Free, GPL-3.0, active | Not notarized, many open issues |
 | Vorssaint | Same idea, free, part of a set | One of 66 things |
 
+## State, 2026-12-25
+A first version is built: steps 1 to 7. Files: `NotchRules` in the core, `Notch` (the tool and its panels), `Meetings`, `NotchView`.
+- The open notch is a second panel below the menu bar, so it covers no icon.
+- Signs are left of the notch, in a panel that lets every click through. macOS 27 doesn't tell apps where the menu bar icons are, so a very long menu
+  of an app can lie under them.
+- The closed notch has no timer. Pointer and dragged files wake it.
+
+Open: step 8 waits for the owner's yes. Not measured yet: 10 minutes closed. Not tried yet: a second screen, full screen.
+
 ## What we build, one card at a time
 | Step | Card | From |
 |---|---|---|

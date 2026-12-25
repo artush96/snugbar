@@ -37,11 +37,10 @@ final class RemovedFiles {
     typealias Trash = @Sendable (URL) throws -> URL
     typealias Finder = @Sendable ([String]) async -> FinderTrash.Answer
 
-    private static let most = 20
-
     private(set) var groups: [RemovedGroup] = []
 
     @ObservationIgnored private let file: URL
+    @ObservationIgnored private let most: Int
     @ObservationIgnored private let home: String
     @ObservationIgnored private let root: String
     @ObservationIgnored private let trash: Trash
@@ -49,15 +48,17 @@ final class RemovedFiles {
     @ObservationIgnored private let hasFullAccess: @Sendable () -> Bool
 
     /// - Parameters:
+    ///   - most: how many groups are remembered.
     ///   - root: stands before the folders of the system. Tests use one of their own.
     ///   - trash: moves one file to the Trash and says where it went. Tests replace it.
     ///   - finder: tries again what macOS refused. Nil when that should stay where it is.
     init(
-        file: URL, home: String = Files.home, root: String = "",
+        file: URL, most: Int = 20, home: String = Files.home, root: String = "",
         trash: @escaping Trash = RemovedFiles.moveToTrash,
         finder: Finder? = nil, hasFullAccess: @escaping @Sendable () -> Bool = { Files.hasFullAccess }
     ) {
         self.file = file
+        self.most = most
         self.home = home
         self.root = root
         self.trash = trash
@@ -82,7 +83,7 @@ final class RemovedFiles {
             // After each one, so nothing is forgotten if Snugbar is stopped in between.
             groups.removeAll { $0.id == group.id }
             groups.insert(group, at: 0)
-            groups = Array(groups.prefix(Self.most))
+            groups = Array(groups.prefix(most))
             save()
         }
         for (mark, size) in items {

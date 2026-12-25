@@ -48,6 +48,9 @@ enum Theme {
                 $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
                     ? NSColor(white: 0.1, alpha: 0.5) : NSColor(white: 1, alpha: 0.62)
             })
+        /// As black as the dead space of the screen.
+        static let notch = Color.black
+        static let recording = Color(red: 1, green: 0.412, blue: 0.380)
         static let glassSolid = Color(nsColor: .windowBackgroundColor)
         static let glassSelection = Color.primary.opacity(0.14)
         static let glassHover = Color.primary.opacity(0.07)
@@ -66,6 +69,9 @@ enum Theme {
             case .cleaner: Color(red: 0.173, green: 0.478, blue: 0.353)
             case .stats: Color(red: 0.310, green: 0.478, blue: 0.071)
             case .background: Color(red: 0.659, green: 0.329, blue: 0.122)
+            case .archives: Color(red: 0.455, green: 0.333, blue: 0.243)
+            case .rules: Color(red: 0.157, green: 0.447, blue: 0.525)
+            case .notch: Color(red: 0.180, green: 0.188, blue: 0.208)
             }
         }
 
@@ -92,6 +98,7 @@ enum Theme {
         static let control: CGFloat = 12
         static let zone: CGFloat = 15
         static let pad: CGFloat = 28
+        static let notch: CGFloat = 10
         static let panel: CGFloat = 18
         static let history: CGFloat = 32
         static let preview: CGFloat = 22
@@ -156,6 +163,16 @@ enum Theme {
         static let toolWindow = CGSize(width: 480, height: 560)
         static let smallToolWindow = CGSize(width: 380, height: 300)
         static let statsWindow = CGSize(width: 380, height: 520)
+        static let ruleEditor = CGSize(width: 560, height: 620)
+        /// The open notch, below the menu bar.
+        static let notchBody = CGSize(width: 520, height: 200)
+        /// Where a screen has no notch.
+        static let notchPill = CGSize(width: 120, height: 8)
+        static let notchTab: CGFloat = 44
+        static let notchTile: CGFloat = 76
+        static let notchIcon: CGFloat = 48
+        static let notchRow: CGFloat = 40
+        static let notchButton: CGFloat = 84
         static let toolHeader: CGFloat = 52
         /// Room for the window's close button.
         static let closeButton: CGFloat = 40
@@ -206,6 +223,7 @@ enum Theme {
         static let row = Font.system(size: 13)
         static let rowChosen = Font.system(size: 13, weight: .semibold)
         static let caption = Font.system(size: 11, weight: .medium)
+        static let countdown = Font.system(size: 44, weight: .semibold)
         static let zoneIcon = Font.system(size: 26)
         static let smallIcon = Font.system(size: 16)
         static let search = Font.system(size: 24)

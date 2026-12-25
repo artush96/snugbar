@@ -43,7 +43,13 @@ final class ShortcutsCatalog {
     }
 
     /// No timeout: a shortcut may wait for the user.
-    static func run(_ id: String) async throws(ActionFailure) {
-        guard await CommandTool.run(tool, ["run", id], timeout: nil) != nil else { throw .shortcutFailed }
+    /// - Parameter file: what the shortcut works on.
+    static func run(_ id: String, file: String? = nil) async throws(ActionFailure) {
+        let input = file.map { ["--input-path", $0] } ?? []
+        // One started by a rule must not hold up the others for good.
+        let timeout = file == nil ? nil : Duration.seconds(300)
+        guard await CommandTool.run(tool, ["run", id] + input, timeout: timeout) != nil else {
+            throw .shortcutFailed
+        }
     }
 }

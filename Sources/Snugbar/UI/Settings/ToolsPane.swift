@@ -90,6 +90,9 @@ extension ToolID {
         case .cleaner: Strings.toolCleanerNote
         case .stats: Strings.toolStatsNote
         case .background: Strings.toolBackgroundNote
+        case .archives: Strings.toolArchivesNote
+        case .rules: Strings.toolRulesNote
+        case .notch: Strings.toolNotchNote
         }
     }
 
@@ -105,6 +108,9 @@ extension ToolID {
         case .cleaner: \.cleaner.isOn
         case .stats: \.stats.isOn
         case .background: \.background.isOn
+        case .archives: \.archives.isOn
+        case .rules: \.rules.isOn
+        case .notch: \.notch.isOn
         }
     }
 }

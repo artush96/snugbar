@@ -29,6 +29,7 @@ final class PermissionWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         poll?.invalidate()
         poll = nil
+        if let window { StagePresence.shared.closed(window) }
         window = nil
     }
 

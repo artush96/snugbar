@@ -5,7 +5,7 @@ import SnugbarCore
 /// One page of the settings window.
 enum SettingsPane: String, CaseIterable {
     case layouts, pad, gestures, saving, opening, storage, tools, keepAwake, micMute, watch, mirror, mouse,
-        keys, uninstaller, cleaner, stats, background, general
+        keys, uninstaller, cleaner, stats, background, archives, rules, notch, general
 
     enum Group: CaseIterable {
         case trackpad, clipboard, tools, app
@@ -41,6 +41,9 @@ enum SettingsPane: String, CaseIterable {
             case .cleaner: .cleaner
             case .stats: .stats
             case .background: .background
+            case .archives: .archives
+            case .rules: .rules
+            case .notch: .notch
             }
     }
 }
@@ -175,6 +178,21 @@ enum SettingsSearch {
                 Strings.backgroundUse, Strings.backgroundTell, Strings.backgroundTechnical,
                 Strings.backgroundApple, Strings.backgroundMore,
             ]
+        case .archives:
+            [
+                Strings.archivesUse, Strings.archivesTypes, Strings.archivesLookFirst, Strings.archivesPlace,
+                Strings.archivesFolder, Strings.archivesShow, Strings.archivesTrash,
+            ]
+        case .rules:
+            [
+                Strings.rulesUse, Strings.rulesPause, Strings.rulesWait, Strings.rulesAsk,
+                Strings.rulesDiaryAge,
+            ]
+        case .notch:
+            [
+                Strings.notchUse, Strings.notchResting, Strings.notchCards, Strings.notchSigns,
+                Strings.notchOthers, Strings.notchFullScreen, Strings.notchScreenshots, Strings.notchAge,
+            ]
         case .general:
             [Strings.openAtLogin, Strings.menuIconTitle, Strings.permission, Strings.version]
         }
@@ -201,6 +219,9 @@ extension SettingsPane {
         case .cleaner: Strings.cleaner
         case .stats: Strings.stats
         case .background: Strings.background
+        case .archives: Strings.archives
+        case .rules: Strings.rules
+        case .notch: Strings.notch
         case .general: Strings.generalPane
         }
     }
@@ -224,6 +245,9 @@ extension SettingsPane {
         case .cleaner: Strings.cleanerPaneNote
         case .stats: Strings.statsPaneNote
         case .background: Strings.backgroundPaneNote
+        case .archives: Strings.archivesPaneNote
+        case .rules: Strings.rulesPaneNote
+        case .notch: Strings.notchPaneNote
         case .general: Strings.generalPaneNote
         }
     }
@@ -247,6 +271,9 @@ extension SettingsPane {
         case .cleaner: "paintbrush"
         case .stats: "gauge.with.dots.needle.67percent"
         case .background: "bolt.badge.clock"
+        case .archives: "doc.zipper"
+        case .rules: "folder.badge.gearshape"
+        case .notch: "rectangle.topthird.inset.filled"
         case .general: "gearshape"
         }
     }

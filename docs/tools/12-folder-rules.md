@@ -7,6 +7,17 @@
 | For | About 20 conditions, about 25 actions, reads text in PDFs, revert | Built in |
 | Against | $42; each rule stands alone and the first that fits wins; hard to see why something happened | Slow to build for this |
 
+## State, 2026-12-25
+A first version is built: steps 1 to 8. Files: `FileRules` in the core, `RuleFiles` (reads, moves and undoes), `FolderRules` (the tool),
+`RulesView` (list, editor, diary).
+- A rule is done once with each file, known by the number of the file on its disk. Undo keeps it from being taken again.
+- To another disk a file is copied, and the old one goes to the Trash when the copy is complete.
+- A target folder that is missing is never made: it may be on a disk that isn't connected. The rule fails and says so.
+- All rules that fit run one after another, until the file has left the folder.
+- A rule from a newer version that isn't understood is left out, never run with fewer conditions.
+
+Open: a week on a copy of Downloads; "Copy to" on another disk can't be undone when `SafePaths` doesn't allow that place.
+
 ## What we build
 **Conditions** (all or any): name, ending, kind, size, added, changed, opened, downloaded from, tag, text inside.
 **Actions:** move, copy, rename, put into a folder by date or kind, tag, Trash, unpack (tool 11), run an Apple Shortcut, tell me.
@@ -34,7 +45,7 @@ Left out: shell and AppleScript actions (project rule), upload to servers, two-w
 - **No loops:** a file moved by a rule is remembered, and a rule that would move into a watched folder with a rule back is refused.
 - Same name at the target: add a number. Never overwrite.
 - Text inside uses the existing `WordReader`, on this Mac only, and only if a rule asks for it.
-- All moves go through `SafeDelete` and its undo list. Protected folders can't be chosen.
+- Moves go through `RuleFiles`, deleting through `RemovedFiles`. Protected folders can't be chosen.
 - macOS asks for Downloads, Desktop and Documents by itself, once each, when the user adds the folder.
 - The diary holds file names: only on this Mac, never in the system log. **Off:** no watchers; rules are kept.
 

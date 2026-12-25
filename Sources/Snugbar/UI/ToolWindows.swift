@@ -49,6 +49,7 @@ final class ToolWindows {
         if id == .stats { tools.stats?.setOpen(false) }
         if id == .uninstaller { tools.uninstaller?.windowClosed() }
         if id == .background { tools.background?.leavePage() }
+        if id == .archives { tools.archives?.windowClosed() }
     }
 
     private func follow() {
@@ -64,8 +65,8 @@ final class ToolWindows {
         switch id {
         case .keepAwake, .micMute, .keys: Theme.Size.smallToolWindow
         case .stats: Theme.Size.statsWindow
-        case .watch, .uninstaller, .cleaner, .background: Theme.Size.toolWindow
-        case .mirror, .mouse: nil
+        case .watch, .uninstaller, .cleaner, .background, .archives, .rules: Theme.Size.toolWindow
+        case .mirror, .mouse, .notch: nil
         }
     }
 
@@ -80,7 +81,9 @@ final class ToolWindows {
         case .cleaner: tools.cleaner.map { AnyView(CleanerWindow(store: store, cleaner: $0)) }
         case .stats: tools.stats.map { AnyView(StatsCards(stats: $0)) }
         case .background: tools.background.map { AnyView(BackgroundWindow(store: store, tool: $0)) }
-        case .mirror, .mouse: nil
+        case .archives: tools.archives.map { AnyView(ArchiveView(tool: $0)) }
+        case .rules: tools.rules.map { AnyView(RulesWindow(store: store, tool: $0)) }
+        case .mirror, .mouse, .notch: nil
         }
     }
 }

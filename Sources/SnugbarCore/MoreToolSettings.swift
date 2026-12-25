@@ -159,7 +159,7 @@ public struct BackgroundSettings: Codable, Equatable, Sendable {
 
 extension KeyedDecodingContainer {
     /// Nil for a value that the settings never offer.
-    fileprivate func one<Value: Decodable & Equatable>(of values: [Value], _ key: Key) -> Value? {
+    func one<Value: Decodable & Equatable>(of values: [Value], _ key: Key) -> Value? {
         guard let value = try? decode(Value.self, forKey: key), values.contains(value) else { return nil }
         return value
     }

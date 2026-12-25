@@ -12,6 +12,9 @@ enum SnugbarApp {
         if arguments.count == 3, arguments[1] == CleanScan.argument {
             exit(CleanScan.runAsProcess(arguments[2]))
         }
+        if arguments.count > 2, arguments[1] == ArchiveProgram.argument {
+            exit(ArchiveProgram.runAsProcess(Array(arguments[2...])))
+        }
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = MainMenu.make { delegate.settingsWindow.show() }
@@ -44,9 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var toolIcons: ToolIcons?
     private var toolWindows: ToolWindows?
     private var hasReplied = false
+    private var hasStarted = false
+    private var waitingFiles: [URL] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
+        StagePresence.shared.isEnabled = true
         overlay = OverlayPanel(model: model)
         history.openSettings = { [weak self] in self?.settingsWindow.show(.saving) }
         toolWindows = ToolWindows(
@@ -55,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             allowAccess: { [weak self] in self?.permissionWindow.show() })
         tools.openWindow = { [weak self] in self?.toolWindows?.open($0) }
         tools.closeWindow = { [weak self] in self?.toolWindows?.close($0) }
+        tools.copies = history
         history.model.picker = ToolPicker(store: model.store, tools: tools)
         history.openTool = { [weak self] in self?.toolWindows?.open($0) }
         history.openAllTools = { [weak self] in self?.settingsWindow.show(.tools) }
@@ -71,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.settingsWindow.show(SettingsPane($0))
         }
         start()
+        hasStarted = true
+        openFiles([])
         if model.problem == .needsPermission { permissionWindow.show() }
     }
 
@@ -79,6 +88,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         history.start()
         tools.start()
+    }
+
+    /// Archives from the Finder. macOS can send them before the app has finished starting.
+    func application(_ application: NSApplication, open urls: [URL]) { openFiles(urls) }
+
+    private func openFiles(_ urls: [URL]) {
+        waitingFiles += urls.filter(\.isFileURL)
+        guard hasStarted, !waitingFiles.isEmpty else { return }
+        let files = waitingFiles
+        waitingFiles = []
+        // Off: the page says what it is, and has the switch.
+        guard let archives = tools.archives else { return settingsWindow.show(.archives) }
+        archives.open(files, isQuiet: true)
     }
 
     /// Opening Snugbar again while it runs.
